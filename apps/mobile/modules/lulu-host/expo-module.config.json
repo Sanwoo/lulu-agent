@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["LuluHostModule", "LuluDeviceCameraPreviewModule", "LuluXiaomiCameraPreviewModule"],
+    "appDelegateSubscribers": ["LuluHostLifecycle"]
+  },
+  "android": {
+    "modules": ["com.lulu.mobile.host.LuluHostModule", "com.lulu.mobile.host.LuluDeviceCameraPreviewModule", "com.lulu.mobile.host.LuluXiaomiCameraPreviewModule"]
+  }
+}

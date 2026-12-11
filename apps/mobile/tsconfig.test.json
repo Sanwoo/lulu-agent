@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.quickjs-host.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "allowJs": true
+  },
+  "include": [
+    "test/**/*.ts",
+    "scripts/*.mjs",
+    "../../packages/node-compat/src/native-modules.d.ts"
+  ]
+}

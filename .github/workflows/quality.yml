@@ -1,0 +1,57 @@
+name: quality
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: typecheck and JS contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter './packages/*' -r --if-present build
+      - run: pnpm typecheck
+      - run: pnpm --filter @lulu/mobile test:face
+      - run: pnpm --filter @lulu/mobile test:plugins
+      - run: pnpm --filter @lulu/mobile test:ui
+      - run: pnpm --filter @lulu/mobile test:business
+      - run: pnpm --filter './packages/*' -r --if-present test
+      - run: pnpm --filter @lulu/node-compat test:exports
+
+  rust:
+    name: Rust host and Node compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            apps/mobile/host -> target
+            packages/node-compat/rust -> target
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter './packages/*' -r --if-present build
+      - run: pnpm --filter @lulu/mobile test:host
+      - run: pnpm --filter @lulu/node-compat test:rust
+      - run: pnpm --filter @lulu/node-compat test

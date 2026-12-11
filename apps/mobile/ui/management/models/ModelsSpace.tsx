@@ -1,0 +1,311 @@
+import { useEffect, useMemo, useState } from "react";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { StartupSnapshot } from "../../../shared/protocol";
+import { describeHostError, failureMessage, type BusinessClient } from "../../client";
+import { Action, Field, PageHeader, type SpaceTheme } from "../controls";
+import { localizeModelCatalog } from "./model-catalog-display";
+import { RecordRow } from "./RecordRow";
+import { MONO_FONT, TEXT } from "../../font";
+import { formatMessage } from "../../../shared/i18n/messages";
+
+interface Props extends SpaceTheme {
+  client: BusinessClient;
+  catalog: StartupSnapshot["models"];
+  authorization: StartupSnapshot["modelAuthorization"];
+  visible: boolean;
+  wide: boolean;
+  notice: (message: string) => void;
+}
+
+const protocols = [
+  ["openai-completions", "OpenAI Chat Completions"],
+  ["openai-responses", "OpenAI Responses"],
+  ["anthropic-messages", "Anthropic Messages"],
+] as const;
+
+export function ModelsSpace({ catalog: source, authorization, client, visible, wide, token, labels, translate, notice }: Props) {
+  const catalog = useMemo(() => localizeModelCatalog(source, translate), [source, translate]);
+  const [brandId, setBrandId] = useState(catalog.active?.brandId ?? catalog.brands[0]?.brandId);
+  const [providerId, setProviderId] = useState<string>();
+  const brand = catalog.brands.find(item => item.brandId === brandId) ?? catalog.brands[0];
+  const channel = brand?.channels.find(item => item.providerId === providerId)
+    ?? brand?.channels.find(item => item.providerId === catalog.active?.providerId) ?? brand?.channels[0];
+  const activeProvider = catalog.active?.providerId;
+
+  useEffect(() => {
+    if (!catalog.active) return;
+    setBrandId(catalog.active.brandId);
+    setProviderId(catalog.active.providerId);
+  }, [catalog.active?.brandId, activeProvider]);
+
+  if (!brand || !channel) return null;
+  return (
+    <View style={styles.space}>
+      <PageHeader title={labels.models} meta="Model" token={token} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.brands} contentContainerStyle={styles.chips}>
+        {catalog.brands.map(item => (
+          <Action key={item.brandId} token={token} label={item.label} selected={brand.brandId === item.brandId} disabled={authorization?.running}
+            onPress={() => { setBrandId(item.brandId); setProviderId(undefined); }} />
+        ))}
+      </ScrollView>
+      <ProviderSettings key={channel.providerId} {...{ catalog, authorization, client, visible, wide, token, labels, translate, notice }}
+        channel={channel} />
+    </View>
+  );
+}
+
+function ProviderSettings({ catalog, authorization, channel, client, visible, wide, token, labels, translate, notice }: Props & {
+  channel: StartupSnapshot["models"]["brands"][number]["channels"][number];
+}) {
+  const providerId = channel.providerId;
+  const isCustom = providerId === "custom";
+  const connected = channel.hasApiKey || channel.hasOAuth;
+  const active = catalog.active?.providerId === providerId ? catalog.active.modelId : undefined;
+  const flow = authorization?.providerId === providerId ? authorization : null;
+  const [key, setKey] = useState("");
+  const [endpoint, setEndpoint] = useState(catalog.custom.baseUrl);
+  const [protocol, setProtocol] = useState(catalog.custom.api);
+  const [defaultModelDraft, setDefaultModelDraft] = useState<string>();
+  const defaultModel = defaultModelDraft ?? catalog.custom.modelId;
+  const [manualModel, setManualModel] = useState("");
+  const [selected, setSelected] = useState<string>();
+  const [callback, setCallback] = useState<{ requestId: string; text: string }>();
+  const callbackText = callback?.requestId && callback.requestId === flow?.requestId ? callback.text : "";
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const color = token("foreground");
+  const secondary = token("muted-foreground");
+  const border = token("border");
+
+  async function perform(work: () => Promise<unknown>) {
+    setBusy(true);
+    setError("");
+    try { await work(); }
+    catch (failure) { setError(describeHostError(failure, translate)); }
+    setBusy(false);
+  }
+
+  useEffect(() => {
+    if (!visible || !connected) return;
+    let mounted = true;
+    setRefreshing(true);
+    void client.refreshModels(providerId).catch(failure => {
+      if (mounted) setError(describeHostError(failure, translate));
+    }).finally(() => { if (mounted) setRefreshing(false); });
+    return () => { mounted = false; };
+    // A credential saved on this page already refreshes the directory in the host.
+  }, [client, providerId, visible]);
+
+  function setModel(modelId: string, manual = false) {
+    if (!connected) {
+      setSelected(modelId);
+      if (manual) setManualModel("");
+      notice(formatMessage(manual ? "addPendingModel" : "selectPendingModel", { model: modelId }));
+      return;
+    }
+    void perform(async () => {
+      await client.selectModel(providerId, modelId, manual);
+      setSelected(undefined);
+      if (manual) setManualModel("");
+    });
+  }
+
+  const modelToSave = selected || (isCustom ? defaultModel.trim() : active ?? channel.defaultModelId);
+  const canSave = (channel.hasApiKey || !!key.trim()) && (!isCustom || (!!endpoint.trim() && !!modelToSave));
+  function addManualModel() {
+    if (manualModel.trim() && !busy && !flow?.running) setModel(manualModel.trim(), true);
+  }
+  function save() {
+    if (busy || flow?.running || !canSave) return;
+    void perform(async () => {
+      await client.saveModel({ providerId, apiKey: key.trim() || undefined, modelId: modelToSave,
+        ...(isCustom ? { custom: { api: protocol, baseUrl: endpoint.trim(), modelId: modelToSave } } : {}), setActive: true });
+      if (isCustom) setDefaultModelDraft(value => value === defaultModelDraft ? undefined : value);
+      setSelected(undefined);
+      setKey("");
+    });
+  }
+
+  function openLink(url: string, text?: string) {
+    void perform(async () => {
+      if (text) await client.copyText(text);
+      await Linking.openURL(url);
+    });
+  }
+
+  const authorizationUrl = flow?.url;
+  // 认证优先于摘要：首屏先给用户能做的事，再把协议 / 凭证 / 默认模型放到下面。
+  // 顺序跟着渠道声明的 authTypes 走，OpenAI / Kimi 的 OAuth 会排在 API Key 前。
+  const authBlocks = channel.authTypes.map(type => type === "oauth" ? (
+    <View key="oauth" style={styles.authBlock}>
+      {/* OAuth 是状态机，不是可枚举配置：保持纵向序列，不能压成记录行。 */}
+      <View style={[styles.section, { borderTopColor: border }]}>
+        <Text accessibilityRole="header" style={[styles.subheading, { color }]}>{labels.subscriptionSigninOauth}</Text>
+        {channel.hasOAuth ? <Text style={{ color: secondary, fontSize: 13 }}>{labels.subscriptionAccountConnected}</Text> : null}
+        <View style={styles.chips}>
+          <Action token={token} label={channel.hasOAuth ? labels.reauthorize : labels.authentication}
+            disabled={busy || flow?.running} onPress={() => void perform(() => client.authorizeModel(providerId))} />
+          {channel.hasOAuth ? <Action token={token} label={labels.disconnect} disabled={busy || flow?.running}
+            onPress={() => void perform(() => client.removeModelCredential(providerId))} /> : null}
+        </View>
+      </View>
+      {flow ? (
+        <View style={styles.authorization}>
+          {flow.event.kind === "device_code" ? (
+            <>
+              <Text style={{ color: secondary }}>{labels.copyTheDeviceCodeBelowThenAuthorize}</Text>
+              <Text selectable style={[styles.code, { color }]}>{flow.event.userCode}</Text>
+              <Action token={token} label={labels.copyCodeAndOpenBrowser} disabled={busy}
+                onPress={() => flow.event.kind === "device_code" && openLink(flow.event.verificationUri, flow.event.userCode)} />
+            </>
+          ) : (
+            <>
+              <Text style={{ color: secondary }}>{translate(flow.event.kind === "auth_url" ? flow.event.instructions ?? labels.browserAuthorization : flow.event.message)}</Text>
+              {authorizationUrl ? <View style={styles.chips}>
+                <Action token={token} label={labels.openSigninPage} disabled={busy} onPress={() => openLink(authorizationUrl)} />
+                <Action token={token} label={labels.copyLink} disabled={busy} onPress={() => void perform(() => client.copyText(authorizationUrl))} />
+              </View> : null}
+              {flow.running && flow.event.kind === "awaiting_callback" ? (
+                <>
+                  <Field token={token} mono label={labels.ifTheBrowserDidNotRedirectPaste} value={callbackText}
+                    onChangeText={text => setCallback({ requestId: flow.requestId, text })}
+                    placeholder={flow.event.placeholder} keyboardType="url" />
+                  <Action token={token} label={labels.submitCallbackUrl} disabled={busy || !callbackText.trim()}
+                    onPress={() => {
+                      setCallback(undefined);
+                      void perform(() => client.submitModelCallback(flow.requestId, callbackText.trim()));
+                    }} />
+                </>
+              ) : null}
+            </>
+          )}
+          {flow.failure ? <Text selectable style={{ color }} accessibilityLiveRegion="polite">{failureMessage(flow.failure, translate)}</Text> : null}
+          <Action token={token} label={flow.running ? labels.cancelAuthorization : labels.close}
+            onPress={() => void perform(() => client.cancelModelAuthorization(flow.requestId))} />
+        </View>
+      ) : null}
+    </View>
+  ) : (
+    <View key="api_key" style={styles.authBlock}>
+      <Field token={token} label={labels.apiKey} value={key} onChangeText={setKey} secureTextEntry
+        placeholder={channel.hasApiKey ? labels.savedInTheSystemKeychainLeaveBlank : labels.enterApiKey} onSubmitEditing={save} />
+      <View style={styles.chips}>
+        <Action token={token} label={busy ? labels.saving : labels.saveAndUseModel} disabled={busy || flow?.running || !canSave} primary onPress={save} />
+        {channel.hasApiKey ? <Action token={token} label={labels.clearCredentials} disabled={busy || flow?.running}
+          onPress={() => void perform(() => client.removeModelCredential(providerId))} /> : null}
+      </View>
+    </View>
+  ));
+  const left = <>
+        <View>
+          <Text style={[styles.title, { color }]} accessibilityRole="header">{channel.label}</Text>
+          <Text style={[styles.titleMeta, { color: secondary }]} numberOfLines={1}>
+            {isCustom ? labels.customEndpoint : channel.baseUrl}
+          </Text>
+        </View>
+
+        {isCustom ? (
+          <>
+            <View style={styles.chips}>
+              {protocols.map(([id, name]) => <Action key={id} token={token} label={name} selected={protocol === id} onPress={() => setProtocol(id)} />)}
+            </View>
+            <Field token={token} mono label={labels.serviceEndpointHttps} value={endpoint} onChangeText={setEndpoint} keyboardType="url" />
+            <Field token={token} mono label={labels.defaultModelId} value={defaultModel} onChangeText={value => {
+              setDefaultModelDraft(value);
+              setSelected(undefined);
+            }} />
+          </>
+        ) : null}
+        {authBlocks}
+
+        {/* 可枚举的配置项走记录行：标签 / 值 / 状态三列对齐，行高 44。
+            认证动作放在它前面，保证首屏先看到「现在能做什么」。 */}
+        <View>
+          <RecordRow token={token} label={labels.modelProtocol}
+            value={isCustom ? protocols.find(([id]) => id === protocol)?.[1] ?? protocol : channel.protocolLabel}
+            status={isCustom ? labels.modelSwitchable : undefined} tone="muted" />
+          <RecordRow token={token} label={labels.modelCredential}
+            value={channel.hasApiKey ? labels.modelSaved : labels.modelNotFilled}
+            status={connected ? undefined : labels.modelNeedsSetting} tone={connected ? "muted" : "accent"} />
+          <RecordRow token={token} label={labels.modelDefaultModel} mono
+            value={active ?? labels.noModelSelected}
+            status={active ? labels.inUse : labels.modelConnectFirst} tone={active ? "verified" : "accent"} />
+        </View>
+        {error ? <Text selectable accessibilityLiveRegion="polite" style={{ color }}>{error}</Text> : null}
+  </>;
+
+  const right = <>
+        <View style={styles.listHeader}>
+          <Text style={[styles.title, { color }]} accessibilityRole="header">{labels.availableModels}</Text>
+          <Action token={token} label={refreshing ? labels.refreshing : labels.refresh} disabled={!connected || refreshing || busy}
+            onPress={() => { setRefreshing(true); void perform(() => client.refreshModels(providerId)).finally(() => setRefreshing(false)); }} />
+        </View>
+        {active || catalog.active ? <Text style={{ color: active ? token("foreground") : secondary, fontSize: 13 }}>
+          {active ? labels.activeForThisConversation
+            : translate(formatMessage("activeModel", { model: catalog.active?.modelId }))}
+        </Text> : null}
+        {channel.modelsFailure ? <Text selectable style={{ color }} accessibilityLiveRegion="polite">
+          {failureMessage(channel.modelsFailure, translate)}
+        </Text> : null}
+        {!channel.models.length ? <Text style={{ color: secondary, fontSize: 13 }}>{refreshing ? labels.loadingOnlineModels
+          : connected ? labels.noModelsReturnedEnterAModelId : labels.connectToLoadAvailableModels}</Text> : null}
+        {channel.models.map(model => {
+          const chosen = (selected ?? active ?? channel.defaultModelId) === model.id;
+          return <Pressable key={model.id} accessibilityRole="button" accessibilityState={{ selected: chosen }}
+            style={[styles.model, { borderColor: chosen ? token("accent-warm") : border, backgroundColor: chosen ? token("secondary") : undefined }]}
+            disabled={busy || flow?.running} onPress={() => setModel(model.id)}>
+            <View style={styles.modelName}>
+              <Text numberOfLines={1} style={{ color, fontWeight: "500", fontSize: 15 }}>{model.name}</Text>
+              <Text numberOfLines={1} style={[styles.mono, { color: secondary }]}>{model.id}</Text>
+            </View>
+            {model.reasoning ? <Text style={{ color: secondary, fontSize: 12 }}>{labels.reasoning}</Text> : null}
+            {active === model.id ? <Text style={{ color: secondary, fontSize: 12 }}>{labels.inUse}</Text> : null}
+          </Pressable>;
+        })}
+        <Field token={token} mono label={labels.customModelId} value={manualModel} onChangeText={setManualModel}
+          testID="custom-extra-model-input" placeholder={labels.enterAModelIdEgGlm5flash} onSubmitEditing={addManualModel} />
+        <Action token={token} label={labels.addAndSelect} disabled={!manualModel.trim() || busy || flow?.running}
+          testID="add-custom-model-btn" onPress={addManualModel} />
+  </>;
+
+  if (!wide) return (
+    <ScrollView style={styles.space} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      {left}
+      <View style={[styles.stackDivider, { borderColor: border }]} />
+      {right}
+    </ScrollView>
+  );
+  return (
+    <View style={styles.panes}>
+      <ScrollView style={[styles.column, styles.leftColumn]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets>{left}</ScrollView>
+      <ScrollView style={[styles.column, styles.listColumn, { borderColor: border }]} contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{right}</ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  space: { flex: 1, gap: 12 },
+  brands: { flexGrow: 0, flexShrink: 0 },
+  panes: { flex: 1, flexDirection: "row" },
+  stackDivider: { borderTopWidth: StyleSheet.hairlineWidth, marginVertical: 8 },
+  // 不再用卡片：左栏是记录，右栏是列表，两栏之间只有一道竖 hairline。
+  column: { flex: 7, minWidth: 0 },
+  leftColumn: { paddingRight: 20 },
+  listColumn: { flex: 5, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: 20 },
+  content: { gap: 12, paddingBottom: 12 },
+  authBlock: { gap: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  title: { ...TEXT.sectionTitle },
+  titleMeta: { fontSize: 12, marginTop: 2 },
+  subheading: { fontSize: 15, fontWeight: "500" },
+  section: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 8 },
+  mono: { fontSize: 12, fontFamily: MONO_FONT },
+  authorization: { gap: 8 },
+  code: { fontSize: 24, fontWeight: "500", letterSpacing: 2 },
+  listHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  model: { minHeight: 44, flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 8 },
+  modelName: { flex: 1, gap: 1 },
+});

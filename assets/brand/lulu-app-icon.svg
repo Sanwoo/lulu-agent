@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="backdrop" cx="0.36" cy="0.28" r="0.9">
+      <stop offset="0" stop-color="#1a1613"/>
+      <stop offset="0.62" stop-color="#11100f"/>
+      <stop offset="1" stop-color="#0b0a09"/>
+    </radialGradient>
+    <linearGradient id="bezel" x1="253" y1="253" x2="771" y2="771" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#857A6C"/>
+      <stop offset="0.48" stop-color="#47413A"/>
+      <stop offset="1" stop-color="#211E1B"/>
+    </linearGradient>
+    <linearGradient id="bezelEdge" x1="253" y1="253" x2="771" y2="771" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF6E6" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#FFF6E6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="innerBevel" x1="253" y1="253" x2="771" y2="771" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF6E6" stop-opacity="0"/>
+      <stop offset="1" stop-color="#FFF6E6" stop-opacity="0.55"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="439.8" cy="407" r="354.2" fx="439.8" fy="407" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#15120F"/>
+      <stop offset="0.52" stop-color="#0D0C0B"/>
+      <stop offset="1" stop-color="#07070A"/>
+    </radialGradient>
+    <radialGradient id="innerShadow" cx="512" cy="512" r="331.3" gradientUnits="userSpaceOnUse">
+      <stop offset="0.852" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.62"/>
+    </radialGradient>
+    <radialGradient id="sheen" cx="400.5" cy="374.2" r="295.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD8A0" stop-opacity="0.10"/>
+      <stop offset="0.44" stop-color="#FFD8A0" stop-opacity="0.035"/>
+      <stop offset="1" stop-color="#FFD8A0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="eyeLeft" cx="364" cy="516.5" r="146.7" fx="341.1" fy="462.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E7DDC9"/>
+      <stop offset="0.52" stop-color="#E7DDC9"/>
+      <stop offset="1" stop-color="#B4A78D"/>
+    </radialGradient>
+    <radialGradient id="eyeRight" cx="660" cy="516.5" r="146.7" fx="637.1" fy="462.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E7DDC9"/>
+      <stop offset="0.52" stop-color="#E7DDC9"/>
+      <stop offset="1" stop-color="#B4A78D"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#backdrop)"/>
+  <circle cx="512" cy="512" r="360" fill="url(#bezel)"/>
+  <circle cx="512" cy="512" r="357.75" fill="none" stroke="url(#bezelEdge)" stroke-width="4.5"/>
+  <circle cx="512" cy="512" r="328" fill="url(#glass)"/>
+  <circle cx="512" cy="512" r="328" fill="url(#innerShadow)"/>
+  <circle cx="512" cy="512" r="328" fill="url(#sheen)"/>
+  <circle cx="512" cy="512" r="329.8" fill="none" stroke="url(#innerBevel)" stroke-width="3.6"/>
+  <path d="M67.40 0.00 L67.30 15.76 L67.00 25.38 L66.50 33.48 L65.80 40.69 L64.91 47.24 L63.82 53.28 L62.52 58.88 L61.03 64.07 L59.34 68.90 L57.45 73.39 L55.36 77.54 L53.07 81.37 L50.57 84.89 L47.86 88.09 L44.94 90.99 L41.79 93.58 L38.40 95.87 L34.75 97.85 L30.81 99.53 L26.53 100.90 L21.83 101.97 L16.55 102.73 L10.28 103.19 L0.00 103.34 L-10.28 103.19 L-16.55 102.73 L-21.83 101.97 L-26.53 100.90 L-30.81 99.53 L-34.75 97.85 L-38.40 95.87 L-41.79 93.58 L-44.94 90.99 L-47.86 88.09 L-50.57 84.89 L-53.07 81.37 L-55.36 77.54 L-57.45 73.39 L-59.34 68.90 L-61.03 64.07 L-62.52 58.88 L-63.82 53.28 L-64.91 47.24 L-65.80 40.69 L-66.50 33.48 L-67.00 25.38 L-67.30 15.76 L-67.40 0.00 L-67.30 -15.76 L-67.00 -25.38 L-66.50 -33.48 L-65.80 -40.69 L-64.91 -47.24 L-63.82 -53.28 L-62.52 -58.88 L-61.03 -64.07 L-59.34 -68.90 L-57.45 -73.39 L-55.36 -77.54 L-53.07 -81.37 L-50.57 -84.89 L-47.86 -88.09 L-44.94 -90.99 L-41.79 -93.58 L-38.40 -95.87 L-34.75 -97.85 L-30.81 -99.53 L-26.53 -100.90 L-21.83 -101.97 L-16.55 -102.73 L-10.28 -103.19 L-0.00 -103.34 L10.28 -103.19 L16.55 -102.73 L21.83 -101.97 L26.53 -100.90 L30.81 -99.53 L34.75 -97.85 L38.40 -95.87 L41.79 -93.58 L44.94 -90.99 L47.86 -88.09 L50.57 -84.89 L53.07 -81.37 L55.36 -77.54 L57.45 -73.39 L59.34 -68.90 L61.03 -64.07 L62.52 -58.88 L63.82 -53.28 L64.91 -47.24 L65.80 -40.69 L66.50 -33.48 L67.00 -25.38 L67.30 -15.76 L67.40 -0.00" fill="url(#eyeLeft)" transform="translate(364 516.5)"/>
+  <path d="M67.40 0.00 L67.30 15.76 L67.00 25.38 L66.50 33.48 L65.80 40.69 L64.91 47.24 L63.82 53.28 L62.52 58.88 L61.03 64.07 L59.34 68.90 L57.45 73.39 L55.36 77.54 L53.07 81.37 L50.57 84.89 L47.86 88.09 L44.94 90.99 L41.79 93.58 L38.40 95.87 L34.75 97.85 L30.81 99.53 L26.53 100.90 L21.83 101.97 L16.55 102.73 L10.28 103.19 L0.00 103.34 L-10.28 103.19 L-16.55 102.73 L-21.83 101.97 L-26.53 100.90 L-30.81 99.53 L-34.75 97.85 L-38.40 95.87 L-41.79 93.58 L-44.94 90.99 L-47.86 88.09 L-50.57 84.89 L-53.07 81.37 L-55.36 77.54 L-57.45 73.39 L-59.34 68.90 L-61.03 64.07 L-62.52 58.88 L-63.82 53.28 L-64.91 47.24 L-65.80 40.69 L-66.50 33.48 L-67.00 25.38 L-67.30 15.76 L-67.40 0.00 L-67.30 -15.76 L-67.00 -25.38 L-66.50 -33.48 L-65.80 -40.69 L-64.91 -47.24 L-63.82 -53.28 L-62.52 -58.88 L-61.03 -64.07 L-59.34 -68.90 L-57.45 -73.39 L-55.36 -77.54 L-53.07 -81.37 L-50.57 -84.89 L-47.86 -88.09 L-44.94 -90.99 L-41.79 -93.58 L-38.40 -95.87 L-34.75 -97.85 L-30.81 -99.53 L-26.53 -100.90 L-21.83 -101.97 L-16.55 -102.73 L-10.28 -103.19 L-0.00 -103.34 L10.28 -103.19 L16.55 -102.73 L21.83 -101.97 L26.53 -100.90 L30.81 -99.53 L34.75 -97.85 L38.40 -95.87 L41.79 -93.58 L44.94 -90.99 L47.86 -88.09 L50.57 -84.89 L53.07 -81.37 L55.36 -77.54 L57.45 -73.39 L59.34 -68.90 L61.03 -64.07 L62.52 -58.88 L63.82 -53.28 L64.91 -47.24 L65.80 -40.69 L66.50 -33.48 L67.00 -25.38 L67.30 -15.76 L67.40 -0.00" fill="url(#eyeRight)" transform="translate(660 516.5)"/>
+</svg>

@@ -1,0 +1,29 @@
+{
+  "name": "lulu-monorepo",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Lulu: Clean-slate monorepo for embodied personal AI presence",
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "build": "pnpm --filter './packages/*' -r --if-present build && pnpm --filter @lulu/mobile build",
+    "typecheck": "pnpm --filter './packages/*' -r --if-present typecheck && pnpm --filter @lulu/mobile typecheck",
+    "test": "pnpm --filter @lulu/mobile test:host && pnpm --filter @lulu/mobile test:face && pnpm --filter @lulu/mobile test:plugins && pnpm --filter @lulu/mobile test:ui && pnpm --filter @lulu/mobile test:business && pnpm --filter './packages/*' -r --no-bail --if-present test",
+    "clean": "pnpm --recursive run clean",
+    "dev:ios:simulator": "pnpm --filter @lulu/mobile dev:ios:simulator",
+    "dev:ios:device": "pnpm --filter @lulu/mobile dev:ios:device",
+    "dev:android:emulator": "pnpm --filter @lulu/mobile dev:android:emulator",
+    "dev:android:device": "pnpm --filter @lulu/mobile dev:android:device"
+  },
+  "devDependencies": {
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.9.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@opentelemetry/api": "1.9.0"
+    }
+  }
+}

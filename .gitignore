@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Local Environment Secrets
+.env
+.env*.local
+
+# Builds and Caches
+dist/
+build/
+*.tsbuildinfo
+.turbo/
+coverage/
+.cache/
+__pycache__/
+
+# Mobile signing
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# OS and Editor
+.DS_Store
+*.pem
+.vscode/
+.idea/
+
+# Database data
+pgdata/
+data/
+*.db
+.claude/
+
+# Rust compatibility host
+/packages/node-compat/rust/target/

@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+expoModule {
+  canBePublished false
+}
+
+group = 'com.lulu.mobile.host'
+version = '1.0.0'
+
+android {
+  namespace 'com.lulu.mobile.host'
+  defaultConfig {
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  sourceSets {
+    main {
+      assets.srcDirs += 'generated/assets'
+      java.srcDirs += 'generated/java'
+      jniLibs.srcDirs += 'generated/jniLibs'
+    }
+  }
+}

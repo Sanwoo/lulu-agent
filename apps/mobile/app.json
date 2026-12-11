@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "Lulu",
+    "slug": "lulu",
+    "version": "1.0.0",
+    "orientation": "landscape",
+    "scheme": "lulu",
+    "platforms": ["ios", "android"],
+    "icon": "../../assets/brand/lulu-app-icon.png",
+    "userInterfaceStyle": "automatic",
+    "jsEngine": "hermes",
+    "experiments": {
+      "reactCompiler": true
+    },
+    "plugins": ["./expo-plugins/android-host.cjs", "./expo-plugins/ios-simulator-identity.cjs"],
+    "ios": {
+      "bundleIdentifier": "com.sanwoolee.lulu",
+      "buildNumber": "1",
+      "requireFullScreen": true,
+      "supportsTablet": true,
+      "infoPlist": {
+        "CFBundleLocalizations": ["en", "zh-CN"],
+        "UIStatusBarHidden": true,
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "NSMicrophoneUsageDescription": "The app listens to the microphone while you dictate.",
+        "NSSpeechRecognitionUsageDescription": "The app turns what you say into text.",
+        "NSLocalNetworkUsageDescription": "连接同一网络中的米家摄像头，用于实时预览和按需查看画面。",
+        "NSCameraUsageDescription": "授权 LULU 调用手机前／后置摄像头，为已启用的视觉与桌面交互插件提供本地实时感知。"
+      }
+    },
+    "android": {
+      "package": "com.lulu.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+        "android.permission.WAKE_LOCK",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+catalog:
+  "@earendil-works/chord": 1.8.0
+  "@earendil-works/pi-agent-core": 1.8.0
+  "@earendil-works/pi-ai": 1.8.0
+  "@earendil-works/pi-codemode": 1.8.0
+  "@earendil-works/pi-coding-agent": 1.8.0
+  "@earendil-works/pi-durable": 1.8.0
+  "@earendil-works/pi-schema": 1.8.0
+  "@openai/agents-core": 0.23.1
+  "@openai/agents-realtime": 0.23.1
+  "@types/node": 24.19.4
+  esbuild: 0.28.2
+  tsx: 4.23.15
+  typescript: 6.0.3

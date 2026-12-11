@@ -1,0 +1,44 @@
+appId: com.lulu.app
+name: Android UI smoke
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: connection-settings
+    timeout: 30000
+- tapOn:
+    id: connection-settings
+- assertVisible:
+    id: management-navigation
+- tapOn:
+    id: nav-models
+- assertVisible: "Model"
+- tapOn:
+    id: nav-voice
+- assertVisible:
+    id: voice-status
+- tapOn:
+    id: nav-home
+- assertVisible:
+    id: home-tab-devices
+- tapOn:
+    id: nav-tasks
+- assertVisible:
+    id: task-list
+- tapOn:
+    id: nav-schedules
+- assertVisible:
+    id: schedule-tab-rules
+- tapOn:
+    id: nav-plugins
+- assertVisible:
+    id: plugin-catalog
+- tapOn:
+    id: nav-settings
+- assertVisible:
+    id: settings-appearance
+- takeScreenshot: android-smoke

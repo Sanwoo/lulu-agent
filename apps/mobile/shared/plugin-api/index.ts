@@ -1,0 +1,644 @@
+export type PluginCategory =
+  | "productivity"
+  | "vision_motion"
+  | "games_social"
+  | "persona_expression"
+  | "smart_space"
+  | "utilities";
+
+export const PLUGIN_CATEGORIES: readonly PluginCategory[] = [
+  "productivity",
+  "vision_motion",
+  "games_social",
+  "persona_expression",
+  "smart_space",
+  "utilities",
+] as const;
+
+export const PLUGIN_PERMISSIONS = [
+  "face.control",
+  "face.register",
+  "camera.front",
+  "camera.back",
+  "sensor.motion",
+  "ai.tools",
+  "ai.context",
+  "ai.intercept",
+  "ai.proactive",
+  "stage.ui",
+  "linux.exec",
+  "network.https",
+  "network.lan_room",
+] as const;
+
+export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
+
+export type PluginServiceId = `${string}.${string}`;
+
+export interface LocalizedText {
+  readonly "zh-CN": string;
+  readonly "en-US": string;
+}
+
+export interface PluginServiceDescriptor {
+  readonly id: PluginServiceId;
+  readonly version: string;
+  readonly summary?: LocalizedText;
+}
+
+export interface PluginServiceDependency {
+  readonly service: PluginServiceId;
+  readonly versionRange: string;
+  readonly optional?: boolean;
+}
+
+export const HOST_PLUGIN_API_VERSION = 4;
+
+export interface PluginManifest {
+  readonly id: string;
+  readonly version: string;
+  // 低于该版本的主机不能加载插件；主机升级后仍需兼容旧插件声明的 API 版本。
+  readonly minHostApiVersion: number;
+  readonly builtinCore?: boolean;
+  readonly category: PluginCategory;
+  readonly icon: string;
+  readonly name: LocalizedText;
+  readonly summary: LocalizedText;
+  readonly author: { readonly name: string; readonly verified?: boolean };
+  readonly permissions: readonly PluginPermission[];
+  readonly activation?: "startup" | "on_demand";
+  readonly provides?: readonly PluginServiceDescriptor[];
+  readonly dependencies?: readonly PluginServiceDependency[];
+  readonly marketplace?: {
+    readonly packageUrl?: string;
+    readonly changelog?: LocalizedText;
+  };
+}
+
+export interface PluginFailure {
+  stage: string;
+  code?: string | number;
+  reason: string;
+}
+
+export interface CliReceipt {
+  id: string;
+  stage: string;
+  args: string[];
+  state:
+    // 失败阶段区分启动、执行、超时与停止未确认；调用方不能把它们合并成统一失败。
+    | "not_started"
+    | "exited"
+    | "start_failed"
+    | "execution_failed"
+    | "cancelled"
+    | "timed_out"
+    | "stop_unconfirmed";
+  exitCode: number | null;
+  signal?: string;
+  stdout: string;
+  stderr: string;
+  outputFiles?: { stdout: string; stderr: string };
+  failure?: PluginFailure;
+}
+
+export type PluginLifecycleState =
+  | "registered"
+  | "waiting_dependency"
+  | "starting"
+  | "active"
+  | "stopping"
+  | "stopped"
+  | "failed";
+
+export interface PluginDependencyStatus {
+  readonly service: PluginServiceId;
+  readonly versionRange: string;
+  readonly optional: boolean;
+  readonly providerPluginId?: string;
+  readonly providerName?: LocalizedText;
+  readonly satisfied: boolean;
+  readonly reason?: string;
+}
+
+export interface PluginAuthSnapshot {
+  state: "signed_out" | "authorizing" | "signed_in" | "reauth_required" | "unavailable";
+  sessionId?: string;
+  accountLabel?: string;
+  url?: string;
+}
+
+export type FaceStagePosture =
+  | { readonly kind: "full" }
+  | {
+      readonly kind: "floating_top";
+      readonly scale?: number;
+      readonly chrome?: "pill" | "frameless";
+    }
+  | {
+      readonly kind: "docked_corner";
+      readonly corner: "top_left" | "top_right";
+      readonly scale?: number;
+    }
+  | {
+      readonly kind: "split_left";
+      readonly widthRatio?: number;
+    }
+  | { readonly kind: "minimized_pill" };
+
+export type StageDrawerDetent = "closed" | "peek" | "medium" | "large";
+
+export type PluginStageSlot =
+  | "StageCanvas"
+  | "StageCompanion"
+  | "StageCapsule"
+  | "StageDrawer"
+  | "StageAdapter";
+
+export interface PluginStageCapsuleSurface {
+  readonly placement: "below_top" | "top_bar";
+}
+
+export interface PluginStageDrawerSurface {
+  readonly initialDetent: Exclude<StageDrawerDetent, "closed">;
+  readonly allowUserSwipeCollapse: boolean;
+}
+
+export interface PluginStageSurfaces {
+  readonly canvas: boolean;
+  readonly capsule: PluginStageCapsuleSurface | null;
+  readonly drawer: PluginStageDrawerSurface | null;
+  readonly companion: boolean;
+}
+
+export interface PluginStageHostChrome {
+  readonly hideDefaultDock: boolean;
+  readonly confirmSystemBackExit: boolean;
+}
+
+export interface PluginStagePresentation {
+  readonly active: boolean;
+  readonly facePosture: FaceStagePosture;
+  readonly surfaces: PluginStageSurfaces;
+  readonly hostChrome: PluginStageHostChrome;
+}
+
+export interface ResumableStageView {
+  readonly pluginId: string;
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly badgeText?: string;
+}
+
+export interface PluginSnapshot<TState = Record<string, unknown>> {
+  id: string;
+  manifest: PluginManifest;
+  name: string;
+  description: string;
+  category: PluginCategory;
+  /** Strictly the plugin package SemVer from manifest.version */
+  version: string;
+  enabled: boolean;
+  lifecycle: PluginLifecycleState;
+  /** Plugin-defined serializable business state projected to Dual-Realm TSX views */
+  state: TState;
+  /** Key-value string view preserved for lightweight configuration consumers */
+  configuration: Record<string, string>;
+  dependencies: PluginDependencyStatus[];
+  auth?: PluginAuthSnapshot;
+  lastExecution?: CliReceipt;
+  lastError?: PluginFailure;
+  stagePresentation?: PluginStagePresentation;
+}
+
+/** stage_changed 的 revision 单调递增；崩溃回执与 UI 操作都要携带 revision 以拒绝旧舞台事件。 */
+export type PluginEvent =
+  | { type: "state_changed"; pluginId: string; snapshot: PluginSnapshot<any> }
+  | { type: "auth_challenge"; pluginId: string; sessionId: string; url: string }
+  | { type: "execution_output"; pluginId: string; callId: string; stream: "stdout" | "stderr"; text: string }
+  | { type: "execution_finished"; pluginId: string; receipt: CliReceipt }
+  | {
+      type: "stage_changed";
+      pluginId: string | null;
+      revision?: number;
+      presentation: PluginStagePresentation | null;
+      /** Snapshot of the stage owner at the same instant as the presentation change. */
+      snapshot?: PluginSnapshot<any>;
+    }
+  | {
+      type: "resumable_changed";
+      resumable: ResumableStageView | null;
+    };
+
+export type UserTurnBailResult =
+  | undefined
+  | {
+      readonly decision: "block";
+      readonly reason: string;
+      readonly code?: string;
+      readonly stage?: string;
+      readonly spokenReply?: string;
+      readonly cause?: unknown;
+    }
+  | {
+      readonly decision: "handled";
+      // handled 表示插件已自行完成这一轮，不再进入默认 Agent；spokenReply 可同步播报。
+      readonly spokenReply?: string;
+      readonly answer?: string;
+    };
+
+export type ToolCallBailResult =
+  | undefined
+  | { readonly decision: "allow" }
+  // ask 会把工具调用转成用户确认；deny 必须给出稳定 code，便于 UI 归类失败。
+  | { readonly decision: "ask"; readonly promptPayload: Record<string, unknown> }
+  | {
+      readonly decision: "deny";
+      readonly code: string;
+      readonly reason: string;
+      readonly stage?: string;
+      readonly cause?: unknown;
+    };
+
+export interface AiTurnDraft {
+  readonly channel: "voice" | "task";
+  readonly userText: string;
+  readonly contextBlocks: Array<{ pluginId: string; priority: number; text: string }>;
+  // 临时图像只在当前轮次内传递，不写入插件的持久状态或磁盘。
+  readonly ephemeralImages: Array<{ pluginId: string; mimeType: "image/jpeg"; bytes: Uint8Array }>;
+}
+
+export interface PluginVoiceTool<TParams = Record<string, unknown>> {
+  readonly name: string;
+  readonly description: string;
+  readonly parametersJsonSchema: Record<string, unknown>;
+  // signal 在会话结束或用户打断时触发；execute 应尽快结束并向上抛出真实失败。
+  execute(params: TParams, context: { sessionId: string; signal: AbortSignal }): Promise<unknown>;
+}
+
+const VALID_FACE_TINTS = new Set(["warm", "ivory", "coral", "amber", "sage", "rose", "mist"]);
+const VALID_EYE_SHAPES = new Set([
+  "pill",
+  "arc_up",
+  "arc_down",
+  "line",
+  "chevron",
+  "heart",
+  "star",
+  "spiral",
+  "dot",
+]);
+const VALID_RING_MODES = new Set(["steady", "pulse", "sweep", "flash", "voice"]);
+const VALID_GLYPH_SLOTS = new Set(["ur", "r"]);
+const VALID_FACE_GLYPHS = new Set([
+  "spark_exclaim",
+  "star_sparkle",
+  "forehead_star",
+  "question",
+  "blush",
+  "heart_float",
+  "teardrop",
+  "corner_tear",
+  "gloom_lines",
+  "sweat_drop",
+  "sigh_puff",
+  "zzz",
+  "coffee_cup",
+  "chew_cheeks",
+  "straw_cup",
+  "music_notes",
+  "glasses",
+  "scan_trails",
+  "under_arc",
+  "timer_clock",
+  "confetti",
+  "terminal_prompt",
+  "magnifier",
+  "checkmark",
+  "warning_bang",
+  "memory_dots",
+  "hourglass",
+  "offline_wave",
+  "wifi_arcs",
+  "sun_rays",
+  "raindrops",
+]);
+
+function isFiniteInRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+}
+
+/**
+ * Single shared validator for dynamic plugin face recipes across runtime and UI realms.
+ * Returns `null` when valid, or a descriptive validation failure reason.
+ */
+export function validateDynamicFaceRecipeIssue(
+  id: string,
+  rawRecipe: unknown,
+): string | null {
+  if (!rawRecipe || typeof rawRecipe !== "object") {
+    return `Expression "${id}" recipe must be an object`;
+  }
+  const recipe = rawRecipe as Record<string, unknown>;
+  for (const field of ["mouth", "ambientOpacity", "allowsBreath"] as const) {
+    if (field in recipe) {
+      return `Expression "${id}" uses removed v1 recipe field "${field}"`;
+    }
+  }
+  if (recipe.tint !== undefined && (typeof recipe.tint !== "string" || !VALID_FACE_TINTS.has(recipe.tint))) {
+    return `Expression "${id}" uses unsupported tint "${String(recipe.tint)}"`;
+  }
+  if (recipe.tilt !== undefined && !isFiniteInRange(recipe.tilt, -360, 360)) {
+    return `Expression "${id}" tilt must be a finite number in [-360, 360]`;
+  }
+  if (recipe.nod !== undefined && !isFiniteInRange(recipe.nod, -100, 100)) {
+    return `Expression "${id}" nod must be a finite number in [-100, 100]`;
+  }
+  if (recipe.turn !== undefined && !isFiniteInRange(recipe.turn, -1, 1)) {
+    return `Expression "${id}" turn must be a finite number in [-1, 1]`;
+  }
+  if (recipe.ring !== undefined) {
+    if (!recipe.ring || typeof recipe.ring !== "object") {
+      return `Expression "${id}" ring must be an object`;
+    }
+    const ring = recipe.ring as Record<string, unknown>;
+    if (!isFiniteInRange(ring.glow, 0, 1)) {
+      return `Expression "${id}" ring.glow must be a finite number in [0, 1]`;
+    }
+    if (typeof ring.mode !== "string" || !VALID_RING_MODES.has(ring.mode)) {
+      return `Expression "${id}" uses unsupported ring mode "${String(ring.mode)}"`;
+    }
+  }
+  const eyes = recipe.eyes;
+  if (!Array.isArray(eyes) || eyes.length !== 2) {
+    return `Expression "${id}" must define exactly 2 eyes`;
+  }
+  for (const eye of eyes) {
+    if (!eye || typeof eye !== "object") {
+      return `Expression "${id}" contains an invalid eye spec`;
+    }
+    const e = eye as Record<string, unknown>;
+    for (const field of ["brow", "eyelid", "scale", "underArc"] as const) {
+      if (field in e) {
+        return `Expression "${id}" uses removed v1 eye field "${field}"`;
+      }
+    }
+    if (e.shape !== undefined && (typeof e.shape !== "string" || !VALID_EYE_SHAPES.has(e.shape))) {
+      return `Expression "${id}" uses unsupported eye shape "${String(e.shape)}"`;
+    }
+    if (e.w !== undefined && !isFiniteInRange(e.w, 0.1, 3)) {
+      return `Expression "${id}" eye.w must be a finite number in [0.1, 3]`;
+    }
+    if (e.h !== undefined && !isFiniteInRange(e.h, 0.1, 3)) {
+      return `Expression "${id}" eye.h must be a finite number in [0.1, 3]`;
+    }
+    if (e.dx !== undefined && !isFiniteInRange(e.dx, -200, 200)) {
+      return `Expression "${id}" eye.dx must be a finite number in [-200, 200]`;
+    }
+    if (e.dy !== undefined && !isFiniteInRange(e.dy, -200, 200)) {
+      return `Expression "${id}" eye.dy must be a finite number in [-200, 200]`;
+    }
+    if (e.opacity !== undefined && !isFiniteInRange(e.opacity, 0, 1)) {
+      return `Expression "${id}" eye.opacity must be a finite number in [0, 1]`;
+    }
+    if (e.lid !== undefined) {
+      if (!e.lid || typeof e.lid !== "object") {
+        return `Expression "${id}" eye.lid must be an object`;
+      }
+      const lid = e.lid as Record<string, unknown>;
+      if (lid.top !== undefined && !isFiniteInRange(lid.top, 0, 0.85)) {
+        return `Expression "${id}" eye.lid.top must be in [0, 0.85]`;
+      }
+      if (lid.bottom !== undefined && !isFiniteInRange(lid.bottom, 0, 0.85)) {
+        return `Expression "${id}" eye.lid.bottom must be in [0, 0.85]`;
+      }
+      if (lid.angle !== undefined && !isFiniteInRange(lid.angle, -360, 360)) {
+        return `Expression "${id}" eye.lid.angle must be in [-360, 360]`;
+      }
+    }
+  }
+  if (recipe.glyphs !== undefined) {
+    if (!Array.isArray(recipe.glyphs) || recipe.glyphs.length > 8) {
+      return `Expression "${id}" glyphs must be an array of at most 8 items`;
+    }
+    for (const glyph of recipe.glyphs) {
+      if (!glyph || typeof glyph !== "object") {
+        return `Expression "${id}" contains an invalid glyph spec`;
+      }
+      const g = glyph as Record<string, unknown>;
+      if (typeof g.k !== "string" || !VALID_FACE_GLYPHS.has(g.k)) {
+        return `Expression "${id}" uses unsupported glyph "${String(g.k)}"`;
+      }
+      if (g.slot !== undefined && (typeof g.slot !== "string" || !VALID_GLYPH_SLOTS.has(g.slot))) {
+        return `Expression "${id}" uses unsupported glyph slot "${String(g.slot)}"`;
+      }
+    }
+  }
+  if (recipe.ambient !== undefined && !isFiniteInRange(recipe.ambient, 0, 1)) {
+    return `Expression "${id}" ambient must be a finite number in [0, 1]`;
+  }
+  if (recipe.breath !== undefined && typeof recipe.breath !== "boolean") {
+    return `Expression "${id}" breath must be boolean`;
+  }
+  return null;
+}
+
+export interface DetectedCameraFace {
+  readonly trackId: number;
+  /** Landscape horizontal center offset: -1.0 (leftmost) .. 0.0 (center) .. +1.0 (rightmost) */
+  readonly offsetX: number;
+  /** Landscape vertical center offset: -1.0 (topmost) .. 0.0 (center) .. +1.0 (bottommost) */
+  readonly offsetY: number;
+  readonly width: number;
+  readonly height: number;
+  readonly confidence: number;
+}
+
+export interface NativeDeviceCameraFrame {
+  readonly jpeg: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+  readonly facing: string;
+  readonly capturedAtMs: number;
+  readonly capturedMonotonicMs?: number;
+  readonly facesMonotonicMs?: number;
+  readonly hfovDeg?: number;
+  // seq 由原生采集端递增；captureFrame(afterSeq) 只会返回更新的帧。
+  readonly seq: number;
+  readonly faces?: readonly DetectedCameraFace[];
+}
+
+export interface NativeDeviceCameraFacesFrame {
+  readonly width: number;
+  readonly height: number;
+  readonly facing: string;
+  readonly capturedAtMs: number;
+  readonly capturedMonotonicMs?: number;
+  readonly facesMonotonicMs?: number;
+  readonly hfovDeg?: number;
+  readonly seq: number;
+  readonly faces: readonly DetectedCameraFace[];
+}
+
+export interface NativeCroppedPortrait {
+  readonly uri: string;
+  readonly portraitId: string;
+  readonly width: number;
+  readonly height: number;
+  readonly byteLength: number;
+  readonly capturedMonotonicMs?: number;
+}
+
+export interface NativeDeviceCameraPort {
+  permission(): string;
+  requestPermission(): Promise<string>;
+  openSession(
+    facing: string,
+    maxDimension: number,
+    maxFps: number,
+    sessionId: string,
+  ): Promise<string>;
+  openSample?(
+    facing: string,
+    maxDimension: number,
+    maxFps: number,
+    sessionId: string,
+  ): Promise<string>;
+  reconfigureSession(sessionId: string, maxDimension: number, maxFps: number): void;
+  status(sessionId: string): string;
+  captureFrame(
+    sessionId: string,
+    maxDimension: number,
+    afterSeq: number,
+  ): Promise<NativeDeviceCameraFrame>;
+  captureFaces?(
+    sessionId: string,
+    afterSeq: number,
+  ): Promise<NativeDeviceCameraFacesFrame>;
+  captureCroppedPortrait?(
+    sessionId: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    portraitId: string,
+    maxDimension: number,
+    jpegQuality: number,
+  ): Promise<NativeCroppedPortrait>;
+  deletePortrait?(portraitIdOrUri: string): boolean;
+  cameraHfovDeg?(facing: string): number | null;
+  closeSession(sessionId: string): void;
+  setForeground(active: boolean): void;
+  stopAll(): void;
+  dispose?(): void;
+}
+
+export interface NativeDeviceMotionSample {
+  // seq 在同一原生会话内递增；业务侧用它丢弃重复样本并检测跳变。
+  readonly seq: number;
+  readonly headingDeg: number;
+  readonly deltaDeg: number;
+  readonly yawDeg: number;
+  readonly pitchDeg: number;
+  readonly rollDeg: number;
+  readonly qw: number;
+  readonly qx: number;
+  readonly qy: number;
+  readonly qz: number;
+  readonly monotonicMs: number;
+  readonly sensorKind: string;
+  readonly accuracy: number;
+}
+
+export interface NativeDeviceMotionPort {
+  availability(): string;
+  startSession(rateHz: number, sessionId: string): Promise<string>;
+  startSample?(rateHz: number, sessionId: string): Promise<string>;
+  status(sessionId: string): string;
+  latestSample(sessionId: string): NativeDeviceMotionSample | null;
+  readNextSample(sessionId: string, afterSeq: number): Promise<NativeDeviceMotionSample>;
+  resetHeading(sessionId: string, headingDeg: number): NativeDeviceMotionSample | null;
+  stopSession(sessionId: string): void;
+  setForeground(active: boolean): void;
+  stopAll(): void;
+  dispose?(): void;
+}
+
+export interface MotionBrokerAttachOptions {
+  readonly rateHz?: number;
+  readonly useSampleStream?: boolean;
+}
+
+export interface VisionBrokerAttachOptions {
+  readonly useSampleStream?: boolean;
+}
+
+export interface LanHttpRequest {
+  readonly method: "GET" | "POST";
+  readonly path: string;
+  readonly query: Record<string, string>;
+  readonly headers: Record<string, string>;
+  readonly bodyText: string;
+  readonly remoteAddr: string;
+}
+
+export interface LanHttpResponse {
+  readonly status: number;
+  readonly contentType: string;
+  readonly body: string;
+  readonly cacheControl?: string;
+}
+
+export interface LanRoomSession {
+  readonly roomId: string;
+  readonly port: number;
+  /** Reachable LAN root URL, e.g. "http://192.168.31.88:54120" */
+  readonly baseUrl: string;
+  readonly lanIpv4: string | null;
+  /** Broadcasts a state revision bump, immediately waking `/api/wait?sinceRev=` long-polls */
+  notifyRevision(revision: number): void;
+  // 同步刷新返回最后一次已知地址；异步刷新可能在网络变化后更新端口，失败时保留原因。
+  refreshAddresses(): { readonly lanIpv4: string | null; readonly baseUrl: string };
+  refreshAddressesAsync?(): Promise<{
+    readonly lanIpv4: string | null;
+    readonly baseUrl: string;
+    readonly port: number;
+  }>;
+  close(): Promise<void>;
+}
+
+export interface NativeLanRoomInfo {
+  readonly roomId: string;
+  readonly port: number;
+  readonly lanIpv4: string;
+  readonly baseUrl: string;
+}
+
+export interface NativeLanHttpRequest {
+  readonly requestId: string;
+  readonly method: string;
+  readonly path: string;
+  readonly queryJson: string;
+  readonly headersJson: string;
+  readonly bodyText: string;
+  readonly remoteAddr: string;
+}
+
+export interface NativeLanRoomPort {
+  openRoom(requestedId: string, preferredPort?: number): Promise<NativeLanRoomInfo>;
+  nextRequest(roomId: string): Promise<NativeLanHttpRequest>;
+  respondRequest(
+    roomId: string,
+    requestId: string,
+    status: number,
+    contentType: string,
+    cacheControl: string,
+    body: string,
+  ): void;
+  notifyRevision(roomId: string, revision: number): void;
+  refreshAddresses(roomId: string): NativeLanRoomInfo;
+  closeRoom(roomId: string): void;
+  setForeground(active: boolean): void;
+  stopAll(): void;
+  dispose?(): void;
+}

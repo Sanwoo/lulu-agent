@@ -1,0 +1,66 @@
+{
+  "name": "@lulu/node-compat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./native-host": "./dist/native-host.js",
+    ".": "./dist/index.js",
+    "./bundler": "./dist/bundler.js",
+    "./lulu-runtime-bundler": "./dist/lulu-runtime-bundler.js",
+    "./shims/*": "./dist/shims/*.js",
+    "./pi-coding-bundler": "./dist/pi-coding-bundler.js",
+    "./adapters/pi-durable-env": "./dist/adapters/pi-durable-env.js",
+    "./adapters/chord-sqlite": "./dist/adapters/chord-sqlite.js",
+    "./adapters/codemode": "./dist/adapters/codemode.js",
+    "./codemode-bundler": "./dist/codemode-bundler.js",
+    "./pi-catalog-bundler": "./dist/pi-catalog-bundler.js",
+    "./zod-bundler": "./dist/zod-bundler.js",
+    "./pi-sdk-bundler": "./dist/pi-sdk-bundler.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx scripts/verify.ts",
+    "test:rust": "cargo test --manifest-path rust/Cargo.toml",
+    "verify:live": "node --env-file=../../.env --import tsx scripts/verify.ts --live",
+    "clean": "rm -rf dist",
+    "verify:full-sdk": "node --import tsx scripts/audit.ts --sdk && node --import tsx scripts/verify.ts pi-sdk",
+    "audit:transparent-sdk": "node --import tsx scripts/audit.ts",
+    "verify:codemode": "node --import tsx scripts/verify.ts codemode",
+    "test:budgets": "node --import tsx scripts/verify.ts budgets",
+    "test:exports": "node --import tsx scripts/check-exports.ts"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-agent-core": "catalog:",
+    "@earendil-works/pi-ai": "catalog:",
+    "@earendil-works/pi-coding-agent": "catalog:",
+    "@earendil-works/pi-schema": "catalog:",
+    "@lulu/runtime": "workspace:*",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@earendil-works/chord": "catalog:",
+    "@earendil-works/pi-durable": "catalog:",
+    "@earendil-works/pi-codemode": "catalog:"
+  },
+  "peerDependencies": {
+    "esbuild": "0.28.2",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0"
+  },
+  "peerDependenciesMeta": {
+    "esbuild": {
+      "optional": true
+    },
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@earendil-works/pi-ai": {
+      "optional": true
+    }
+  }
+}

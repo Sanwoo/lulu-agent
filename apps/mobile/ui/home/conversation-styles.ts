@@ -1,0 +1,91 @@
+import { StyleSheet } from "react-native";
+import { RADIUS } from "../radius";
+import { TEXT } from "../font";
+
+/** 舞台控件的布局尺寸。 */
+export const headerButtonSize = 44;
+export const stageActionsGap = 6;
+
+export const styles = StyleSheet.create({
+  // 两套布局：`windowLayout` 是主页「窗 · 光」，`stageLayout` 是插件接管舞台时的旧布局。
+  windowLayout: { flex: 1 },
+  stageLayout: { flex: 1 },
+  windowBody: { flex: 1 },
+  windowMain: { flex: 1, flexDirection: "row", alignItems: "stretch" },
+  eyeSpace: { flex: 1 },
+  infoColumn: { justifyContent: "flex-start" },
+  windowBottom: { gap: 8, paddingBottom: 2 },
+  spacer: { height: 0 },
+  // 底部输入槽：通栏，只有一道上沿 hairline，没有圆角与边框。
+  stageDock: { flex: 1, justifyContent: "flex-end", alignItems: "center", gap: 8 },
+  dock: { flexDirection: "row", alignItems: "center", gap: 8 },
+
+  wakeGuide: { minHeight: 52, maxWidth: "100%", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 },
+  guideLabel: { minHeight: 44, flexShrink: 1, justifyContent: "center", borderLeftWidth: 2, borderRightWidth: 2, borderRadius: RADIUS.pill, paddingHorizontal: 20 },
+  wakeWave: { height: 24, opacity: 0.6 },
+  pressed: { opacity: 0.75 },
+  voiceBars: { flexDirection: "row", alignItems: "center", gap: 4 },
+  voiceBar: { borderRadius: RADIUS.pill },
+  layout: { flex: 1 },
+  actions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 12 },
+  stageActions: { gap: stageActionsGap },
+  button: { width: headerButtonSize, height: headerButtonSize, borderWidth: 1, borderRadius: RADIUS.pill, alignItems: "center", justifyContent: "center" },
+  exitLabel: { fontSize: 14, fontWeight: "500" },
+  icon: { width: 24, height: 24 },
+  stop: { width: 12, height: 12, borderRadius: RADIUS.marker },
+  compose: { width: "100%", borderRadius: RADIUS.surface, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", gap: 8, alignItems: "center" },
+  compactCompose: { paddingVertical: 0 },
+  input: { minHeight: 44, flex: 1, fontSize: 15, paddingVertical: 4 },
+  subtitle: { width: "100%", maxWidth: 720, minHeight: 54, borderRadius: RADIUS.pill, borderWidth: 1,
+    paddingHorizontal: 20, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 12 },
+  compactReply: { minHeight: 44, paddingVertical: 4 },
+  subtitleBody: { flex: 1, gap: 2 },
+  subtitleText: { ...TEXT.body },
+  wave: { flexDirection: "row", gap: 2, alignItems: "center" },
+  waveBar: { width: 4, borderRadius: RADIUS.pill },
+  overlay: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 18 },
+  compactOverlay: { paddingVertical: 0 },
+  panel: { width: "100%", maxWidth: 620, maxHeight: "100%", padding: 16, borderRadius: RADIUS.panel, borderWidth: 1, gap: 12 },
+  panelBody: { flexShrink: 1, gap: 12 },
+  compactQuestion: { flexDirection: "row", alignItems: "stretch", padding: 3 },
+  compactQuestionBody: { flex: 1, gap: 0 },
+  compactQuestionActions: { alignSelf: "center", gap: 8 },
+  panelContent: { flexGrow: 0, flexShrink: 1 },
+  panelActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+  interaction: { gap: 8 },
+  attribution: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  options: { gap: 6 },
+  option: { minHeight: 44, borderRadius: RADIUS.control, borderWidth: 1, paddingHorizontal: 12,
+    flexDirection: "row", alignItems: "center", gap: 8 },
+  optionLabel: { flex: 1, fontSize: 15 },
+  optionMark: { fontSize: 14, fontWeight: "600" },
+  answer: { minHeight: 44, borderRadius: RADIUS.control, borderWidth: 1, paddingHorizontal: 12, fontSize: 15 },
+  title: { ...TEXT.sectionTitle },
+  textButton: { minHeight: 44, minWidth: 60, borderRadius: RADIUS.control, borderWidth: 1, paddingHorizontal: 12,
+    alignItems: "center", justifyContent: "center" },
+
+  // ── 右半屏信息区 ────────────────────────────────────────────────
+  info: { flex: 1, justifyContent: "flex-start", paddingTop: 4 },
+  clock: { fontSize: 46, fontVariant: ["tabular-nums"], letterSpacing: -1.5, lineHeight: 54 },
+  date: { fontSize: 12, letterSpacing: 0, marginTop: 2 },
+  rule: { height: StyleSheet.hairlineWidth, marginVertical: 12 },
+  statusLine: { fontSize: 15 },
+  statusDetail: { fontSize: 12, marginTop: 4 },
+  lastRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  lastTag: { fontSize: 12, letterSpacing: 0 },
+  lastText: { flex: 1, fontSize: 15 },
+  infoGuide: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, marginTop: "auto" },
+  infoGuideText: { flexShrink: 1, fontSize: 12 },
+
+  // ── 底部通栏输入槽 ──────────────────────────────────────────────
+  dockIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  dockInputArea: { flex: 1, minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  dockHint: { fontSize: 15 },
+  dockInput: { flex: 1, minHeight: 44, fontSize: 15, paddingVertical: 2 },
+  dockText: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+  dockAction: { width: 44, height: 44, borderRadius: RADIUS.pill, alignItems: "center", justifyContent: "center" },
+  dockGhost: { borderWidth: 1 },
+  dockGlyph: { width: 16, height: 16 },
+  dockBars: { flexDirection: "row", alignItems: "center", gap: 4, height: 24, paddingHorizontal: 8 },
+  dockBar: { width: 2.5, borderRadius: RADIUS.pill },
+});

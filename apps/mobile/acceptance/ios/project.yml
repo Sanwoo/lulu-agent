@@ -1,0 +1,23 @@
+name: LooiAcceptance
+options:
+  bundleIdPrefix: com.lulu.acceptance
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    CODE_SIGNING_ALLOWED: NO
+    SWIFT_VERSION: "5.0"
+targets:
+  LooiAcceptance:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: LooiAcceptance
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.lulu.acceptance
+    scheme:
+      gatherCoverageData: false
+      testTargets:
+        - LooiAcceptance

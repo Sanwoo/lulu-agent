@@ -1,0 +1,52 @@
+{
+  "name": "@lulu/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "build": "pnpm build:runtime && expo export --platform android --output-dir generated/expo && node --import tsx scripts/ios.mts --export-ui",
+    "build:runtime": "node --import tsx scripts/build-runtime.mts",
+    "prepare:ios": "node --import tsx scripts/prepare-ios.mts",
+    "prepare:android": "node --import tsx scripts/prepare-android.mts",
+    "test:face": "node --test --import tsx test/face-runtime.test.ts",
+    "test:plugins": "node --test --import tsx test/plugin-lifecycle.test.ts test/stage-presentation.test.ts",
+    "test:business": "node --import tsx --test test/business/*.test.ts",
+    "test:ui": "node --test --import tsx test/qr-matrix.test.ts",
+    "dev:ios:simulator": "node --import tsx scripts/ios.mts --target simulator",
+    "dev:ios:device": "node --import tsx scripts/ios.mts --target device",
+    "dev:android:emulator": "node --import tsx scripts/android.mts --target emulator",
+    "dev:android:device": "node --import tsx scripts/android.mts --target device",
+    "test:host": "pnpm build:runtime --test-network && cargo test --locked --manifest-path host/Cargo.toml",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.quickjs-host.json && tsc -p tsconfig.test.json && tsc -p tsconfig.scripts.json",
+    "start": "expo start --dev-client"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "catalog:",
+    "@earendil-works/pi-schema": "catalog:",
+    "@openai/agents-core": "catalog:",
+    "@openai/agents-realtime": "catalog:",
+    "@shopify/react-native-skia": "2.14.0",
+    "@lulu/contracts": "workspace:*",
+    "@lulu/home-assistant": "workspace:*",
+    "@lulu/home-devices": "workspace:*",
+    "@lulu/runtime": "workspace:*",
+    "expo": "58.1.1",
+    "expo-dev-client": "58.0.22",
+    "expo-modules-core": "58.2.1",
+    "marked": "18.4.0",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "@lulu/node-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "19.3.3",
+    "@types/semver": "7.8.0",
+    "esbuild": "catalog:",
+    "jsqr": "1.4.0",
+    "semver": "7.8.6",
+    "tsx": "catalog:"
+  }
+}

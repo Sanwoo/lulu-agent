@@ -1,0 +1,84 @@
+{
+  "name": "@lulu/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./agent": {
+      "types": "./dist/agent/index.d.ts",
+      "import": "./dist/agent/index.js",
+      "default": "./dist/agent/index.js"
+    },
+    "./agent/llm-providers": {
+      "types": "./dist/agent/llm-providers.d.ts",
+      "import": "./dist/agent/llm-providers.js",
+      "default": "./dist/agent/llm-providers.js"
+    },
+    "./agent/language": {
+      "types": "./dist/agent/prompts/conversation-language.d.ts",
+      "import": "./dist/agent/prompts/conversation-language.js",
+      "default": "./dist/agent/prompts/conversation-language.js"
+    },
+    "./agent/authorization": {
+      "types": "./dist/agent/governance/authorization.d.ts",
+      "import": "./dist/agent/governance/authorization.js",
+      "default": "./dist/agent/governance/authorization.js"
+    },
+    "./agent/shell-output": {
+      "types": "./dist/agent/shell-output.d.ts",
+      "import": "./dist/agent/shell-output.js",
+      "default": "./dist/agent/shell-output.js"
+    },
+    "./face": {
+      "types": "./dist/face/index.d.ts",
+      "import": "./dist/face/index.js",
+      "default": "./dist/face/index.js"
+    },
+    "./schedule": {
+      "types": "./dist/schedule/index.d.ts",
+      "import": "./dist/schedule/index.js",
+      "default": "./dist/schedule/index.js"
+    },
+    "./storage": {
+      "types": "./dist/storage/sqlite.d.ts",
+      "import": "./dist/storage/sqlite.js",
+      "default": "./dist/storage/sqlite.js"
+    },
+    "./telemetry": {
+      "types": "./dist/telemetry/index.d.ts",
+      "import": "./dist/telemetry/index.js",
+      "default": "./dist/telemetry/index.js"
+    },
+    "./voice": {
+      "types": "./dist/voice/realtime-protocol.d.ts",
+      "import": "./dist/voice/realtime-protocol.js",
+      "default": "./dist/voice/realtime-protocol.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test --import tsx test/**/*.test.ts",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@lulu/contracts": "workspace:*",
+    "@earendil-works/pi-agent-core": "catalog:",
+    "@earendil-works/pi-ai": "catalog:",
+    "@earendil-works/pi-coding-agent": "catalog:",
+    "@earendil-works/pi-schema": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "croner": "11.1.0",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

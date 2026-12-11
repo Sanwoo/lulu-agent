@@ -1,0 +1,55 @@
+[package]
+name = "lulu-mobile-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+node-compat-rs = { path = "../../../packages/node-compat/rust" }
+rquickjs = { package = "quickjs-jit", version = "=0.14.2", default-features = false, features = ["std", "futures", "loader"] }
+quickjs-jit-stdlib = { version = "=0.14.2", default-features = false, features = ["buffer", "path", "crypto", "url", "zlib"] }
+http = "=1.5.0"
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls", "gzip", "deflate", "stream"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+futures-util = { version = "0.3", features = ["sink"] }
+tokio-tungstenite = { version = "=0.28.0", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "time", "sync", "macros", "net", "io-util"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+x25519-dalek = "=3.0.0"
+chacha20 = "=0.10.2"
+salsa20 = "=0.11.0"
+rc4 = "=0.2.0"
+sha1 = "0.11"
+sha2 = "0.11"
+md-5 = "0.11"
+getrandom = "0.4"
+url = "=2.5.8"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+flate2 = "1"
+tar = "0.4"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+security-framework = "=3.7.0"
+rustls-platform-verifier = "=0.7.1"
+block2 = "=0.6.2"
+dispatch2 = "=0.3.1"
+objc2 = "=0.6.5"
+objc2-core-foundation = { version = "=0.3.2", features = ["CFCGTypes"] }
+objc2-foundation = { version = "=0.3.2", features = ["NSString"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.21.1"
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+reqwest = { version = "=0.12.28", default-features = false, features = ["json"] }
+tempfile = "3"

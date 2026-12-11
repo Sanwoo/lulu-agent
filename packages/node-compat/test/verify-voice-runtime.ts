@@ -1,0 +1,10 @@
+import { verifyVoiceRuntime } from "../../../apps/mobile/test/business/voice-runtime-fixtures.js";
+import { verifyWakeRuntime } from "../../../apps/mobile/test/business/voice-wake-fixtures.js";
+import { verifyOpenAiVoiceRuntime, verifyVoiceTraceFinalization } from "../../../apps/mobile/test/business/voice-openai-fixtures.js";
+import { verifyAsyncVoiceTasks } from "../../../apps/mobile/test/business/voice-async-task-fixtures.js";
+await verifyVoiceRuntime();
+await verifyWakeRuntime();
+await verifyOpenAiVoiceRuntime();
+await verifyVoiceTraceFinalization();
+await verifyAsyncVoiceTasks();
+console.log("PASS SDK voice runtime: provider handshakes, PCM, interruption, tools, history, background results, wake and trace finalization");
