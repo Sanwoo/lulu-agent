@@ -2,6 +2,7 @@ import { requireNativeModule } from "expo";
 
 interface LuluHost {
   systemLanguage(): string;
+  perfMark(tag: string): void;
   start(): Promise<string>;
   request(command: string): Promise<string>;
   copyText(text: string): Promise<void>;
@@ -14,6 +15,10 @@ function luluHost(): LuluHost {
 
 export function readSystemLanguage(): string {
   return luluHost().systemLanguage();
+}
+
+export function perfMark(tag: string): void {
+  luluHost().perfMark(tag);
 }
 
 export function restoreAndroidKeyboardFocus(viewTag: number): Promise<boolean> {

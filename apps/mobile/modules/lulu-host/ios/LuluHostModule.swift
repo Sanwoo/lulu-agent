@@ -13,6 +13,10 @@ public final class LuluHostModule: Module {
       Locale.preferredLanguages.first ?? Locale.current.identifier
     }
 
+    Function("perfMark") { (tag: String) in
+      NSLog("[LuluPerf] %@", tag)
+    }
+
     AsyncFunction("start") { (promise: Promise) in
       Self.queue.async {
         guard let bundle = Bundle.main.url(forResource: "lulu-business", withExtension: "mjs") else {

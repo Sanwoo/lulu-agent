@@ -112,6 +112,8 @@ pnpm dev:android:device "<ADB_SERIAL>"
 
 Linux guest 只能跑 arm64：PRoot 产物、Alpine rootfs 与宿主里的 shell runner 都是 arm64 专用（`prepare-linux-shell.mjs`、`host/src/native.rs`）。Android 模拟器用 arm64 系统镜像调试，不要往清单里加 `x86_64`。
 
+Android 性能测量：先安装 Release 包，再运行 `pnpm measure:android "<ADB_SERIAL>" --label "设备名"`。脚本自动记录设备/系统/时间/电量等环境信息，按路径采样并统计中位数、P90、P95，报告与原始日志默认写入 `docs/perf/`，口径与前置要求见[性能测量记录](../../docs/perf/README.md)。
+
 日常 Release 开发包使用 Android 调试证书。需沿用发行渠道的证书时，使用该渠道对应的签名属性文件：
 
 ```sh

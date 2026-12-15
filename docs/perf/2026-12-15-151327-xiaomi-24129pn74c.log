@@ -1,0 +1,1095 @@
+# 2026-12-15-151327-xiaomi-24129pn74c
+# 2026-12-15 15:13:27 UTC+08:00
+
+===== warmup-000 =====
+--------- beginning of main
+12-15 15:13:35.118 18839 18880 I LuluPerf: PERF ready t=1116055028.413
+12-15 15:13:35.454  2131 19022 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:13:37.710 18839 18880 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116057620.295
+12-15 15:13:37.723 18839 18880 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.280
+12-15 15:13:38.311 18839 18880 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116058221.268
+12-15 15:13:38.317 18839 18880 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=6.154
+12-15 15:13:38.923 18839 18880 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116058831.917
+12-15 15:13:38.926 18839 18880 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=4.180
+12-15 15:13:39.512 18839 18880 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116059422.151
+12-15 15:13:39.519 18839 18880 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.619
+12-15 15:13:40.108 18839 18880 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116060018.078
+12-15 15:13:40.129 18839 18880 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=21.292
+12-15 15:13:40.709 18839 18880 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116060618.866
+12-15 15:13:40.715 18839 18880 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.302
+12-15 15:13:41.312 18839 18880 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116061221.798
+12-15 15:13:41.316 18839 18880 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.235
+12-15 15:13:41.904 18839 18880 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116061813.945
+12-15 15:13:41.910 18839 18880 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.892
+
+===== warmup-001 =====
+--------- beginning of main
+12-15 15:13:43.780 19304 19355 I LuluPerf: PERF ready t=1116063689.666
+12-15 15:13:44.130  2131 19508 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:13:46.403 19304 19355 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116066313.147
+12-15 15:13:46.417 19304 19355 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=14.255
+12-15 15:13:46.997 19304 19355 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116066907.374
+12-15 15:13:47.005 19304 19355 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.582
+12-15 15:13:47.598 19304 19355 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116067507.659
+12-15 15:13:47.601 19304 19355 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.221
+12-15 15:13:48.205 19304 19355 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116068114.698
+12-15 15:13:48.211 19304 19355 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.455
+12-15 15:13:48.817 19304 19355 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116068726.662
+12-15 15:13:48.842 19304 19355 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.890
+12-15 15:13:49.417 19304 19355 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116069326.753
+12-15 15:13:49.423 19304 19355 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.216
+12-15 15:13:50.020 19304 19355 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116069929.501
+12-15 15:13:50.024 19304 19355 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.155
+12-15 15:13:50.636 19304 19355 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116070546.373
+12-15 15:13:50.643 19304 19355 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.693
+
+===== run-000 =====
+--------- beginning of main
+12-15 15:13:52.511 19815 19857 I LuluPerf: PERF ready t=1116072421.463
+12-15 15:13:52.860  2131 20034 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:13:55.103 19815 19857 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116075012.866
+12-15 15:13:55.115 19815 19857 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.685
+12-15 15:13:55.707 19815 19857 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116075617.033
+12-15 15:13:55.714 19815 19857 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.313
+12-15 15:13:56.315 19815 19857 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116076224.923
+12-15 15:13:56.318 19815 19857 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.641
+12-15 15:13:56.903 19815 19857 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116076813.390
+12-15 15:13:56.910 19815 19857 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.097
+12-15 15:13:57.508 19815 19857 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116077418.342
+12-15 15:13:57.531 19815 19857 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=22.529
+12-15 15:13:58.113 19815 19857 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116078022.487
+12-15 15:13:58.118 19815 19857 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.676
+12-15 15:13:58.713 19815 19857 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116078622.772
+12-15 15:13:58.717 19815 19857 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.137
+12-15 15:13:59.314 19815 19857 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116079223.836
+12-15 15:13:59.323 19815 19857 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=8.982
+
+===== run-001 =====
+--------- beginning of main
+12-15 15:14:01.189 20310 20365 I LuluPerf: PERF ready t=1116081098.841
+12-15 15:14:01.527  2131 20518 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:14:03.803 20310 20365 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116083712.588
+12-15 15:14:03.814 20310 20365 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.773
+12-15 15:14:04.404 20310 20365 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116084314.082
+12-15 15:14:04.412 20310 20365 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.662
+12-15 15:14:05.007 20310 20365 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116084916.711
+12-15 15:14:05.009 20310 20365 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.523
+12-15 15:14:05.606 20310 20365 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116085515.929
+12-15 15:14:05.613 20310 20365 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.124
+12-15 15:14:06.209 20310 20365 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116086118.868
+12-15 15:14:06.235 20310 20365 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.616
+12-15 15:14:06.827 20310 20365 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116086736.535
+12-15 15:14:06.833 20310 20365 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.233
+12-15 15:14:07.445 20310 20365 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116087355.248
+12-15 15:14:07.452 20310 20365 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.259
+12-15 15:14:08.040 20310 20365 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116087950.207
+12-15 15:14:08.046 20310 20365 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.055
+
+===== run-002 =====
+--------- beginning of main
+12-15 15:14:09.947 20792 20833 I LuluPerf: PERF ready t=1116089856.788
+12-15 15:14:10.280  2131 20977 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:14:12.602 20792 20833 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116092512.182
+12-15 15:14:12.614 20792 20833 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.271
+12-15 15:14:13.203 20792 20833 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116093112.938
+12-15 15:14:13.214 20792 20833 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=10.716
+12-15 15:14:13.822 20792 20833 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116093731.887
+12-15 15:14:13.825 20792 20833 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.739
+12-15 15:14:14.420 20792 20833 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116094330.170
+12-15 15:14:14.427 20792 20833 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.936
+12-15 15:14:15.034 20792 20833 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116094943.547
+12-15 15:14:15.062 20792 20833 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=28.687
+12-15 15:14:15.631 20792 20833 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116095541.015
+12-15 15:14:15.637 20792 20833 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.039
+12-15 15:14:16.262 20792 20833 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116096172.275
+12-15 15:14:16.269 20792 20833 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.787
+12-15 15:14:16.856 20792 20833 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116096765.771
+12-15 15:14:16.862 20792 20833 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.985
+
+===== run-003 =====
+--------- beginning of main
+12-15 15:14:18.719 21251 21292 I LuluPerf: PERF ready t=1116098628.998
+12-15 15:14:19.064  2131 21431 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:14:21.296 21251 21292 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116101206.021
+12-15 15:14:21.308 21251 21292 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.817
+12-15 15:14:21.897 21251 21292 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116101807.108
+12-15 15:14:21.905 21251 21292 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.803
+12-15 15:14:22.507 21251 21292 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116102416.922
+12-15 15:14:22.510 21251 21292 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.399
+12-15 15:14:23.111 21251 21292 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116103021.016
+12-15 15:14:23.117 21251 21292 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.179
+12-15 15:14:23.718 21251 21292 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116103628.374
+12-15 15:14:23.740 21251 21292 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=21.991
+12-15 15:14:24.324 21251 21292 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116104233.491
+12-15 15:14:24.331 21251 21292 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=7.600
+12-15 15:14:24.939 21251 21292 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116104848.578
+12-15 15:14:24.943 21251 21292 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.614
+12-15 15:14:25.538 21251 21292 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116105447.679
+12-15 15:14:25.544 21251 21292 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.132
+
+===== run-004 =====
+--------- beginning of main
+12-15 15:14:27.451 21676 21723 I LuluPerf: PERF ready t=1116107360.721
+12-15 15:14:27.794  2131 21867 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:14:30.038 21676 21723 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116109947.638
+12-15 15:14:30.052 21676 21723 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=14.625
+12-15 15:14:30.632 21676 21723 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116110542.051
+12-15 15:14:30.638 21676 21723 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=6.223
+12-15 15:14:31.249 21676 21723 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116111159.187
+12-15 15:14:31.253 21676 21723 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.493
+12-15 15:14:31.834 21676 21723 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116111743.762
+12-15 15:14:31.840 21676 21723 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.979
+12-15 15:14:32.435 21676 21723 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116112345.227
+12-15 15:14:32.454 21676 21723 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=18.866
+12-15 15:14:33.032 21676 21723 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116112942.134
+12-15 15:14:33.038 21676 21723 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.226
+12-15 15:14:33.646 21676 21723 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116113556.372
+12-15 15:14:33.651 21676 21723 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.070
+12-15 15:14:34.252 21676 21723 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116114162.332
+12-15 15:14:34.258 21676 21723 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.715
+
+===== run-005 =====
+--------- beginning of main
+12-15 15:14:36.124 22183 22231 I LuluPerf: PERF ready t=1116116034.415
+12-15 15:14:36.454  2131 22377 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:14:38.713 22183 22231 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116118623.034
+12-15 15:14:38.725 22183 22231 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.265
+12-15 15:14:39.317 22183 22231 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116119227.079
+12-15 15:14:39.325 22183 22231 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.708
+12-15 15:14:39.933 22183 22231 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116119843.382
+12-15 15:14:39.938 22183 22231 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=4.302
+12-15 15:14:40.536 22183 22231 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116120445.842
+12-15 15:14:40.542 22183 22231 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.452
+12-15 15:14:41.136 22183 22231 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116121046.141
+12-15 15:14:41.162 22183 22231 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.566
+12-15 15:14:41.741 22183 22231 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116121650.591
+12-15 15:14:41.747 22183 22231 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.172
+12-15 15:14:42.358 22183 22231 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116122267.658
+12-15 15:14:42.363 22183 22231 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=5.028
+12-15 15:14:42.970 22183 22231 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116122880.125
+12-15 15:14:42.977 22183 22231 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=7.009
+
+===== run-006 =====
+--------- beginning of main
+12-15 15:14:44.849 22622 22660 I LuluPerf: PERF ready t=1116124759.104
+12-15 15:14:45.184  2131 22798 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:14:47.440 22622 22660 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116127349.970
+12-15 15:14:47.452 22622 22660 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.253
+12-15 15:14:48.039 22622 22660 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116127948.925
+12-15 15:14:48.047 22622 22660 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.649
+12-15 15:14:48.643 22622 22660 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116128553.384
+12-15 15:14:48.646 22622 22660 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.352
+12-15 15:14:49.233 22622 22660 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116129142.679
+12-15 15:14:49.239 22622 22660 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.818
+12-15 15:14:49.846 22622 22660 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116129756.301
+12-15 15:14:49.874 22622 22660 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=27.284
+12-15 15:14:50.429 22622 22660 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116130339.220
+12-15 15:14:50.435 22622 22660 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.950
+12-15 15:14:51.058 22622 22660 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116130967.965
+12-15 15:14:51.063 22622 22660 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.848
+12-15 15:14:51.656 22622 22660 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116131566.217
+12-15 15:14:51.664 22622 22660 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=7.801
+
+===== run-007 =====
+--------- beginning of main
+12-15 15:14:53.508 23062 23102 I LuluPerf: PERF ready t=1116133417.825
+12-15 15:14:53.843  2131 23251 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:14:56.076 23062 23102 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116135985.617
+12-15 15:14:56.089 23062 23102 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.993
+12-15 15:14:56.675 23062 23102 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116136585.097
+12-15 15:14:56.683 23062 23102 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.799
+12-15 15:14:57.287 23062 23102 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116137196.782
+12-15 15:14:57.289 23062 23102 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.618
+12-15 15:14:57.887 23062 23102 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116137796.571
+12-15 15:14:57.892 23062 23102 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.819
+12-15 15:14:58.506 23062 23102 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116138416.404
+12-15 15:14:58.532 23062 23102 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.872
+12-15 15:14:59.089 23062 23102 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116138998.796
+12-15 15:14:59.094 23062 23102 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.533
+12-15 15:14:59.693 23062 23102 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116139603.068
+12-15 15:14:59.697 23062 23102 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.289
+12-15 15:15:00.285 23062 23102 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116140194.927
+12-15 15:15:00.291 23062 23102 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.467
+
+===== run-008 =====
+--------- beginning of main
+12-15 15:15:02.156 23807 23847 I LuluPerf: PERF ready t=1116142065.906
+12-15 15:15:02.502  2131 23986 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:15:04.744 23807 23847 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116144653.428
+12-15 15:15:04.754 23807 23847 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=10.379
+12-15 15:15:05.376 23807 23847 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116145285.783
+12-15 15:15:05.382 23807 23847 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=6.508
+12-15 15:15:05.980 23807 23847 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116145890.219
+12-15 15:15:05.986 23807 23847 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=5.329
+12-15 15:15:06.589 23807 23847 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116146499.305
+12-15 15:15:06.596 23807 23847 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.760
+12-15 15:15:07.191 23807 23847 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116147101.229
+12-15 15:15:07.213 23807 23847 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=21.497
+12-15 15:15:07.801 23807 23847 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116147711.111
+12-15 15:15:07.807 23807 23847 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.815
+12-15 15:15:08.420 23807 23847 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116148329.639
+12-15 15:15:08.428 23807 23847 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=7.996
+12-15 15:15:09.003 23807 23847 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116148912.627
+12-15 15:15:09.009 23807 23847 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.272
+
+===== run-009 =====
+--------- beginning of main
+12-15 15:15:10.873 24251 24289 I LuluPerf: PERF ready t=1116150782.893
+12-15 15:15:11.214  2131 24437 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:15:13.477 24251 24289 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116153387.270
+12-15 15:15:13.490 24251 24289 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.158
+12-15 15:15:14.079 24251 24289 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116153989.306
+12-15 15:15:14.087 24251 24289 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.993
+12-15 15:15:14.689 24251 24289 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116154598.827
+12-15 15:15:14.691 24251 24289 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.481
+12-15 15:15:15.280 24251 24289 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116155189.451
+12-15 15:15:15.285 24251 24289 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.549
+12-15 15:15:15.884 24251 24289 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116155793.953
+12-15 15:15:15.903 24251 24289 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=18.921
+12-15 15:15:16.458 24251 24289 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116156368.267
+12-15 15:15:16.463 24251 24289 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.148
+12-15 15:15:17.062 24251 24289 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116156971.620
+12-15 15:15:17.066 24251 24289 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=3.884
+12-15 15:15:17.649 24251 24289 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116157559.273
+12-15 15:15:17.654 24251 24289 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.113
+
+===== run-010 =====
+--------- beginning of main
+12-15 15:15:19.541 24699 24737 I LuluPerf: PERF ready t=1116159450.581
+12-15 15:15:19.879  2131 24876 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:15:22.119 24699 24737 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116162028.931
+12-15 15:15:22.132 24699 24737 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=13.101
+12-15 15:15:22.722 24699 24737 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116162631.523
+12-15 15:15:22.728 24699 24737 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=6.841
+12-15 15:15:23.337 24699 24737 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116163246.520
+12-15 15:15:23.339 24699 24737 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.702
+12-15 15:15:23.917 24699 24737 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116163826.766
+12-15 15:15:23.923 24699 24737 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.983
+12-15 15:15:24.539 24699 24737 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116164449.254
+12-15 15:15:24.563 24699 24737 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=23.592
+12-15 15:15:25.143 24699 24737 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116165052.732
+12-15 15:15:25.149 24699 24737 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.561
+12-15 15:15:25.745 24699 24737 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116165654.441
+12-15 15:15:25.749 24699 24737 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.910
+12-15 15:15:26.352 24699 24737 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116166261.994
+12-15 15:15:26.358 24699 24737 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.865
+
+===== run-011 =====
+--------- beginning of main
+12-15 15:15:28.229 25174 25243 I LuluPerf: PERF ready t=1116168139.221
+12-15 15:15:28.568  2131 25434 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:15:30.821 25174 25243 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116170730.502
+12-15 15:15:30.833 25174 25243 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.629
+12-15 15:15:31.418 25174 25243 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116171327.591
+12-15 15:15:31.426 25174 25243 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.109
+12-15 15:15:32.041 25174 25243 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116171951.297
+12-15 15:15:32.046 25174 25243 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=4.460
+12-15 15:15:32.633 25174 25243 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116172542.724
+12-15 15:15:32.639 25174 25243 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.276
+12-15 15:15:33.244 25174 25243 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116173154.189
+12-15 15:15:33.271 25174 25243 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=26.299
+12-15 15:15:33.837 25174 25243 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116173747.078
+12-15 15:15:33.843 25174 25243 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.750
+12-15 15:15:34.447 25174 25243 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116174356.725
+12-15 15:15:34.453 25174 25243 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.656
+12-15 15:15:35.051 25174 25243 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116174961.400
+12-15 15:15:35.058 25174 25243 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.068
+
+===== run-012 =====
+--------- beginning of main
+12-15 15:15:36.911 25899 25960 I LuluPerf: PERF ready t=1116176821.424
+12-15 15:15:37.258  2131 26160 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:15:39.563 25899 25960 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116179472.813
+12-15 15:15:39.575 25899 25960 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.770
+12-15 15:15:40.159 25899 25960 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116180069.107
+12-15 15:15:40.167 25899 25960 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.589
+12-15 15:15:40.766 25899 25960 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116180675.535
+12-15 15:15:40.768 25899 25960 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.690
+12-15 15:15:41.375 25899 25960 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116181285.242
+12-15 15:15:41.382 25899 25960 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.321
+12-15 15:15:41.977 25899 25960 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116181887.161
+12-15 15:15:42.001 25899 25960 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.104
+12-15 15:15:42.568 25899 25960 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116182478.148
+12-15 15:15:42.574 25899 25960 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.105
+12-15 15:15:43.171 25899 25960 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116183080.954
+12-15 15:15:43.180 25899 25960 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=9.203
+12-15 15:15:43.764 25899 25960 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116183673.517
+12-15 15:15:43.771 25899 25960 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=7.373
+
+===== run-013 =====
+--------- beginning of main
+12-15 15:15:45.649 26515 26561 I LuluPerf: PERF ready t=1116185559.373
+12-15 15:15:45.991  2131 26750 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:15:48.229 26515 26561 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116188138.619
+12-15 15:15:48.239 26515 26561 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=10.500
+12-15 15:15:48.828 26515 26561 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116188737.769
+12-15 15:15:48.834 26515 26561 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=6.056
+12-15 15:15:49.440 26515 26561 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116189350.239
+12-15 15:15:49.443 26515 26561 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.472
+12-15 15:15:50.029 26515 26561 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116189938.567
+12-15 15:15:50.035 26515 26561 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.250
+12-15 15:15:50.635 26515 26561 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116190545.267
+12-15 15:15:50.656 26515 26561 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=20.727
+12-15 15:15:51.237 26515 26561 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116191147.168
+12-15 15:15:51.244 26515 26561 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.865
+12-15 15:15:51.856 26515 26561 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116191765.544
+12-15 15:15:51.861 26515 26561 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.973
+12-15 15:15:52.461 26515 26561 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116192370.519
+12-15 15:15:52.468 26515 26561 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.999
+
+===== run-014 =====
+--------- beginning of main
+12-15 15:15:54.320 27057 27097 I LuluPerf: PERF ready t=1116194229.560
+12-15 15:15:54.655  2131 27265 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:15:56.930 27057 27097 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116196839.748
+12-15 15:15:56.942 27057 27097 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.924
+12-15 15:15:57.534 27057 27097 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116197443.754
+12-15 15:15:57.542 27057 27097 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.083
+12-15 15:15:58.156 27057 27097 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116198065.986
+12-15 15:15:58.160 27057 27097 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.772
+12-15 15:15:58.738 27057 27097 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116198647.469
+12-15 15:15:58.745 27057 27097 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.008
+12-15 15:15:59.361 27057 27097 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116199271.043
+12-15 15:15:59.382 27057 27097 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=20.883
+12-15 15:15:59.975 27057 27097 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116199884.841
+12-15 15:15:59.981 27057 27097 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.108
+12-15 15:16:00.614 27057 27097 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116200524.343
+12-15 15:16:00.619 27057 27097 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.747
+12-15 15:16:01.222 27057 27097 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116201131.450
+12-15 15:16:01.227 27057 27097 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.992
+
+===== run-015 =====
+--------- beginning of main
+12-15 15:16:03.093 27529 27572 I LuluPerf: PERF ready t=1116203003.391
+12-15 15:16:03.431  2131 27712 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:16:05.664 27529 27572 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116205573.982
+12-15 15:16:05.676 27529 27572 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.847
+12-15 15:16:06.268 27529 27572 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116206178.099
+12-15 15:16:06.276 27529 27572 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.471
+12-15 15:16:06.867 27529 27572 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116206777.224
+12-15 15:16:06.870 27529 27572 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.665
+12-15 15:16:07.464 27529 27572 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116207373.782
+12-15 15:16:07.470 27529 27572 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.482
+12-15 15:16:08.080 27529 27572 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116207990.167
+12-15 15:16:08.104 27529 27572 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=23.668
+12-15 15:16:08.679 27529 27572 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116208589.067
+12-15 15:16:08.686 27529 27572 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.516
+12-15 15:16:09.282 27529 27572 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116209192.146
+12-15 15:16:09.290 27529 27572 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=7.516
+12-15 15:16:09.875 27529 27572 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116209785.271
+12-15 15:16:09.881 27529 27572 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.642
+
+===== run-016 =====
+--------- beginning of main
+12-15 15:16:11.791 27994 28036 I LuluPerf: PERF ready t=1116211701.295
+12-15 15:16:12.143  2131 28175 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:16:14.367 27994 28036 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116214276.585
+12-15 15:16:14.379 27994 28036 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.316
+12-15 15:16:14.967 27994 28036 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116214876.639
+12-15 15:16:14.974 27994 28036 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.167
+12-15 15:16:15.584 27994 28036 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116215493.462
+12-15 15:16:15.586 27994 28036 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.393
+12-15 15:16:16.176 27994 28036 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116216085.425
+12-15 15:16:16.181 27994 28036 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.528
+12-15 15:16:16.817 27994 28036 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116216727.123
+12-15 15:16:16.836 27994 28036 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=19.073
+12-15 15:16:17.429 27994 28036 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116217338.156
+12-15 15:16:17.436 27994 28036 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=7.919
+12-15 15:16:18.034 27994 28036 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116217943.518
+12-15 15:16:18.039 27994 28036 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=5.373
+12-15 15:16:18.649 27994 28036 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116218558.723
+12-15 15:16:18.655 27994 28036 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.298
+
+===== run-017 =====
+--------- beginning of main
+12-15 15:16:20.528 28454 28494 I LuluPerf: PERF ready t=1116220437.882
+12-15 15:16:20.869  2131 28630 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:16:23.109 28454 28494 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116223018.617
+12-15 15:16:23.121 28454 28494 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.388
+12-15 15:16:23.713 28454 28494 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116223622.870
+12-15 15:16:23.720 28454 28494 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.178
+12-15 15:16:24.320 28454 28494 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116224230.197
+12-15 15:16:24.323 28454 28494 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.408
+12-15 15:16:24.907 28454 28494 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116224816.561
+12-15 15:16:24.913 28454 28494 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.079
+12-15 15:16:25.515 28454 28494 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116225425.085
+12-15 15:16:25.539 28454 28494 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=23.748
+12-15 15:16:26.108 28454 28494 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116226018.414
+12-15 15:16:26.114 28454 28494 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.753
+12-15 15:16:26.719 28454 28494 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116226629.008
+12-15 15:16:26.724 28454 28494 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.462
+12-15 15:16:27.339 28454 28494 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116227248.437
+12-15 15:16:27.344 28454 28494 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.711
+
+===== run-018 =====
+--------- beginning of main
+12-15 15:16:29.188 28881 28918 I LuluPerf: PERF ready t=1116229098.438
+12-15 15:16:29.518  2131 29061 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:16:31.762 28881 28918 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116231672.133
+12-15 15:16:31.774 28881 28918 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.577
+12-15 15:16:32.367 28881 28918 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116232277.197
+12-15 15:16:32.374 28881 28918 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=6.261
+12-15 15:16:32.973 28881 28918 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116232883.380
+12-15 15:16:32.976 28881 28918 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.759
+12-15 15:16:33.565 28881 28918 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116233475.068
+12-15 15:16:33.571 28881 28918 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.722
+12-15 15:16:34.168 28881 28918 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116234077.764
+12-15 15:16:34.192 28881 28918 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.208
+12-15 15:16:34.803 28881 28918 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116234713.032
+12-15 15:16:34.810 28881 28918 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.664
+12-15 15:16:35.412 28881 28918 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116235322.284
+12-15 15:16:35.419 28881 28918 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.259
+12-15 15:16:36.029 28881 28918 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116235939.411
+12-15 15:16:36.036 28881 28918 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.191
+
+===== run-019 =====
+--------- beginning of main
+12-15 15:16:37.899 29319 29358 I LuluPerf: PERF ready t=1116237809.152
+12-15 15:16:38.245  2131 29506 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:16:40.503 29319 29358 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116240413.357
+12-15 15:16:40.516 29319 29358 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.630
+12-15 15:16:41.095 29319 29358 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116241005.387
+12-15 15:16:41.102 29319 29358 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=6.420
+12-15 15:16:41.723 29319 29358 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116241632.915
+12-15 15:16:41.726 29319 29358 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.492
+12-15 15:16:42.331 29319 29358 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116242241.237
+12-15 15:16:42.338 29319 29358 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.090
+12-15 15:16:42.951 29319 29358 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116242860.709
+12-15 15:16:42.976 29319 29358 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.738
+12-15 15:16:43.536 29319 29358 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116243446.399
+12-15 15:16:43.543 29319 29358 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.310
+12-15 15:16:44.137 29319 29358 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116244046.916
+12-15 15:16:44.142 29319 29358 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=5.216
+12-15 15:16:44.730 29319 29358 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116244639.590
+12-15 15:16:44.738 29319 29358 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=8.166
+
+===== run-020 =====
+--------- beginning of main
+12-15 15:16:46.633 29953 30046 I LuluPerf: PERF ready t=1116246542.610
+12-15 15:16:46.973  2131 30296 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:16:49.228 29953 30046 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116249137.620
+12-15 15:16:49.240 29953 30046 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.191
+12-15 15:16:49.824 29953 30046 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116249734.336
+12-15 15:16:49.832 29953 30046 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.667
+12-15 15:16:50.438 29953 30046 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116250348.368
+12-15 15:16:50.442 29953 30046 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.209
+12-15 15:16:51.037 29953 30046 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116250947.184
+12-15 15:16:51.044 29953 30046 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.591
+12-15 15:16:51.658 29953 30046 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116251567.838
+12-15 15:16:51.678 29953 30046 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=19.910
+12-15 15:16:52.255 29953 30046 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116252165.017
+12-15 15:16:52.261 29953 30046 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.644
+12-15 15:16:52.869 29953 30046 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116252779.156
+12-15 15:16:52.874 29953 30046 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=5.081
+12-15 15:16:53.463 29953 30046 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116253373.207
+12-15 15:16:53.470 29953 30046 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.747
+
+===== run-021 =====
+--------- beginning of main
+12-15 15:16:55.349 30659 30763 I LuluPerf: PERF ready t=1116255258.505
+12-15 15:16:55.688  2131 30915 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:16:58.000 30659 30763 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116257909.687
+12-15 15:16:58.011 30659 30763 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.206
+12-15 15:16:58.591 30659 30763 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116258501.229
+12-15 15:16:58.599 30659 30763 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.656
+12-15 15:16:59.203 30659 30763 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116259112.802
+12-15 15:16:59.209 30659 30763 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=5.673
+12-15 15:16:59.826 30659 30763 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116259735.862
+12-15 15:16:59.834 30659 30763 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=8.476
+12-15 15:17:00.431 30659 30763 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116260340.621
+12-15 15:17:00.454 30659 30763 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=22.863
+12-15 15:17:01.028 30659 30763 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116260938.049
+12-15 15:17:01.034 30659 30763 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.146
+12-15 15:17:01.643 30659 30763 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116261552.421
+12-15 15:17:01.649 30659 30763 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.949
+12-15 15:17:02.264 30659 30763 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116262173.525
+12-15 15:17:02.270 30659 30763 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.282
+
+===== run-022 =====
+--------- beginning of main
+12-15 15:17:04.124 31245 31286 I LuluPerf: PERF ready t=1116264034.331
+12-15 15:17:04.466  2131 31425 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:17:06.701 31245 31286 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116266610.702
+12-15 15:17:06.712 31245 31286 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.630
+12-15 15:17:07.301 31245 31286 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116267211.295
+12-15 15:17:07.308 31245 31286 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.098
+12-15 15:17:07.904 31245 31286 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116267814.054
+12-15 15:17:07.907 31245 31286 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.038
+12-15 15:17:08.500 31245 31286 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116268410.069
+12-15 15:17:08.506 31245 31286 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.767
+12-15 15:17:09.107 31245 31286 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116269017.107
+12-15 15:17:09.126 31245 31286 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=18.448
+12-15 15:17:09.723 31245 31286 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116269632.764
+12-15 15:17:09.729 31245 31286 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.673
+12-15 15:17:10.335 31245 31286 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116270244.703
+12-15 15:17:10.339 31245 31286 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.209
+12-15 15:17:10.947 31245 31286 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116270856.424
+12-15 15:17:10.954 31245 31286 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=7.407
+
+===== run-023 =====
+--------- beginning of main
+12-15 15:17:12.812 31694 31732 I LuluPerf: PERF ready t=1116272721.669
+12-15 15:17:13.160  2131 31875 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:17:15.402 31694 31732 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116275311.533
+12-15 15:17:15.413 31694 31732 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.720
+12-15 15:17:16.008 31694 31732 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116275917.587
+12-15 15:17:16.017 31694 31732 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.928
+12-15 15:17:16.614 31694 31732 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116276523.978
+12-15 15:17:16.617 31694 31732 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.595
+12-15 15:17:17.279 31694 31732 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116277189.159
+12-15 15:17:17.286 31694 31732 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.469
+12-15 15:17:17.890 31694 31732 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116277800.073
+12-15 15:17:17.914 31694 31732 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.043
+12-15 15:17:18.524 31694 31732 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116278433.511
+12-15 15:17:18.530 31694 31732 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.590
+12-15 15:17:19.144 31694 31732 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116279054.190
+12-15 15:17:19.152 31694 31732 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=7.749
+12-15 15:17:19.734 31694 31732 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116279644.366
+12-15 15:17:19.740 31694 31732 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.041
+
+===== run-024 =====
+--------- beginning of main
+12-15 15:17:21.604 32134 32173 I LuluPerf: PERF ready t=1116281513.539
+12-15 15:17:21.951  2131 32360 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:17:24.176 32134 32173 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116284085.907
+12-15 15:17:24.188 32134 32173 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.663
+12-15 15:17:24.771 32134 32173 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116284680.743
+12-15 15:17:24.780 32134 32173 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.954
+12-15 15:17:25.389 32134 32173 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116285298.631
+12-15 15:17:25.392 32134 32173 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.266
+12-15 15:17:25.973 32134 32173 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116285883.413
+12-15 15:17:25.980 32134 32173 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.190
+12-15 15:17:26.584 32134 32173 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116286493.855
+12-15 15:17:26.604 32134 32173 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=20.245
+12-15 15:17:27.212 32134 32173 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116287121.864
+12-15 15:17:27.218 32134 32173 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.070
+12-15 15:17:28.164 32134 32173 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116288074.069
+12-15 15:17:28.168 32134 32173 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=3.649
+12-15 15:17:28.775 32134 32173 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116288685.394
+12-15 15:17:28.781 32134 32173 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.258
+
+===== run-025 =====
+--------- beginning of main
+12-15 15:17:30.726  3633  3682 I LuluPerf: PERF ready t=1116290636.425
+12-15 15:17:31.093  2131  4004 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:17:33.362  3633  3682 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116293272.117
+12-15 15:17:33.372  3633  3682 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=10.292
+12-15 15:17:33.969  3633  3682 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116293879.348
+12-15 15:17:33.977  3633  3682 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.267
+12-15 15:17:34.574  3633  3682 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116294483.654
+12-15 15:17:34.577  3633  3682 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.981
+12-15 15:17:35.175  3633  3682 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116295085.119
+12-15 15:17:35.182  3633  3682 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.790
+12-15 15:17:35.787  3633  3682 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116295696.452
+12-15 15:17:35.812  3633  3682 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.712
+12-15 15:17:36.377  3633  3682 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116296286.686
+12-15 15:17:36.384  3633  3682 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.996
+12-15 15:17:36.980  3633  3682 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116296890.052
+12-15 15:17:36.983  3633  3682 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=3.363
+12-15 15:17:37.577  3633  3682 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116297486.456
+12-15 15:17:37.583  3633  3682 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.499
+
+===== run-026 =====
+--------- beginning of main
+12-15 15:17:39.493  4785  4827 I LuluPerf: PERF ready t=1116299402.975
+12-15 15:17:39.840  2131  4974 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:17:42.129  4785  4827 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116302038.816
+12-15 15:17:42.141  4785  4827 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.046
+12-15 15:17:42.727  4785  4827 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116302637.386
+12-15 15:17:42.735  4785  4827 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.831
+12-15 15:17:43.332  4785  4827 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116303242.171
+12-15 15:17:43.335  4785  4827 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.447
+12-15 15:17:43.933  4785  4827 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116303842.864
+12-15 15:17:43.939  4785  4827 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.011
+12-15 15:17:44.544  4785  4827 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116304453.463
+12-15 15:17:44.567  4785  4827 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=23.187
+12-15 15:17:45.149  4785  4827 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116305059.287
+12-15 15:17:45.156  4785  4827 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.667
+12-15 15:17:45.750  4785  4827 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116305659.859
+12-15 15:17:45.755  4785  4827 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.588
+12-15 15:17:46.364  4785  4827 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116306274.097
+12-15 15:17:46.370  4785  4827 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.480
+
+===== run-027 =====
+--------- beginning of main
+12-15 15:17:48.309  5486  5533 I LuluPerf: PERF ready t=1116308219.273
+12-15 15:17:48.656  2131  5714 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:17:50.921  5486  5533 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116310830.614
+12-15 15:17:50.933  5486  5533 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.419
+12-15 15:17:51.525  5486  5533 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116311434.735
+12-15 15:17:51.532  5486  5533 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.424
+12-15 15:17:52.132  5486  5533 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116312042.106
+12-15 15:17:52.135  5486  5533 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.929
+12-15 15:17:52.737  5486  5533 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116312647.037
+12-15 15:17:52.743  5486  5533 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.798
+12-15 15:17:53.378  5486  5533 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116313287.719
+12-15 15:17:53.407  5486  5533 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=29.429
+12-15 15:17:53.971  5486  5533 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116313881.224
+12-15 15:17:53.977  5486  5533 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.849
+12-15 15:17:54.588  5486  5533 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116314497.980
+12-15 15:17:54.593  5486  5533 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.975
+12-15 15:17:55.172  5486  5533 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116315081.492
+12-15 15:17:55.178  5486  5533 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.078
+
+===== run-028 =====
+--------- beginning of main
+12-15 15:17:57.072  6340  6380 I LuluPerf: PERF ready t=1116316982.021
+12-15 15:17:57.431  2131  6549 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:17:59.712  6340  6380 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116319622.147
+12-15 15:17:59.723  6340  6380 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.165
+12-15 15:18:00.310  6340  6380 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116320219.553
+12-15 15:18:00.319  6340  6380 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=9.263
+12-15 15:18:00.907  6340  6380 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116320817.080
+12-15 15:18:00.910  6340  6380 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.626
+12-15 15:18:01.512  6340  6380 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116321421.443
+12-15 15:18:01.518  6340  6380 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.357
+12-15 15:18:02.119  6340  6380 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116322028.546
+12-15 15:18:02.140  6340  6380 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=20.997
+12-15 15:18:02.724  6340  6380 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116322633.692
+12-15 15:18:02.730  6340  6380 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.922
+12-15 15:18:03.330  6340  6380 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116323239.537
+12-15 15:18:03.337  6340  6380 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.918
+12-15 15:18:03.933  6340  6380 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116323842.532
+12-15 15:18:03.939  6340  6380 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.827
+
+===== run-029 =====
+--------- beginning of main
+12-15 15:18:05.880  7045  7090 I LuluPerf: PERF ready t=1116325790.262
+12-15 15:18:06.261  2131  7271 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:18:08.487  7045  7090 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116328396.841
+12-15 15:18:08.501  7045  7090 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=14.133
+12-15 15:18:09.085  7045  7090 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116328995.412
+12-15 15:18:09.094  7045  7090 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.387
+12-15 15:18:09.706  7045  7090 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116329615.864
+12-15 15:18:09.709  7045  7090 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.201
+12-15 15:18:10.288  7045  7090 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116330198.068
+12-15 15:18:10.295  7045  7090 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.908
+12-15 15:18:10.893  7045  7090 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116330802.537
+12-15 15:18:10.913  7045  7090 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=19.888
+12-15 15:18:11.485  7045  7090 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116331394.538
+12-15 15:18:11.490  7045  7090 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.913
+12-15 15:18:12.112  7045  7090 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116332022.099
+12-15 15:18:12.116  7045  7090 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=3.897
+12-15 15:18:12.713  7045  7090 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116332622.734
+12-15 15:18:12.718  7045  7090 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.319
+
+===== run-030 =====
+--------- beginning of main
+12-15 15:18:14.658  7658  7704 I LuluPerf: PERF ready t=1116334568.113
+12-15 15:18:15.046  2131  7892 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:18:17.244  7658  7704 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116337154.262
+12-15 15:18:17.258  7658  7704 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=14.098
+12-15 15:18:17.849  7658  7704 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116337758.964
+12-15 15:18:17.857  7658  7704 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.975
+12-15 15:18:18.455  7658  7704 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116338365.175
+12-15 15:18:18.458  7658  7704 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.628
+12-15 15:18:19.051  7658  7704 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116338960.468
+12-15 15:18:19.058  7658  7704 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.258
+12-15 15:18:19.662  7658  7704 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116339571.227
+12-15 15:18:19.682  7658  7704 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=20.221
+12-15 15:18:20.268  7658  7704 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116340177.540
+12-15 15:18:20.275  7658  7704 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=7.426
+12-15 15:18:20.887  7658  7704 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116340796.683
+12-15 15:18:20.893  7658  7704 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.226
+12-15 15:18:21.480  7658  7704 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116341390.114
+12-15 15:18:21.486  7658  7704 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.128
+
+===== run-031 =====
+--------- beginning of main
+12-15 15:18:23.387  8201  8263 I LuluPerf: PERF ready t=1116343297.204
+12-15 15:18:23.735  2131  8417 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:18:25.952  8201  8263 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116345861.527
+12-15 15:18:25.963  8201  8263 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.301
+12-15 15:18:26.553  8201  8263 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116346463.091
+12-15 15:18:26.561  8201  8263 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.681
+12-15 15:18:27.163  8201  8263 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116347072.773
+12-15 15:18:27.166  8201  8263 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.084
+12-15 15:18:27.763  8201  8263 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116347672.424
+12-15 15:18:27.769  8201  8263 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.796
+12-15 15:18:28.375  8201  8263 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116348285.233
+12-15 15:18:28.399  8201  8263 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=23.427
+12-15 15:18:28.963  8201  8263 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116348873.141
+12-15 15:18:28.969  8201  8263 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.817
+12-15 15:18:29.568  8201  8263 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116349478.369
+12-15 15:18:29.573  8201  8263 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.620
+12-15 15:18:30.174  8201  8263 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116350084.421
+12-15 15:18:30.180  8201  8263 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.536
+
+===== run-032 =====
+--------- beginning of main
+12-15 15:18:32.087  9183  9239 I LuluPerf: PERF ready t=1116351997.208
+12-15 15:18:32.431  2131  9557 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:18:34.750  9183  9239 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116354660.109
+12-15 15:18:34.761  9183  9239 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=10.331
+12-15 15:18:35.362  9183  9239 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116355271.469
+12-15 15:18:35.369  9183  9239 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.520
+12-15 15:18:35.961  9183  9239 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116355870.933
+12-15 15:18:35.963  9183  9239 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.453
+12-15 15:18:36.563  9183  9239 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116356473.259
+12-15 15:18:36.569  9183  9239 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.160
+12-15 15:18:37.172  9183  9239 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116357082.391
+12-15 15:18:37.191  9183  9239 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=18.224
+12-15 15:18:37.769  9183  9239 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116357678.598
+12-15 15:18:37.774  9183  9239 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.690
+12-15 15:18:38.375  9183  9239 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116358285.243
+12-15 15:18:38.380  9183  9239 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.360
+12-15 15:18:38.976  9183  9239 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116358885.499
+12-15 15:18:38.981  9183  9239 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.763
+
+===== run-033 =====
+--------- beginning of main
+12-15 15:18:40.879 10284 10324 I LuluPerf: PERF ready t=1116360789.422
+12-15 15:18:41.213  2131 10483 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:18:43.516 10284 10324 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116363426.060
+12-15 15:18:43.528 10284 10324 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.893
+12-15 15:18:44.116 10284 10324 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116364025.534
+12-15 15:18:44.125 10284 10324 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=9.170
+12-15 15:18:44.738 10284 10324 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116364647.563
+12-15 15:18:44.743 10284 10324 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=5.038
+12-15 15:18:45.331 10284 10324 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116365241.333
+12-15 15:18:45.338 10284 10324 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.279
+12-15 15:18:45.948 10284 10324 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116365857.754
+12-15 15:18:45.972 10284 10324 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=23.925
+12-15 15:18:46.545 10284 10324 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116366455.249
+12-15 15:18:46.553 10284 10324 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=7.917
+12-15 15:18:47.167 10284 10324 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116367077.082
+12-15 15:18:47.172 10284 10324 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.772
+12-15 15:18:47.771 10284 10324 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116367680.995
+12-15 15:18:47.778 10284 10324 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=7.354
+
+===== run-034 =====
+--------- beginning of main
+12-15 15:18:49.655 10851 10890 I LuluPerf: PERF ready t=1116369565.010
+12-15 15:18:49.998  2131 11075 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:18:52.234 10851 10890 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116372143.507
+12-15 15:18:52.248 10851 10890 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=14.840
+12-15 15:18:52.830 10851 10890 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116372739.764
+12-15 15:18:52.838 10851 10890 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.708
+12-15 15:18:53.429 10851 10890 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116373338.445
+12-15 15:18:53.431 10851 10890 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.688
+12-15 15:18:54.010 10851 10890 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116373919.620
+12-15 15:18:54.015 10851 10890 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=5.777
+12-15 15:18:54.615 10851 10890 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116374525.095
+12-15 15:18:54.637 10851 10890 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=21.735
+12-15 15:18:55.214 10851 10890 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116375124.406
+12-15 15:18:55.220 10851 10890 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.441
+12-15 15:18:55.819 10851 10890 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116375728.951
+12-15 15:18:55.823 10851 10890 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=3.981
+12-15 15:18:56.417 10851 10890 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116376327.400
+12-15 15:18:56.423 10851 10890 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.429
+
+===== run-035 =====
+--------- beginning of main
+12-15 15:18:58.304 11327 11378 I LuluPerf: PERF ready t=1116378213.553
+12-15 15:18:58.639  2131 11529 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:19:00.878 11327 11378 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116380787.488
+12-15 15:19:00.889 11327 11378 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.818
+12-15 15:19:01.473 11327 11378 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116381382.638
+12-15 15:19:01.480 11327 11378 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.109
+12-15 15:19:02.081 11327 11378 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116381990.862
+12-15 15:19:02.084 11327 11378 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.995
+12-15 15:19:02.678 11327 11378 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116382587.667
+12-15 15:19:02.684 11327 11378 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.697
+12-15 15:19:03.292 11327 11378 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116383202.282
+12-15 15:19:03.316 11327 11378 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=23.574
+12-15 15:19:03.886 11327 11378 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116383796.273
+12-15 15:19:03.892 11327 11378 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.468
+12-15 15:19:04.491 11327 11378 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116384400.579
+12-15 15:19:04.495 11327 11378 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.180
+12-15 15:19:05.083 11327 11378 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116384993.172
+12-15 15:19:05.089 11327 11378 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.644
+
+===== run-036 =====
+--------- beginning of main
+12-15 15:19:06.959 11800 11841 I LuluPerf: PERF ready t=1116386869.319
+12-15 15:19:07.313  2131 11988 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:19:09.621 11800 11841 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116389531.071
+12-15 15:19:09.633 11800 11841 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.055
+12-15 15:19:10.230 11800 11841 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116390139.728
+12-15 15:19:10.237 11800 11841 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.324
+12-15 15:19:10.833 11800 11841 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116390742.701
+12-15 15:19:10.835 11800 11841 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.624
+12-15 15:19:11.441 11800 11841 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116391351.037
+12-15 15:19:11.449 11800 11841 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.805
+12-15 15:19:12.043 11800 11841 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116391953.258
+12-15 15:19:12.066 11800 11841 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=22.604
+12-15 15:19:12.655 11800 11841 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116392564.878
+12-15 15:19:12.661 11800 11841 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.114
+12-15 15:19:13.272 11800 11841 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116393181.408
+12-15 15:19:13.278 11800 11841 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=6.276
+12-15 15:19:13.858 11800 11841 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116393768.185
+12-15 15:19:13.865 11800 11841 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.968
+
+===== run-037 =====
+--------- beginning of main
+12-15 15:19:15.755 12242 12281 I LuluPerf: PERF ready t=1116395664.497
+12-15 15:19:16.094  2131 12422 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:19:18.379 12242 12281 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116398288.837
+12-15 15:19:18.391 12242 12281 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.825
+12-15 15:19:18.974 12242 12281 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116398883.556
+12-15 15:19:18.981 12242 12281 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.646
+12-15 15:19:19.574 12242 12281 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116399483.758
+12-15 15:19:19.577 12242 12281 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.164
+12-15 15:19:20.175 12242 12281 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116400085.226
+12-15 15:19:20.181 12242 12281 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.173
+12-15 15:19:20.785 12242 12281 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116400694.719
+12-15 15:19:20.813 12242 12281 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=27.908
+12-15 15:19:21.361 12242 12281 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116401270.400
+12-15 15:19:21.367 12242 12281 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.421
+12-15 15:19:21.971 12242 12281 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116401881.046
+12-15 15:19:21.981 12242 12281 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=9.800
+12-15 15:19:22.570 12242 12281 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116402479.877
+12-15 15:19:22.578 12242 12281 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=8.508
+
+===== run-038 =====
+--------- beginning of main
+12-15 15:19:24.464 12695 12737 I LuluPerf: PERF ready t=1116404374.184
+12-15 15:19:24.805  2131 12878 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:19:27.112 12695 12737 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116407021.434
+12-15 15:19:27.124 12695 12737 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=12.748
+12-15 15:19:27.723 12695 12737 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116407632.762
+12-15 15:19:27.731 12695 12737 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.789
+12-15 15:19:28.349 12695 12737 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116408258.713
+12-15 15:19:28.352 12695 12737 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.568
+12-15 15:19:28.938 12695 12737 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116408848.261
+12-15 15:19:28.948 12695 12737 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=9.898
+12-15 15:19:29.550 12695 12737 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116409460.288
+12-15 15:19:29.578 12695 12737 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=27.514
+12-15 15:19:30.237 12695 12737 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116410147.160
+12-15 15:19:30.243 12695 12737 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.853
+12-15 15:19:30.869 12695 12737 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116410779.045
+12-15 15:19:30.874 12695 12737 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.512
+12-15 15:19:31.535 12695 12737 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116411444.552
+12-15 15:19:31.540 12695 12737 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.425
+
+===== run-039 =====
+--------- beginning of main
+12-15 15:19:33.454 13955 14044 I LuluPerf: PERF ready t=1116413364.242
+12-15 15:19:33.798  2131 14220 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:19:36.085 13955 14044 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116415994.597
+12-15 15:19:36.096 13955 14044 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.535
+12-15 15:19:36.680 13955 14044 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116416590.318
+12-15 15:19:36.689 13955 14044 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.464
+12-15 15:19:37.280 13955 14044 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116417190.261
+12-15 15:19:37.283 13955 14044 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.100
+12-15 15:19:37.871 13955 14044 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116417781.178
+12-15 15:19:37.877 13955 14044 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.210
+12-15 15:19:38.475 13955 14044 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116418385.049
+12-15 15:19:38.494 13955 14044 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=19.125
+12-15 15:19:39.077 13955 14044 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116418986.744
+12-15 15:19:39.083 13955 14044 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.034
+12-15 15:19:39.686 13955 14044 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116419596.354
+12-15 15:19:39.690 13955 14044 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.044
+12-15 15:19:40.281 13955 14044 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116420190.654
+12-15 15:19:40.287 13955 14044 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.238
+
+===== run-040 =====
+--------- beginning of main
+12-15 15:19:42.197 14742 14793 I LuluPerf: PERF ready t=1116422107.408
+12-15 15:19:42.555  2131 14966 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:19:44.827 14742 14793 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116424736.718
+12-15 15:19:44.842 14742 14793 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=15.033
+12-15 15:19:45.437 14742 14793 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116425347.281
+12-15 15:19:45.445 14742 14793 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.306
+12-15 15:19:46.047 14742 14793 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116425956.596
+12-15 15:19:46.049 14742 14793 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.566
+12-15 15:19:46.645 14742 14793 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116426554.711
+12-15 15:19:46.651 14742 14793 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.283
+12-15 15:19:47.249 14742 14793 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116427158.890
+12-15 15:19:47.274 14742 14793 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.512
+12-15 15:19:47.839 14742 14793 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116427748.869
+12-15 15:19:47.846 14742 14793 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.861
+12-15 15:19:48.453 14742 14793 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116428362.563
+12-15 15:19:48.458 14742 14793 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=5.572
+12-15 15:19:49.046 14742 14793 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116428955.597
+12-15 15:19:49.052 14742 14793 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.902
+
+===== run-041 =====
+--------- beginning of main
+12-15 15:19:50.943 15452 15506 I LuluPerf: PERF ready t=1116430852.494
+12-15 15:19:51.280  2131 15676 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:19:53.593 15452 15506 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116433502.488
+12-15 15:19:53.604 15452 15506 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.398
+12-15 15:19:54.196 15452 15506 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116434105.710
+12-15 15:19:54.204 15452 15506 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.131
+12-15 15:19:54.829 15452 15506 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116434739.107
+12-15 15:19:54.832 15452 15506 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.751
+12-15 15:19:55.438 15452 15506 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116435348.212
+12-15 15:19:55.446 15452 15506 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.353
+12-15 15:19:56.056 15452 15506 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116435965.918
+12-15 15:19:56.082 15452 15506 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.790
+12-15 15:19:56.658 15452 15506 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116436568.172
+12-15 15:19:56.664 15452 15506 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.911
+12-15 15:19:57.277 15452 15506 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116437186.658
+12-15 15:19:57.284 15452 15506 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=7.087
+12-15 15:19:57.867 15452 15506 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116437777.261
+12-15 15:19:57.875 15452 15506 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=7.427
+
+===== run-042 =====
+--------- beginning of main
+12-15 15:19:59.772 16065 16129 I LuluPerf: PERF ready t=1116439682.328
+12-15 15:20:00.109  2131 16295 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:20:02.401 16065 16129 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116442310.910
+12-15 15:20:02.412 16065 16129 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.303
+12-15 15:20:02.988 16065 16129 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116442898.381
+12-15 15:20:02.996 16065 16129 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.408
+12-15 15:20:03.580 16065 16129 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116443489.858
+12-15 15:20:03.583 16065 16129 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.893
+12-15 15:20:04.188 16065 16129 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116444097.920
+12-15 15:20:04.194 16065 16129 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.164
+12-15 15:20:04.832 16065 16129 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116444742.267
+12-15 15:20:04.857 16065 16129 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.543
+12-15 15:20:05.422 16065 16129 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116445331.702
+12-15 15:20:05.428 16065 16129 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.028
+12-15 15:20:06.035 16065 16129 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116445944.443
+12-15 15:20:06.038 16065 16129 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=3.744
+12-15 15:20:06.629 16065 16129 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116446538.841
+12-15 15:20:06.636 16065 16129 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.806
+
+===== run-043 =====
+--------- beginning of main
+12-15 15:20:08.525 16683 16757 I LuluPerf: PERF ready t=1116448434.697
+12-15 15:20:08.860  2131 16957 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:20:11.225 16683 16757 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116451135.200
+12-15 15:20:11.237 16683 16757 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.766
+12-15 15:20:11.834 16683 16757 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116451743.660
+12-15 15:20:11.841 16683 16757 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.342
+12-15 15:20:12.454 16683 16757 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116452363.566
+12-15 15:20:12.457 16683 16757 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.258
+12-15 15:20:13.046 16683 16757 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116452955.841
+12-15 15:20:13.052 16683 16757 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.387
+12-15 15:20:13.657 16683 16757 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116453566.893
+12-15 15:20:13.682 16683 16757 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.044
+12-15 15:20:14.254 16683 16757 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116454163.476
+12-15 15:20:14.259 16683 16757 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.859
+12-15 15:20:14.885 16683 16757 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116454794.836
+12-15 15:20:14.891 16683 16757 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=5.849
+12-15 15:20:15.468 16683 16757 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116455377.989
+12-15 15:20:15.474 16683 16757 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.878
+
+===== run-044 =====
+--------- beginning of main
+12-15 15:20:17.354 17264 17309 I LuluPerf: PERF ready t=1116457264.048
+12-15 15:20:17.697  2131 17477 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:20:19.935 17264 17309 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116459844.698
+12-15 15:20:19.947 17264 17309 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.826
+12-15 15:20:20.525 17264 17309 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116460434.558
+12-15 15:20:20.533 17264 17309 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=8.281
+12-15 15:20:21.139 17264 17309 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116461049.079
+12-15 15:20:21.142 17264 17309 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.640
+12-15 15:20:21.731 17264 17309 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116461640.996
+12-15 15:20:21.738 17264 17309 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.562
+12-15 15:20:22.342 17264 17309 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116462251.611
+12-15 15:20:22.364 17264 17309 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=22.618
+12-15 15:20:22.933 17264 17309 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116462842.475
+12-15 15:20:22.939 17264 17309 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=6.241
+12-15 15:20:23.544 17264 17309 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116463454.311
+12-15 15:20:23.549 17264 17309 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.158
+12-15 15:20:24.132 17264 17309 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116464042.356
+12-15 15:20:24.138 17264 17309 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.956
+
+===== run-045 =====
+--------- beginning of main
+12-15 15:20:26.033 17853 17910 I LuluPerf: PERF ready t=1116465942.868
+12-15 15:20:26.378  2131 18068 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:20:28.621 17853 17910 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116468530.720
+12-15 15:20:28.633 17853 17910 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=11.990
+12-15 15:20:29.234 17853 17910 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116469143.700
+12-15 15:20:29.241 17853 17910 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.504
+12-15 15:20:29.841 17853 17910 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116469750.661
+12-15 15:20:29.844 17853 17910 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.883
+12-15 15:20:30.449 17853 17910 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116470359.399
+12-15 15:20:30.456 17853 17910 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.441
+12-15 15:20:31.061 17853 17910 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116470970.681
+12-15 15:20:31.086 17853 17910 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.820
+12-15 15:20:31.651 17853 17910 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116471560.888
+12-15 15:20:31.657 17853 17910 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.956
+12-15 15:20:32.263 17853 17910 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116472173.374
+12-15 15:20:32.273 17853 17910 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=9.909
+12-15 15:20:32.851 17853 17910 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116472761.240
+12-15 15:20:32.857 17853 17910 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.111
+
+===== run-046 =====
+--------- beginning of main
+12-15 15:20:34.728 18367 18422 I LuluPerf: PERF ready t=1116474637.897
+12-15 15:20:35.082  2131 18571 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:20:37.380 18367 18422 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116477289.441
+12-15 15:20:37.395 18367 18422 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=15.466
+12-15 15:20:37.971 18367 18422 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116477880.842
+12-15 15:20:37.979 18367 18422 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.738
+12-15 15:20:38.583 18367 18422 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116478493.145
+12-15 15:20:38.587 18367 18422 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=3.463
+12-15 15:20:39.177 18367 18422 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116479087.346
+12-15 15:20:39.185 18367 18422 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.104
+12-15 15:20:39.810 18367 18422 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116479720.275
+12-15 15:20:39.836 18367 18422 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=25.713
+12-15 15:20:40.411 18367 18422 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116480320.615
+12-15 15:20:40.418 18367 18422 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=7.610
+12-15 15:20:41.038 18367 18422 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116480948.180
+12-15 15:20:41.042 18367 18422 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.111
+12-15 15:20:41.646 18367 18422 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116481555.526
+12-15 15:20:41.652 18367 18422 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=6.016
+
+===== run-047 =====
+--------- beginning of main
+12-15 15:20:43.547 18879 18923 I LuluPerf: PERF ready t=1116483456.756
+12-15 15:20:43.896  2131 19062 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:20:46.195 18879 18923 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116486105.005
+12-15 15:20:46.208 18879 18923 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=13.039
+12-15 15:20:46.818 18879 18923 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116486727.982
+12-15 15:20:46.826 18879 18923 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.854
+12-15 15:20:47.440 18879 18923 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116487349.452
+12-15 15:20:47.443 18879 18923 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.999
+12-15 15:20:48.034 18879 18923 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116487944.186
+12-15 15:20:48.041 18879 18923 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.781
+12-15 15:20:48.642 18879 18923 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116488551.909
+12-15 15:20:48.663 18879 18923 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=21.391
+12-15 15:20:49.253 18879 18923 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116489163.078
+12-15 15:20:49.259 18879 18923 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.730
+12-15 15:20:49.870 18879 18923 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116489779.800
+12-15 15:20:49.874 18879 18923 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.133
+12-15 15:20:50.460 18879 18923 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116490370.172
+12-15 15:20:50.466 18879 18923 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.711
+
+===== run-048 =====
+--------- beginning of main
+12-15 15:20:52.326 19368 19416 I LuluPerf: PERF ready t=1116492235.487
+12-15 15:20:52.678  2131 19606 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:20:54.904 19368 19416 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116494814.244
+12-15 15:20:54.915 19368 19416 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=10.275
+12-15 15:20:55.491 19368 19416 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116495400.756
+12-15 15:20:55.499 19368 19416 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.960
+12-15 15:20:56.091 19368 19416 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116496000.953
+12-15 15:20:56.094 19368 19416 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.870
+12-15 15:20:56.680 19368 19416 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116496590.310
+12-15 15:20:56.688 19368 19416 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=7.107
+12-15 15:20:57.303 19368 19416 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116497212.488
+12-15 15:20:57.327 19368 19416 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=24.362
+12-15 15:20:57.900 19368 19416 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116497809.415
+12-15 15:20:57.905 19368 19416 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=5.835
+12-15 15:20:58.514 19368 19416 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116498423.471
+12-15 15:20:58.519 19368 19416 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=5.022
+12-15 15:20:59.113 19368 19416 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116499023.264
+12-15 15:20:59.121 19368 19416 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=7.220
+
+===== run-049 =====
+--------- beginning of main
+12-15 15:21:01.012 19927 19977 I LuluPerf: PERF ready t=1116500921.827
+12-15 15:21:01.358  2131 20122 S walog   : undistort ver: 1.0.0.0000.A0000+r24092620.f7930371
+12-15 15:21:03.656 19927 19977 I LuluPerf: PERF start seq=1 kind=enter_management target=manage:settings t=1116503566.105
+12-15 15:21:03.670 19927 19977 I LuluPerf: PERF end seq=1 kind=enter_management state=manage:settings ms=13.478
+12-15 15:21:04.257 19927 19977 I LuluPerf: PERF start seq=2 kind=back_home target=home t=1116504166.674
+12-15 15:21:04.264 19927 19977 I LuluPerf: PERF end seq=2 kind=back_home state=home ms=7.372
+12-15 15:21:04.867 19927 19977 I LuluPerf: PERF start seq=3 kind=enter_management target=manage:settings t=1116504777.373
+12-15 15:21:04.870 19927 19977 I LuluPerf: PERF end seq=3 kind=enter_management state=manage:settings ms=2.600
+12-15 15:21:05.470 19927 19977 I LuluPerf: PERF start seq=4 kind=back_home target=home t=1116505379.740
+12-15 15:21:05.477 19927 19977 I LuluPerf: PERF end seq=4 kind=back_home state=home ms=6.738
+12-15 15:21:06.078 19927 19977 I LuluPerf: PERF start seq=5 kind=enter_voice target=manage:voice t=1116505988.184
+12-15 15:21:06.101 19927 19977 I LuluPerf: PERF end seq=5 kind=enter_voice state=manage:voice ms=22.268
+12-15 15:21:06.674 19927 19977 I LuluPerf: PERF start seq=6 kind=back_home target=home t=1116506583.790
+12-15 15:21:06.688 19927 19977 I LuluPerf: PERF end seq=6 kind=back_home state=home ms=13.692
+12-15 15:21:07.273 19927 19977 I LuluPerf: PERF start seq=7 kind=enter_voice target=manage:voice t=1116507183.123
+12-15 15:21:07.277 19927 19977 I LuluPerf: PERF end seq=7 kind=enter_voice state=manage:voice ms=4.288
+12-15 15:21:07.871 19927 19977 I LuluPerf: PERF start seq=8 kind=back_home target=home t=1116507780.668
+12-15 15:21:07.876 19927 19977 I LuluPerf: PERF end seq=8 kind=back_home state=home ms=5.675
+

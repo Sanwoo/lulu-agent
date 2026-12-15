@@ -163,7 +163,9 @@ Lulu 的头部是一颗会歪头的哑光小黑球：哑光金属环、深色玻
 
 ## 导航与性能
 
-iPhone 16e／iOS 26.3 实测单次引擎提交：
+可复现的「导航提交阶段」测量口径、命令与每次运行报告见 [性能测量记录](perf/README.md)；测量代码在 `apps/mobile/ui/perf-probe.ts`，Android 运行 `pnpm measure:android "<ADB_SERIAL>"` 会在 `docs/perf/` 生成机型、系统、时间、统计表与原始日志。
+
+历史记录（iPhone 16e／iOS 26.3 单次引擎提交）：
 
 | 路径 | 修改前 | 修改后 |
 | --- | ---: | ---: |
@@ -173,9 +175,9 @@ iPhone 16e／iOS 26.3 实测单次引擎提交：
 | 返回桌宠首页 | — | 2.5ms |
 | 家居详情返回设备列表 | — | 6.7ms |
 
-主要来自三个修正：KWS 模型加载与音频设备创建移到线程池，并用请求代次取消旧请求；iOS 退出页面时先同步停止播放器、录音引擎和 observer，再后台停用系统会话；`localizedLlm` 按目录快照和语言缓存，避免每次读取遍历目录。
+主要修正：KWS 模型加载（`PreparedWake::load`）通过 `tokio::task::spawn_blocking` 移出引擎线程，并用请求代次取消旧请求；iOS 退出页面时先同步停止播放器、录音引擎和 observer，再把 `AVAudioSession` 的停用与 category/mode 恢复放到后台线程，下次启动时 join。音频设备创建（`finish_wake → start_device → platform::Audio::start`）仍在引擎线程同步执行。
 
-`RetainedPage` 首次访问时创建页面，之后隐藏保留输入与滚动位置，代价是已访问页面继续占用内存。页面进入使用 160ms、8pt 原生淡入位移，遵循减少动态效果。返回入口统一走 `store.goBack()`：设备详情回设备列表，服务绑定取消登录并回设备列表，一级管理页回首页；首页返回 `false` 交给系统。`RobotFace` 用可见性统一控制呼吸、动画计时和 Canvas 绘制。
+管理空间页面首次访问时创建，之后用 `display: none` 隐藏保留输入与滚动位置，代价是已访问页面继续占用内存。返回入口：Android 系统返回键由 `ManagementShell` 监听，先经 `nestedBackRef` 分发到当前子页返回上一级，否则调用 `onBack` 回桌面首页；iOS 通过 `return-face` 按钮及各页返回回调返回；默认桌面首页（无插件舞台）不拦截返回，交给系统处理，插件舞台激活时由 `PluginStageShell` 处理返回。`RobotFace` 在 `!manage && face` 时挂载，由 `useFaceMotion` 提供的 `motion`（前台且未开启减少动态效果）控制呼吸、动画计时和 Canvas 绘制。
 
 ## 设备测试
 
@@ -196,7 +198,7 @@ Android Maestro 覆盖启动、管理空间、七空间入口和每页首屏标�
 
 真机发布前至少检查：横屏冷启动与首页；七个管理空间逐页进入返回；主题、语言切换并重启保持；模型凭据与失败回执；语音权限、待机/聆听/说话/打断；任务停止、失败原因、终端输出与产物；定时规则、勿扰与通知；插件启停、依赖和详情；家居控制、离线演示与摄像头；后台/锁屏/通知恢复。iOS 额外检查签名、Keychain、权限拒绝与 iSH；Android 额外检查升级安装、Keystore、权限、通知与精确闹钟、PRoot 和厂商 ROM。
 
-测试证据保存在仓库外，避免把截图和日志写入版本库。CI `.github/workflows/quality.yml` 只覆盖 JS 与契约，不含原生构建、设备或真机测试。
+测试截图与临时证据保存在仓库外；可复现的性能测量报告与合并日志例外，保存在 `docs/perf/` 并随文档入库。CI `.github/workflows/quality.yml` 只覆盖 JS 与契约，不含原生构建、设备或真机测试。
 
 ## 决策与约束
 

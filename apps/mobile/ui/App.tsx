@@ -37,6 +37,7 @@ import { useStartupConnection } from "./use-startup-connection";
 import type { PluginFaceExpressionId } from "./face/face-recipes";
 import { RADIUS } from "./radius";
 import { formatMessage } from "../shared/i18n/messages";
+import { beginNavigation, finishNavigation, markAppReady } from "./perf-probe";
 
 type AppProps = { acceptanceStageCrashSlot?: StageSlot; [key: string]: unknown };
 
@@ -103,18 +104,33 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
   const { state, setState, activity } = useStartupConnection(attempt, showNotice, () => {
     if (noticeTimer.current !== undefined) clearTimeout(noticeTimer.current);
   });
-  const home = () => setManage(false);
-  const openTask = (taskId: string) => { setFocusTask({ id: taskId }); setSpace("tasks"); setManage(true); };
-  const newConversation = () => {
-    setManage(false);
+  const navigationState = useRef({ manage, space });
+  navigationState.current = { manage, space };
+  const navigate = (
+    kind: string,
+    target: { manage: false } | { manage: true; space: ManagementSpace },
+    update?: () => void,
+  ) => {
+    const current = navigationState.current;
+    const unchanged = target.manage ? current.manage && current.space === target.space : !current.manage;
+    if (!unchanged) beginNavigation(kind, target);
+    update?.();
+    if (!unchanged) {
+      setManage(target.manage);
+      if (target.manage) setSpace(target.space);
+    }
+  };
+  const home = () => navigate("back_home", { manage: false });
+  const selectSpace = (target: ManagementSpace) => navigate("switch_space", { manage: true, space: target });
+  const openTask = (taskId: string) => navigate("open_task", { manage: true, space: "tasks" }, () => setFocusTask({ id: taskId }));
+  const newConversation = () => navigate("back_home", { manage: false }, () => {
     setResetComposeDraft(false);
     setComposeRequest(value => value + 1);
-  };
-  const continueConversation = () => {
-    setManage(false);
+  });
+  const continueConversation = () => navigate("back_home", { manage: false }, () => {
     setResetComposeDraft(true);
     setComposeRequest(value => value + 1);
-  };
+  });
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme();
@@ -179,6 +195,16 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
       })
       .catch(error => showNotice(describeHostError(error)));
   }, [client, failedStage, showNotice]);
+  const readyMarked = useRef(false);
+  useEffect(() => {
+    if (state.phase === "ready" && !readyMarked.current) {
+      readyMarked.current = true;
+      markAppReady();
+    }
+  }, [state.phase]);
+  useLayoutEffect(() => {
+    if (state.phase === "ready") finishNavigation(manage, space);
+  }, [manage, space, state.phase]);
   useEffect(() => {
     let valid = true;
     void client?.setFaceActive(active, motion && !manage).catch(error => {
@@ -225,11 +251,9 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
             {active && stageMount.status === "ready" ? <PluginStageShell adapter={stageMount.adapter} plugin={stageMount.plugin} stage={stageMount.stage}
               layout={stageLayout} {...{ detent, setDetent, insets, motion, language: locale }} token={resolveToken} client={state.client} notice={showNotice}
               acceptanceStageCrashSlot={acceptanceStageCrashSlot}
-              onExit={exitStage} onSettings={() => {
+              onExit={exitStage} onSettings={() => navigate("enter_management", { manage: true, space: "plugins" }, () => {
                 setFocusPlugin({ id: stageMount.stage.pluginId });
-                setSpace("plugins");
-                setManage(true);
-              }} /> : null}
+              })} /> : null}
           </View> : null}
           {!manage && face && stageMount.status !== "ready" ? (
             <>
@@ -254,17 +278,18 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
             </>
           ) : null}
           <ManagementShell visible={manage} active={active} insets={insets} width={width} client={state.client} snapshot={state.snapshot}
-            activity={activity} space={space} selectSpace={setSpace} onBack={home} onNewConversation={newConversation} language={locale}
+            activity={activity} space={space} selectSpace={selectSpace} onBack={home} onNewConversation={newConversation} language={locale}
             {...{ focusSchedule, focusTask, focusPlugin }} onTask={openTask} onContinue={continueConversation}
             token={resolveToken} labels={labels} translate={translate} notice={showNotice} />
           <HomeConversation client={state.client} task={state.snapshot.foregroundTask} voice={state.snapshot.voice} insets={insets} width={width} motion={motion}
             tasks={state.snapshot.tasks}
             wakeGuideDismissed={state.snapshot.preferences.wakeGuideDismissed}
             scheduledInteractions={state.snapshot.schedule.interactions}
-            token={resolveToken} labels={labels} language={locale} translate={translate} openVoice={() => { setSpace("voice"); setManage(true); }}
+            token={resolveToken} labels={labels} language={locale} translate={translate}
+            openVoice={() => navigate("enter_voice", { manage: true, space: "voice" })}
             visible={!manage} hideDock={Boolean(readyStage?.presentation.hostChrome.hideDefaultDock)} composeRequest={composeRequest} resetComposeDraft={resetComposeDraft}
             onExitStage={homeStage ? undefined : exitStage} stageControlsWidth={readyStageOwner ? stageControlsWidth : undefined}
-            openSettings={() => { setSpace("settings"); setManage(true); }} />
+            openSettings={() => navigate("enter_management", { manage: true, space: "settings" })} />
           {notice ? <View testID="app-notice" pointerEvents="none" style={[styles.notice, { top: insets.top + 10, backgroundColor: resolveToken("glass-bg") }]}>
             <Text accessibilityLiveRegion="polite" style={{ color: resolveToken("stage-fg") }}>{translate(notice)}</Text>
           </View> : null}

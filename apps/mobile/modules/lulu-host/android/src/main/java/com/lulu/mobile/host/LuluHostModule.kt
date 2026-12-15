@@ -37,6 +37,11 @@ class LuluHostModule : Module() {
 
     Function("systemLanguage") { Locale.getDefault().toLanguageTag() }
 
+    Function("perfMark") { tag: String ->
+      Log.i("LuluPerf", tag)
+      Unit
+    }
+
     AsyncFunction("start") Coroutine { ->
       val reactContext = appContext.reactContext
         ?: throw CodedException("ERR_NO_CONTEXT", "host.data_path: Android application context is unavailable", null)

@@ -281,7 +281,7 @@ App 通过 `resolvePluginStageMount()` 取得互斥 mount 状态：只有插件 
 | **1. 按压与悬停（Press & Hover）**：规则行、筛选胶囊、按钮、星期选择器 | `active:opacity-70 transition-colors duration-150 motion-reduce:transition-none`；列表行加深背景（`hover:bg-secondary` / `bg-muted`），`ActionButton` 与胶囊统一使用透明度按压反馈 | `motion-reduce:transition-none`，色阶与按压反馈瞬时响应 |
 | **2. 图标与标签切换（Glyph & Label Swap）**：状态点、规则数、`立即运行` 图标、下次触发时间 | 计数与时间使用 `tabular-nums` 防抖动；`立即运行` 加载态复用 `IconButton` 原生 `createMotion` 旋转动效 | 立即切换文案与静态图标，停转 |
 | **3. 选中态切换（Sliding / Selection）**：顶栏 `规则 / 勿扰时段`、来源筛选、规则列表行、触发类型与策略切换 | 整块圆角填充色在 `transition-colors duration-150 motion-reduce:transition-none` 内平滑过渡，行高与对齐轴稳定，禁止使用单侧边条 | `motion-reduce:transition-none` 瞬时切换选中填充 |
-| **4. 内容到达与离场（Arriving & Leaving Content）**：子视图、执行记录、通知交付轻提示 | 子视图用 `RetainedPage` 保持滚动位置；新执行记录与提示就地更新 | 瞬时呈现 |
+| **4. 内容到达与离场（Arriving & Leaving Content）**：子视图、执行记录、通知交付轻提示 | 管理空间页面由 `ManagementShell` 的隐藏页面容器（`display: none`）保留；空间内子视图由条件渲染与 `SpacePanels` 的 `scrollKey` 恢复滚动偏移；新执行记录与提示就地更新 | 瞬时呈现 |
 | **5. 浮层开合（Opening & Closing Surface）**：新建/编辑规则与勿扰 `Dialog`、删除 `AlertDialog` | `Dialog` 使用 `animation={reduceMotion() ? "none" : "fade"}` 并适配 `keyboardFrame().height`；删除走原生 `AlertDialog` | `0ms` 瞬时开合（`"none"`） |
 | **6. 布局变化（Layout Change）**：条目增删、跨午夜提示显隐、Cron 预览展开 | 在所属 `<Scroll>` 容器内稳定重排，外层无整页跳动 | 瞬时更新 |
 | **7. 拖拽与手势（Drag & Release）**：列表与表单滚动 | 仅使用原生 `<Scroll>` 滚动物理回弹，无自定义拖拽 | 原生滚动 |

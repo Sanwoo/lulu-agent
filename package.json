@@ -12,7 +12,8 @@
     "dev:ios:simulator": "pnpm --filter @lulu/mobile dev:ios:simulator",
     "dev:ios:device": "pnpm --filter @lulu/mobile dev:ios:device",
     "dev:android:emulator": "pnpm --filter @lulu/mobile dev:android:emulator",
-    "dev:android:device": "pnpm --filter @lulu/mobile dev:android:device"
+    "dev:android:device": "pnpm --filter @lulu/mobile dev:android:device",
+    "measure:android": "pnpm --filter @lulu/mobile measure:android"
   },
   "devDependencies": {
     "tsx": "catalog:",
