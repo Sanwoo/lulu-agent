@@ -1,27 +1,24 @@
-import type { NativeCroppedPortrait, NativeDeviceCameraFacesFrame, NativeDeviceCameraPort,
-  NativeDeviceMotionPort, NativeDeviceMotionSample, NativeLanHttpRequest,
-  NativeLanRoomInfo, NativeLanRoomPort } from "../../shared/plugin-api/index.js";
-import type { HostDeviceCameraPort, HostLanRoomCommand, HostLanRoomPort, HostMotionCommand, HostMotionPort } from "../native-ports.js";
+import type { NativeDeviceCameraPort,
+  NativeDeviceMotionPort, NativeDeviceMotionSample, NativeLanRoomInfo, NativeLanRoomPort } from "../../shared/plugin-api/index.js";
+import type { HostDeviceCameraCommand, HostDeviceCameraPort, HostLanRoomCommand, HostLanRoomPort, HostMotionCommand, HostMotionPort } from "../native-ports.js";
 
 export function platformDeviceCamera(port?: HostDeviceCameraPort | null): NativeDeviceCameraPort | null {
   // 原生模块未注册时返回 null；业务层据此关闭相机相关插件能力。
   if (!port) return null;
-  const send = (command: object) => port.request(JSON.stringify(command));
+  const send = <T = unknown>(command: HostDeviceCameraCommand) => port.request<T>(command);
   return {
-    permission: () => JSON.parse(send({ type: "permission" })) as string,
+    permission: () => send<string>({ type: "permission" }),
     requestPermission: () => port.requestPermission(),
     openSession: (facing, dimension, fps, id) => port.openSession(facing, dimension, fps, id),
     openSample: port.openSample,
     reconfigureSession: (id, dimension, fps) => { send({ type: "reconfigure", id, dimension, fps }); },
-    status: id => send({ type: "status", id }),
+    status: id => send<string>({ type: "status", id }),
     captureFrame: (id, dimension, seq) => port.captureFrame(id, dimension, seq),
-    captureFaces: async (id, seq) => JSON.parse(await port.captureFaces(id, seq)) as NativeDeviceCameraFacesFrame,
-    captureCroppedPortrait: async (id, x, y, width, height, portraitId, dimension, quality) => {
-      const crop = JSON.stringify({ id, x, y, width, height, portraitId, dimension, quality });
-      return JSON.parse(await port.captureCroppedPortrait(crop)) as NativeCroppedPortrait;
-    },
-    deletePortrait: id => JSON.parse(send({ type: "deletePortrait", id })) as boolean,
-    cameraHfovDeg: facing => JSON.parse(send({ type: "hfov", facing })) as number,
+    captureFaces: (id, seq) => port.captureFaces(id, seq),
+    captureCroppedPortrait: (id, x, y, width, height, portraitId, dimension, quality) =>
+      port.captureCroppedPortrait({ id, x, y, width, height, portraitId, dimension, quality }),
+    deletePortrait: id => send<boolean>({ type: "deletePortrait", id }),
+    cameraHfovDeg: facing => send<number>({ type: "hfov", facing }),
     closeSession: id => { send({ type: "close", id }); },
     setForeground: active => { send({ type: "foreground", active }); },
     stopAll: () => { send({ type: "stopAll" }); },

@@ -1,5 +1,5 @@
 import type { NativeCompatHost } from "../../../packages/node-compat/src/native-host.js";
-import type { NativeDeviceCameraFrame, NativeDeviceMotionSample, NativeLanHttpRequest, NativeLanRoomInfo } from "../shared/plugin-api/index.js";
+import type { NativeCroppedPortrait, NativeDeviceCameraFacesFrame, NativeDeviceCameraFrame, NativeDeviceMotionSample, NativeLanHttpRequest, NativeLanRoomInfo } from "../shared/plugin-api/index.js";
 import type { VoiceAudioPort } from "../business/voice/types.js";
 import type {
   NativeQuietHoursSnapshot,
@@ -46,14 +46,35 @@ export interface HostMotionPort {
   request<T = unknown>(command: HostMotionCommand): T;
 }
 
+export type HostDeviceCameraCommand =
+  | { type: "permission" }
+  | { type: "reconfigure"; id: string; dimension: number; fps: number }
+  | { type: "status"; id: string }
+  | { type: "deletePortrait"; id: string }
+  | { type: "hfov"; facing: string }
+  | { type: "close"; id: string }
+  | { type: "foreground"; active: boolean }
+  | { type: "stopAll" };
+
+export interface HostDeviceCameraCrop {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  portraitId: string;
+  dimension: number;
+  quality: number;
+}
+
 export interface HostDeviceCameraPort {
   requestPermission(): Promise<string>;
   openSession(facing: string, dimension: number, fps: number, id: string): Promise<string>;
   openSample?(facing: string, dimension: number, fps: number, id: string): Promise<string>;
   captureFrame(id: string, dimension: number, seq: number): Promise<NativeDeviceCameraFrame>;
-  captureFaces(id: string, seq: number): Promise<string>;
-  captureCroppedPortrait(raw: string): Promise<string>;
-  request(raw: string): string;
+  captureFaces(id: string, seq: number): Promise<NativeDeviceCameraFacesFrame>;
+  captureCroppedPortrait(crop: HostDeviceCameraCrop): Promise<NativeCroppedPortrait>;
+  request<T = unknown>(command: HostDeviceCameraCommand): T;
 }
 
 export type HostLanRoomCommand =

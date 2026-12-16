@@ -1,6 +1,7 @@
 use crate::{HostError, device_camera::DeviceCameraHost, fetch::throw};
-use rquickjs::{Ctx, Function, Object, TypedArray, prelude::Async};
-use serde::{Deserialize, Serialize};
+use rquickjs::{Ctx, Function, Object, TypedArray, Value, prelude::Async};
+use serde::Deserialize;
+use serde_json::Value as Json;
 use std::{path::Path, rc::Rc};
 
 #[derive(Deserialize)]
@@ -113,8 +114,10 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
                     let frame = capture.await.map_err(|reason| {
                         throw(&ctx, HostError::tagged("device_camera.capture", reason))
                     })?;
-                    let metadata = encode(&ctx, "device_camera.capture", Ok(&frame))?;
-                    let item: Object = ctx.json_parse(metadata)?.get()?;
+                    let json = serde_json::to_value(&frame).map_err(|error| {
+                        throw(&ctx, HostError::new("device_camera.capture.encode", error))
+                    })?;
+                    let item: Object = super::value::json_to_js(&ctx, &json)?.get()?;
                     item.set("jpeg", TypedArray::<u8>::new(ctx.clone(), frame.jpeg)?)?;
                     Ok::<_, rquickjs::Error>(item)
                 }
@@ -128,7 +131,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
             ctx.clone(),
             Async(move |ctx: Ctx<'js>, id: String, seq: f64| {
                 let capture = faces.capture_faces(id, seq);
-                async move { encode(&ctx, "device_camera.captureFaces", capture.await) }
+                async move { super::value::encode(&ctx, "device_camera.captureFaces", capture.await) }
             }),
         )?,
     )?;
@@ -137,12 +140,10 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
         "captureCroppedPortrait",
         Function::new(
             ctx.clone(),
-            Async(move |ctx: Ctx<'js>, request: String| {
+            Async(move |ctx: Ctx<'js>, request: Value<'js>| {
                 let portraits = portraits.clone();
                 async move {
-                    let crop: Crop = serde_json::from_str(&request).map_err(|error| {
-                        throw(&ctx, HostError::new("device_camera.crop.decode", error))
-                    })?;
+                    let crop: Crop = super::value::decode(&ctx, "device_camera.crop.decode", request)?;
                     let capture = portraits.capture_cropped_portrait(
                         crop.id,
                         crop.x,
@@ -153,42 +154,38 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
                         crop.dimension,
                         crop.quality,
                     );
-                    encode(&ctx, "device_camera.captureCroppedPortrait", capture.await)
+                    super::value::encode(&ctx, "device_camera.captureCroppedPortrait", capture.await)
                 }
             }),
         )?,
     )?;
     port.set(
         "request",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>, request: String| {
-            let command = serde_json::from_str(&request).map_err(|error| {
-                throw(&ctx, HostError::new("device_camera.command.decode", error))
-            })?;
+        Function::new(ctx.clone(), move |ctx: Ctx<'js>, request: Value<'js>| {
+            let command = super::value::decode::<Command>(&ctx, "device_camera.command.decode", request)?;
             match command {
                 Command::Permission => {
-                    return encode(&ctx, "device_camera.permission", Ok(camera.permission()));
+                    return super::value::encode(&ctx, "device_camera.permission", Ok(camera.permission()));
                 }
                 Command::Reconfigure { id, dimension, fps } => {
-                    return encode(
+                    return super::value::encode(
                         &ctx,
                         "device_camera.reconfigure",
                         camera.reconfigure_session(id, dimension, fps),
                     );
                 }
                 Command::Status { id } => {
-                    return camera.status(id).map_err(|reason| {
-                        throw(&ctx, HostError::tagged("device_camera.status", reason))
-                    });
+                    return super::value::encode(&ctx, "device_camera.status", camera.status(id));
                 }
                 Command::DeletePortrait { id } => {
-                    return encode(
+                    return super::value::encode(
                         &ctx,
                         "device_camera.deletePortrait",
                         camera.delete_portrait(id),
                     );
                 }
                 Command::Hfov { facing } => {
-                    return encode(
+                    return super::value::encode(
                         &ctx,
                         "device_camera.hfov",
                         Ok(camera.camera_hfov_deg(facing)),
@@ -198,18 +195,8 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
                 Command::Foreground { active } => camera.set_foreground(active),
                 Command::StopAll => camera.stop_all(),
             }
-            Ok("null".to_owned())
+            Ok(Value::new_null(ctx.clone()))
         })?,
     )?;
     Ok(port)
-}
-
-fn encode(
-    ctx: &Ctx<'_>,
-    stage: &'static str,
-    result: Result<impl Serialize, String>,
-) -> rquickjs::Result<String> {
-    let value = result.map_err(|reason| throw(ctx, HostError::tagged(stage, reason)))?;
-    serde_json::to_string(&value)
-        .map_err(|error| throw(ctx, HostError::new("device_camera.response.encode", error)))
 }
