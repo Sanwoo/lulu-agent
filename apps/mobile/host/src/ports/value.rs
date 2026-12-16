@@ -38,7 +38,16 @@ pub(super) fn encode<'js>(
     stage: &'static str,
     result: Result<impl Serialize, String>,
 ) -> rquickjs::Result<Value<'js>> {
-    let value = result.map_err(|reason| crate::fetch::throw(ctx, HostError::tagged(stage, reason)))?;
+    encode_with(ctx, stage, result, HostError::tagged)
+}
+
+pub(super) fn encode_with<'js>(
+    ctx: &Ctx<'js>,
+    stage: &'static str,
+    result: Result<impl Serialize, String>,
+    failure: impl FnOnce(&'static str, String) -> HostError,
+) -> rquickjs::Result<Value<'js>> {
+    let value = result.map_err(|reason| crate::fetch::throw(ctx, failure(stage, reason)))?;
     let json = serde_json::to_value(value)
         .map_err(|error| crate::fetch::throw(ctx, HostError::new("ports.response.encode", error)))?;
     json_to_js(ctx, &json)
@@ -119,6 +128,24 @@ mod tests {
             assert_eq!(
                 object.get::<_, String>("message").unwrap(),
                 "[stage=ports.native code=ERR_TEST] failed"
+            );
+            let mapped: Result<Json, String> = Err("camera_region_unsupported".into());
+            let error = encode_with(&ctx, "camera.account.login", mapped, |stage, reason| {
+                let mut error = HostError::tagged(stage, reason);
+                error.code = Some("camera_region_unsupported".into());
+                error
+            })
+            .unwrap_err();
+            assert!(matches!(error, rquickjs::Error::Exception));
+            let caught = ctx.catch();
+            let object = caught.as_object().unwrap();
+            assert_eq!(
+                object.get::<_, String>("code").unwrap(),
+                "camera_region_unsupported"
+            );
+            assert_eq!(
+                object.get::<_, String>("stage").unwrap(),
+                "camera.account.login"
             );
         });
     }

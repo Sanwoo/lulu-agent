@@ -85,38 +85,57 @@ async fn send<'js>(
 ) -> rquickjs::Result<Value<'js>> {
     let command = super::value::decode::<AsyncCommand>(ctx, "camera.command.decode", request)?;
     match command {
-        AsyncCommand::Initialize => {
-            super::value::encode(ctx, "camera.account.restore", camera.initialize().await)
-        }
+        AsyncCommand::Initialize => super::value::encode_with(
+            ctx,
+            "camera.account.restore",
+            camera.initialize().await,
+            failure,
+        ),
         AsyncCommand::Login {
             account,
             password,
             region,
-        } => super::value::encode(
+        } => super::value::encode_with(
             ctx,
             "camera.account.login",
             camera.login(account, password, region).await,
+            failure,
         ),
-        AsyncCommand::Submit { answer } => {
-            super::value::encode(ctx, "camera.account.submit", camera.submit(answer).await)
-        }
-        AsyncCommand::ResumeLogin => {
-            super::value::encode(ctx, "camera.account.resume", camera.resume_login().await)
-        }
-        AsyncCommand::RefreshCaptcha => {
-            super::value::encode(ctx, "camera.account.captcha", camera.refresh_captcha().await)
-        }
-        AsyncCommand::ResendTicket => {
-            super::value::encode(ctx, "camera.account.resend", camera.resend_ticket().await)
-        }
+        AsyncCommand::Submit { answer } => super::value::encode_with(
+            ctx,
+            "camera.account.submit",
+            camera.submit(answer).await,
+            failure,
+        ),
+        AsyncCommand::ResumeLogin => super::value::encode_with(
+            ctx,
+            "camera.account.resume",
+            camera.resume_login().await,
+            failure,
+        ),
+        AsyncCommand::RefreshCaptcha => super::value::encode_with(
+            ctx,
+            "camera.account.captcha",
+            camera.refresh_captcha().await,
+            failure,
+        ),
+        AsyncCommand::ResendTicket => super::value::encode_with(
+            ctx,
+            "camera.account.resend",
+            camera.resend_ticket().await,
+            failure,
+        ),
         AsyncCommand::Logout => camera
             .logout()
             .await
             .map_err(|reason| throw(ctx, failure("camera.account.logout", reason)))
             .map(|()| Value::new_null(ctx.clone())),
-        AsyncCommand::OpenPreview { did } => {
-            super::value::encode(ctx, "camera.preview.start", camera.open_preview(did).await)
-        }
+        AsyncCommand::OpenPreview { did } => super::value::encode_with(
+            ctx,
+            "camera.preview.start",
+            camera.open_preview(did).await,
+            failure,
+        ),
         AsyncCommand::PanTilt { did, direction } => camera
             .pan_tilt(did, direction)
             .await
