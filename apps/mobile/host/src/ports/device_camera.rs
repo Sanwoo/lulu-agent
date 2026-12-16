@@ -1,7 +1,6 @@
 use crate::{HostError, device_camera::DeviceCameraHost, fetch::throw};
 use rquickjs::{Ctx, Function, Object, TypedArray, Value, prelude::Async};
 use serde::Deserialize;
-use serde_json::Value as Json;
 use std::{path::Path, rc::Rc};
 
 #[derive(Deserialize)]

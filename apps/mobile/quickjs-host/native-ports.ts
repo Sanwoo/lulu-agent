@@ -91,9 +91,28 @@ export interface HostLanRoomPort {
   request<T = unknown>(command: HostLanRoomCommand): T;
 }
 
+export type HostXiaomiAsyncCommand =
+  | { type: "initialize" }
+  | { type: "login"; account: string; password: string; region: string }
+  | { type: "submit"; answer: string }
+  | { type: "resumeLogin" }
+  | { type: "refreshCaptcha" }
+  | { type: "resendTicket" }
+  | { type: "logout" }
+  | { type: "openPreview"; did: string }
+  | { type: "panTilt"; did: string; direction: string }
+  | { type: "captureDevice"; id: string };
+
+export type HostXiaomiCommand =
+  | { type: "cancelLogin" }
+  | { type: "closePreview"; id: string }
+  | { type: "beginCapture"; did: string }
+  | { type: "cancelCapture"; id: string }
+  | { type: "stopAll" };
+
 export interface HostXiaomiCameraPort {
-  send(raw: string): Promise<string>;
-  request(raw: string): string;
+  send<T = unknown>(command: HostXiaomiAsyncCommand): Promise<T>;
+  request<T = unknown>(command: HostXiaomiCommand): T;
 }
 
 export interface HostMiotLoginPort {
