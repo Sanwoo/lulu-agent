@@ -33,7 +33,7 @@
   - [x] 在 `217f88a` 的 iOS SE 667×375 横屏补做弹窗退出后的焦点恢复：必填错误完整可读，取消表单和原生删除 Alert 后控件仍可命中、行位置不变，再次编辑可继续输入。见 `M4-IOS-COMPACT-NESTED-FOCUS-ALERT-DISMISSAL`。
   - [x] `217f88a` 的 iOS SE 实包已读回语音任务关联、失败上下文、取消/SIGTERM、Unicode 双流、工具失败、产物路径/大小/SHA-256 与分页保留。见 `M4-IOS-AGENT-RECORDS`。
 - [ ] 复验 iOS Pi 连接失败的原生证书原因。Android 已核对首页、任务回执和冷重开的归档，Pi 原重试判据保持。
-- [ ] 用双端横屏包复验模型配置的独立手动选择入口。
+- [ ] 用双端横屏包复验模型配置的独立手动选择入口；Android 真机已通过（2026-12-17），iOS 待验。
 - [x] 修正 iOS `compact-actual-task-plugin` 验收驱动的视口定位和插件返回按钮歧义；`18822eb` 当前包 1 项 Success、0 失败，实际任务行滚动打开、三 tab 和三插件详情返回通过。
 - [ ] 为任务详情补失败、取消、Unicode stdout/stderr、工具回执、产物内容和语音回放关联。当前两台 iOS 模拟器的 `runtime_tasks` 均为 0，`testCompactActualTaskAndPluginSubpages` 在任务行断言处失败；需要先产生真实任务记录，不能用空表通过。
 - [ ] 为插件详情补启停、搜索、依赖排序、认证、配置与权限状态的剩余实包检查。共享宿主和 RN 适配器的依赖启停、迁移、双通道 AI、资源清理与错误隔离已通过，见 `M4-R5-PLUGIN-LIFECYCLE-HOST-20261130`；R9 已通过双端实际 UI 的渲染错误隔离。

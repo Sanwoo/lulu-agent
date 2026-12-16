@@ -1,3 +1,16 @@
+# 模型页选择器与键盘避让
+
+- [x] 服务商、多通道接入方式与自定义兼容协议改为 Select 行，自定义端点协议由上移选择器呈现，记录行不再重复协议
+- [x] Android 键盘避让：剩余高度不足时收起页头，键盘显示 / 滚动区尺寸变化后把聚焦输入框（含标签）滚入可见区，Select 弹出前收起键盘
+- [x] 真机横屏验收（2026-12-17，Android 真机 `24129PN74C` / Android 17 / arm64，serial `931024f`，Release APK）：
+  - [x] 服务商 Select 列出 13 个品牌且当前项带勾选；切到小米 MiMo 出现接入方式 Select 行（普通按量 API / 国内 / 新加坡 / 欧洲 Token Plan），切换后端点地址更新；切回自定义兼容端点恢复协议 Select 与端点字段
+  - [x] 单通道 OpenAI 不显示接入方式行，保留渠道标题与认证块（OAuth → API Key）；左栏下滚可见协议 / 凭证 / 默认模型记录行
+  - [x] 兼容协议 Select 三个选项（OpenAI Chat Completions / OpenAI Responses / Anthropic Messages）切换后当前值即时更新，并恢复默认项
+  - [x] 键盘展开时页头收起；左栏服务端点、API Key 与右栏自定义模型 ID 聚焦后连同标签滚入键盘上方可视区（`focused=true`，输入框 bounds 位于键盘上沿以上）
+  - [x] 键盘展开时点击服务商 Select 行先收起键盘（`mInputShown=false`）再弹出选项层
+  - [x] 无崩溃与 React Native / JS 错误日志；验收未保存任何配置，当前生效模型保持 `deepseek-v4.1-flash-eco`
+  - [ ] 未覆盖：iOS 横屏对应交互；真实凭据下的模型保存与刷新链路（本次未改用户配置）
+
 # Node 平台收敛与 NativePorts
 
 ## 阶段 1：端口注册表与注入
