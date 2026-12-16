@@ -6,7 +6,7 @@
 - [x] `engine.rs` 单次调用 `ports::install`，向 `openBusinessRuntime` 追加第 5 个参数
 - [x] 新增 `quickjs-host/native-ports.ts`，adapter 删除 9 处 `declare const __lulu_*`
 - [x] 临时双发布旧全局（规范变更于 65d46f8 删除，旧全局仅存在于阶段 1 提交 09209d3）
-- [x] 验收：`pnpm --filter @lulu/mobile typecheck`（通过）、`test:host`（46 + 5 通过）、`test:business`（248 通过）；真机横屏验收待做
+- [x] 验收：`pnpm --filter @lulu/mobile typecheck`（通过）、`test:host`（46 + 5 通过）、`test:business`（248 通过）；真机横屏启动验收见阶段 4
 
 ## 阶段 2：端口载荷 JS 值
 
@@ -39,7 +39,15 @@
 - [x] `docs/arch/index.html` 增加「Node 平台子集」与「NativePorts」说明/图示，并同步 `architecture.js` 描述
 - [x] 独立 review（2026-12-16）及修复：恢复 xiaomi 相机异步命令的 `camera_*` 错误码（`value::encode_with` + 宿主单测）；修正过期路径与 README/架构图表述；补回 vendor shim 的 `./shims/*` 显式导出映射与 `check-exports` 探针
 - [x] 全量验收：`pnpm typecheck`、包构建、CI 对应测试（mobile 248 business / 6 ports / 9 face / 16 plugins / 9 ui / host 49+5、node-compat 全 14 套件 + 10 Rust + exports）通过
-- [ ] 真机横屏运行时验收：启动首页 + 语音 / 相机 / 定时 / Agent 工具（本机未连接真机或 Android 设备，未执行）
+- [x] 真机横屏运行时验收（2026-12-16，Android 真机 `24129PN74C` / Android 17 / arm64，serial `931024f`，Release APK）：启动首页 + 语音 / 相机 / 定时 / 无模型 Agent 路径已跑通，明细与受限项如下
+  - [x] 冷启横屏首页（2670×1200，COLD 约 133 ms）：`lulu-face`、时间日期、`I'm here / Just say it`、`connection-settings`、`compose` 正常渲染
+  - [x] 七个管理空间进入与返回/落地：Models → `Model`、Voice → `voice-status`、Home → `home-tab-devices`、Tasks → `task-list`、Schedules → `schedule-tab-rules`、Plugins → `plugin-catalog`、Settings → `settings-appearance`
+  - [x] 语音（audio 端口）：撤销麦克风权限后冷启 Voice 页显示 `voice-permission-notice`，点 `voice-request-permission` 弹系统弹窗并授权（`RECORD_AUDIO: granted=true`）；临时测试 Key 保存后进入 `Standby · Listening for Hey LULU / 嘿露露`，清除凭据后恢复 `Standby · Microphone off`；唤醒词文案固定
+  - [x] 相机（deviceCamera 端口）：Plugins → Vision Person Tracker 显示 `Granted · Subscribers 0` / `idle`；打开校准显示前置相机实时预览（UI `1280 × 960`，logcat `CameraService: Start camera streaming for com.lulu.app`），`Capture portrait` 生成缩略图，`Close calibration` 后恢复 `idle`
+  - [x] 定时（schedule 端口）：创建规则 `NativePortsSmoke` 保存成功（`Rules · 1`，logcat `AlarmManager` 调度及 `ScheduleKeepAliveService`），删除后 `Rules · 0` 且 `dumpsys alarm` 出现 `alarm_cancelled`；Quiet hours 默认窗口保存为 `23:00 – Next day 08:00`，删除后恢复 `No quiet windows yet`；UI 明确提示未授予 exact alarm 时长后台规则降级为 inexact alarm
+  - [x] Agent 无模型路径：首页 compose 发送 `hello` 无崩溃，显示明确提示 `Configure a chat model in Connections first`
+  - [ ] 需要真实凭据/账号的链路：真实语音对话、真实模型驱动的 Agent 工具执行、小米视频/米家摄像头登录（当前 `.env` 无对应 Key/账号，未执行）
+  - [ ] 官方 Maestro smoke：本机 Maestro 2.13.0 安装 driver APK 被 MIUI 拒绝（`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`），未跑通；上述验收使用手动 `adb` + `uiautomator` 等价覆盖
 
 # 唤醒词语音入口与麦克风权限
 
