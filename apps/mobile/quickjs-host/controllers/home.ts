@@ -381,10 +381,10 @@ export class HomeController {
       });
     }
     return {
-      open: (authorization, redirect) => { browser.request(JSON.stringify({ type: "open", authorization, redirect, language: this.language })); },
-      status: () => browser.request('{"type":"status"}'),
-      takeCallback: () => browser.request('{"type":"takeCallback"}'),
-      cancel: () => { browser.request('{"type":"cancel"}'); },
+      open: (authorization, redirect) => { browser.request({ type: "open", authorization, redirect, language: this.language }); },
+      status: () => browser.request({ type: "status" }),
+      takeCallback: () => browser.request({ type: "takeCallback" }),
+      cancel: () => { browser.request({ type: "cancel" }); },
     };
   }
 }

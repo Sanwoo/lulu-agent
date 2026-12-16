@@ -67,7 +67,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
                         .begin_capture(did)
                         .map_err(|reason| failure("camera.capture.begin", reason))
                         .map_err(|error| throw(&ctx, error))?;
-                    return super::value::json_to_js(&ctx, &serde_json::Value::String(value));
+                    return super::value::text(&ctx, &value);
                 }
                 Command::CancelCapture { id } => camera.cancel_capture(id),
                 Command::StopAll => camera.stop_all(),

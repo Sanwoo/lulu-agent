@@ -115,8 +115,14 @@ export interface HostXiaomiCameraPort {
   request<T = unknown>(command: HostXiaomiCommand): T;
 }
 
+export type HostMiotLoginCommand =
+  | { type: "open"; authorization: string; redirect: string; language: string }
+  | { type: "status" }
+  | { type: "takeCallback" }
+  | { type: "cancel" };
+
 export interface HostMiotLoginPort {
-  request(raw: string): string;
+  request<T = string>(command: HostMiotLoginCommand): T;
 }
 
 export interface HostFetchChannel {

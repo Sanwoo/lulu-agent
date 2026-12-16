@@ -11,7 +11,7 @@ pub(super) fn json_to_js<'js>(ctx: &Ctx<'js>, value: &Json) -> rquickjs::Result<
             Some(value) if i32::try_from(value).is_ok() => Value::new_int(ctx.clone(), value as i32),
             _ => Value::new_number(ctx.clone(), number.as_f64().unwrap_or(f64::NAN)),
         },
-        Json::String(value) => JsString::from_str(ctx.clone(), value)?.into_value(),
+        Json::String(value) => text(ctx, value)?,
         Json::Array(items) => {
             let array = Array::new(ctx.clone())?;
             for (index, item) in items.iter().enumerate() {
@@ -27,6 +27,10 @@ pub(super) fn json_to_js<'js>(ctx: &Ctx<'js>, value: &Json) -> rquickjs::Result<
             object.into_value()
         }
     })
+}
+
+pub(super) fn text<'js>(ctx: &Ctx<'js>, value: &str) -> rquickjs::Result<Value<'js>> {
+    Ok(JsString::from_str(ctx.clone(), value)?.into_value())
 }
 
 pub(super) fn encode<'js>(
