@@ -1,7 +1,7 @@
 import { LANDSCAPE } from "../orientation";
 import { useEffect, useRef, useState, type ElementRef, type ReactNode } from "react";
 import {
-  Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps,
+  Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps,
 } from "react-native";
 import type { Labels } from "../../shared/i18n/catalog";
 import type { TokenResolver } from "../face/face-drawing";
@@ -156,7 +156,7 @@ export function SelectRow<T extends string>({ label, value, selectedId, options,
     <>
       <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
         accessibilityValue={{ text: value }} accessibilityState={{ expanded: open, disabled }}
-        onPress={() => setOpen(true)}
+        onPress={() => { Keyboard.dismiss(); setOpen(true); }}
         style={({ pressed }) => [styles.selectRow, { borderColor: token("border") },
           { opacity: disabled ? 0.48 : pressed ? 0.74 : 1 }]}>
         <Text numberOfLines={1} style={[styles.selectLabel, { color: token("foreground") }]}>{label}</Text>
