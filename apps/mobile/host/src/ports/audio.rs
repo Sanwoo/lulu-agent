@@ -102,9 +102,9 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, data: &Path) -> rquickjs::Result<Obje
     port.set(
         "status",
         Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
-            let encoded = serde_json::to_vec(&status.borrow_mut().status())
+            let json = serde_json::to_value(status.borrow_mut().status())
                 .map_err(|error| throw(&ctx, HostError::new("voice.audio.status.encode", error)))?;
-            ctx.json_parse(encoded)
+            super::value::json_to_js(&ctx, &json)
         })?,
     )?;
 
