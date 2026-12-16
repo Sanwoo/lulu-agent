@@ -1,5 +1,5 @@
 use node_compat::Bridge;
-use rquickjs::{Ctx, Exception, Function, Object, prelude::Async};
+use rquickjs::{Ctx, Function, Object, prelude::Async};
 use std::{path::Path, rc::Rc};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -74,9 +74,17 @@ fn compat_host<'js>(ctx: &Ctx<'js>, bridge: Rc<Bridge>) -> rquickjs::Result<Obje
         Function::new(
             ctx.clone(),
             move |ctx: Ctx<'js>, kind: String, raw: String| {
-                begin
-                    .begin(&kind, raw)
-                    .map_err(|error| Exception::throw_message(&ctx, &error))
+                begin.begin(&kind, raw).map_err(|error| {
+                    crate::fetch::throw(
+                        &ctx,
+                        crate::HostError {
+                            stage: error.stage,
+                            code: Some(error.code),
+                            reason: error.reason,
+                            cause: None,
+                        },
+                    )
+                })
             },
         )?,
     )?;

@@ -250,7 +250,7 @@ const cleanupExecutor = new PiAgentExecutor({stateDirectory:"/home/cleanup-recei
 try {
   globalThis.__lulu_shell_wait = async request => {
     await shellWait(request);
-    return JSON.stringify({error:"ERR_SHELL_CLEANUP: process cleanup was not confirmed"});
+    return JSON.stringify({error:{stage:"shell",code:"ERR_SHELL_CLEANUP",reason:"process cleanup was not confirmed"}});
   };
   let rejected = false;
   try { await cleanupExecutor.run("run",{taskId:"unconfirmed-native-cleanup",approvalMode:"yolo"}); }

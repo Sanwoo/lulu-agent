@@ -1,5 +1,5 @@
 import * as native from "__lulu_native/zlib";
-import { call } from "../bridge.js";
+import { call } from "../host/client.js";
 // Use the VM's native compression and fill its missing Node crc32 export.
 export const deflateRawSync: typeof import("node:zlib").deflateRawSync =
   native.deflateRawSync;
@@ -17,7 +17,7 @@ export const brotliCompressSync: typeof import("node:zlib").brotliCompressSync =
 export const brotliDecompressSync: typeof import("node:zlib").brotliDecompressSync =
   native.brotliDecompressSync;
 export function crc32(data: string | Uint8Array, value = 0) {
-  return call<number>("crc32", {
+  return call("crc32", {
     data: Array.from(typeof data === "string" ? Buffer.from(data) : data),
     seed: value,
   });

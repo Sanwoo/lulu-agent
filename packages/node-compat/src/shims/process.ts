@@ -1,5 +1,5 @@
 import { EventEmitter } from "./events.js";
-import { call, unsupported } from "../bridge.js";
+import { call, unsupported } from "../host/client.js";
 import { killSandboxProcess } from "./child_process.js";
 let cwd = "/workspace";
 const output = () =>
@@ -31,7 +31,7 @@ const process = Object.assign(new EventEmitter(), {
     if (!path.startsWith("/")) unsupported("relative process.chdir");
     // Use the bridge directly so process.ts does not import fs.ts (which imports
     // process.ts for cwd). The host returns the same `directory` flag as statSync.
-    if (!call<{ directory?: boolean }>("fs.stat", { path }).directory) throw new Error("ENOTDIR");
+    if (!call("fs.stat", { path }).directory) throw new Error("ENOTDIR");
     cwd = path;
   },
   nextTick: (fn: (...args: any[]) => void, ...args: any[]) =>

@@ -23,12 +23,12 @@
 
 ## 阶段 3：node-compat 协议类型化
 
-- [ ] `src/host/contract.ts`（CompatOp 的 args/result 映射）
-- [ ] `src/host/client.ts`：`call<K extends CompatOp>()` 与异步调用助手
-- [ ] fs / sqlite / child_process / process / segment / codemode shim 迁移
-- [ ] Rust `Bridge` 统一错误 `{error:{stage,code,reason}}`，`Bridge::call` 边界 code 分类与表驱动测试
-- [ ] 异步 `shell.*` / `codemode.*` 继续 `begin/wait`，返回同一错误形状
-- [ ] 验收：`pnpm --filter @lulu/node-compat test`、`test:rust`、`test:exports`
+- [x] `src/host/contract.ts`（CompatOp 的 args/result 映射，覆盖 fs/sqlite/segment/uuid/crc32/shell/codemode 与异步载荷）
+- [x] `src/host/client.ts`：`call<K extends CompatOp>()`、`shellAsync`/`codemodeAsync`、结构化错误与全局声明；删除 `src/bridge.ts`
+- [x] fs / sqlite / child_process / process / segment / codemode shim 迁移（无手写 `JSON.parse` 与动态 op 字符串）
+- [x] Rust `Bridge` 统一错误 `{error:{stage,code,reason}}`，`Bridge::call` 边界 code 分类与表驱动测试（2 例新增）
+- [x] 异步 `shell.*` / `codemode.*` 继续 `begin/wait`，返回同一错误形状；移动宿主 `compat_host` 以 `HostError` 抛出 stage/code
+- [x] 验收：`pnpm --filter @lulu/node-compat test`（全部 14 套件 + durable/deadline）、`test:rust`（10 通过）、`test:exports`、移动端 `typecheck` 通过
 
 ## 阶段 4：目录与文档
 

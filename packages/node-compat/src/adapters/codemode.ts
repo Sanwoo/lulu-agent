@@ -7,24 +7,26 @@ import {
   type CodemodeRemoteRequest,
   type RemoteCodemodeSandboxOptions,
 } from "@earendil-works/pi-codemode/portable";
-import { call, unsupported } from "../bridge.js";
+import {
+  call,
+  codemodeAsync,
+  compatError,
+  hasCodemodeHost,
+  unsupported,
+} from "../host/client.js";
 // Source module resolved by codemodePlugin. This is the unmodified upstream
 // prelude; it is evaluated only in the dedicated native sandbox VM.
 import { PRELUDE_SOURCE } from "pi-codemode-native/prelude";
 async function step(
   id: string,
-  action: string,
+  action: "start" | "deliver" | "stop",
   args: Record<string, unknown> = {},
 ) {
-  if (!globalThis.__lulu_codemode_step) unsupported("native codemode host");
-  const result = JSON.parse(
-    await globalThis.__lulu_codemode_step(
-      JSON.stringify({ id, action, ...args }),
-    ),
-  ) as { value?: CodemodeRemoteMessage[]; error?: string };
-  if (result.error) throw new Error(result.error);
+  if (!hasCodemodeHost()) unsupported("native codemode host");
+  const result = await codemodeAsync({ id, action, ...args });
+  if ("error" in result) throw compatError(result.error);
   // JSON has no undefined. Native bridge omits optional fields after this hop.
-  return result.value!.map((message) => {
+  return result.value.map((message) => {
     for (const [key, value] of Object.entries(message))
       if (value === null) delete (message as any)[key];
     return message;
@@ -40,7 +42,7 @@ export class NativeCodemodeRemote implements CodemodeRemote {
     exchange: CodemodeRemoteExchange,
   ): Promise<void> {
     if (this.closed) return;
-    const id = call<string>("codemode.create");
+    const id = call("codemode.create");
     let stopping = false,
       terminal = false;
     let deliveries = Promise.resolve();

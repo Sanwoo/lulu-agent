@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 export const resizeImage = async () =>
   unsupported("image resize; install a native image processor");
 export const formatDimensionNote = () => undefined;

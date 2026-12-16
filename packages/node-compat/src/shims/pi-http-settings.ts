@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 export const DEFAULT_HTTP_IDLE_TIMEOUT_MS = 300000;
 export const HTTP_IDLE_TIMEOUT_CHOICES = [
   { label: "30 sec", timeoutMs: 30000 },

@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 const modules = new Map<string, unknown>();
 export function registerPrecompiledModule(path: string, exports: unknown) {
   modules.set(path, exports);

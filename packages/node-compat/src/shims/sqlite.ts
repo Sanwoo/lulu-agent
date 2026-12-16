@@ -1,6 +1,19 @@
 import process from "./process.js";
-import { call, unsupported } from "../bridge.js";
+import { call, unsupported } from "../host/client.js";
+import type { SqliteArg } from "../host/contract.js";
 export type SQLInputValue = string | number | bigint | null | Uint8Array;
+function encodeArg(value: unknown): SqliteArg {
+  if (value instanceof Uint8Array) return Array.from(value);
+  if (typeof value === "bigint") {
+    if (
+      value > BigInt(Number.MAX_SAFE_INTEGER) ||
+      value < BigInt(Number.MIN_SAFE_INTEGER)
+    )
+      unsupported("unsafe SQLite integer");
+    return Number(value);
+  }
+  return value as SqliteArg;
+}
 export class DatabaseSync {
   private id: number;
   private closed = false;
@@ -13,37 +26,46 @@ export class DatabaseSync {
       path === ":memory:" || path.startsWith("/")
         ? path
         : `${process.cwd()}/${path}`;
-    this.id = call<number>("sqlite.open", { path, timeout: options.timeout });
+    this.id = call("sqlite.open", { path, timeout: options.timeout });
   }
-  private request<T>(op: string, args: Record<string, unknown> = {}): T {
+  private assertOpen() {
     if (this.closed) throw new Error("ERR_INVALID_STATE: database is closed");
-    return call<T>(`sqlite.${op}`, { id: this.id, ...args });
   }
   exec(sql: string) {
-    this.request("exec", { sql });
+    this.assertOpen();
+    call("sqlite.exec", { id: this.id, sql });
   }
   prepare(sql: string) {
     return new StatementSync(this, sql);
   }
-  execute<T>(op: string, sql: string, args: unknown[]): T {
-    return this.request(op, {
+  run(sql: string, args: unknown[]) {
+    this.assertOpen();
+    return call("sqlite.run", {
+      id: this.id,
       sql,
-      args: args.map((v) => {
-        if (v instanceof Uint8Array) return Array.from(v);
-        if (typeof v === "bigint") {
-          if (
-            v > BigInt(Number.MAX_SAFE_INTEGER) ||
-            v < BigInt(Number.MIN_SAFE_INTEGER)
-          )
-            unsupported("unsafe SQLite integer");
-          return Number(v);
-        }
-        return v;
-      }),
+      args: args.map(encodeArg),
+    });
+  }
+  get(sql: string, args: unknown[]) {
+    this.assertOpen();
+    return (
+      call("sqlite.get", {
+        id: this.id,
+        sql,
+        args: args.map(encodeArg),
+      }) ?? undefined
+    );
+  }
+  all(sql: string, args: unknown[]) {
+    this.assertOpen();
+    return call("sqlite.all", {
+      id: this.id,
+      sql,
+      args: args.map(encodeArg),
     });
   }
   close() {
-    if (!this.closed) this.request("close");
+    if (!this.closed) call("sqlite.close", { id: this.id });
     this.closed = true;
   }
 }
@@ -53,27 +75,13 @@ export class StatementSync {
     private sql: string,
   ) {}
   run(...args: SQLInputValue[]) {
-    return this.database.execute<{ changes: number; lastInsertRowid: number }>(
-      "run",
-      this.sql,
-      args,
-    );
+    return this.database.run(this.sql, args);
   }
   get(...args: SQLInputValue[]) {
-    return (
-      this.database.execute<Record<string, unknown> | null>(
-        "get",
-        this.sql,
-        args,
-      ) ?? undefined
-    );
+    return this.database.get(this.sql, args);
   }
   all(...args: SQLInputValue[]) {
-    return this.database.execute<Record<string, unknown>[]>(
-      "all",
-      this.sql,
-      args,
-    );
+    return this.database.all(this.sql, args);
   }
   *iterate(...args: SQLInputValue[]) {
     yield* this.all(...args);

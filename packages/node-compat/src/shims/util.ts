@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 const custom = Symbol.for("nodejs.util.promisify.custom");
 export const promisify = Object.assign(
   (fn: (...args: any[]) => void) => {

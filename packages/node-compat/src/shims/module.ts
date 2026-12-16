@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 export function createRequire(_url: string) {
   return Object.assign(
     (_name: string): never =>

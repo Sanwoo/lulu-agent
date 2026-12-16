@@ -6,7 +6,7 @@ mod segment_bridge;
 mod shell_bridge;
 pub mod shell_runner;
 mod sqlite_bridge;
-pub use bridge::{Bridge, Task};
+pub use bridge::{Bridge, BridgeError, Task};
 use rquickjs::{Ctx, Function};
 use std::{path::Path, rc::Rc};
 

@@ -3,7 +3,7 @@ import { installAbortSignalAny } from "./abort.js";
 import { Utf8Encoder, Utf8Decoder } from "./encoding.js";
 import * as cryptoShim from "./shims/crypto.js";
 import process from "./shims/process.js";
-import { unsupported } from "./bridge.js";
+import { unsupported } from "./host/client.js";
 /** Data clone used by Pi transcripts. Preserve cycles, binary, maps and dates;
  * reject functions/transfer rather than silently corrupting them via JSON. */
 export function cloneValue<T>(value: T, seen = new Map<object, unknown>()): T {

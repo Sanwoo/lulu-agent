@@ -1,6 +1,14 @@
-import { call, unsupported } from "../bridge.js";
 import { EventEmitter } from "./events.js";
 import { Readable, Writable } from "./stream.js";
+import {
+  call,
+  compatError,
+  hasShellHost,
+  shellAsync,
+  unsupported,
+} from "../host/client.js";
+import type { ShellChunk, ShellResult } from "../host/contract.js";
+export type { ShellResult };
 interface Options {
   cwd?: string;
   encoding?: string;
@@ -11,13 +19,6 @@ interface Options {
   maxBuffer?: number;
   stdio?: unknown;
   detached?: boolean;
-}
-export interface ShellResult {
-  status: number;
-  stdout: string;
-  stderr: string;
-  timedOut?: boolean;
-  cancelled?: boolean;
 }
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 let nextPid = 100;
@@ -53,7 +54,7 @@ function command(file: string, args: string[], options: Options) {
 }
 export function runShell(command: string, options: Options = {}): ShellResult {
   options.signal?.throwIfAborted();
-  return call<ShellResult>("shell", {
+  return call("shell", {
     command,
     cwd: options.cwd ?? "/workspace",
     timeout: options.timeout,
@@ -79,8 +80,8 @@ export function spawn(
   options: Options = {},
 ) {
   const script = command(file, args, options);
-  if (!globalThis.__lulu_shell_wait) unsupported("asynchronous shell host");
-  const id = call<string>("shell.create");
+  if (!hasShellHost()) unsupported("asynchronous shell host");
+  const id = call("shell.create");
   const pid = nextPid++;
   let settled = false;
   const child = Object.assign(new EventEmitter(), {
@@ -104,8 +105,7 @@ export function spawn(
   options.signal?.addEventListener("abort", abort, { once: true });
   if (options.signal?.aborted) child.kill();
   let sequence = 0;
-  type Chunk = { sequence: number; stream: "stdout" | "stderr" | "status"; text: string };
-  const deliver = (chunks: Chunk[] = []) => {
+  const deliver = (chunks: ShellChunk[] = []) => {
     for (const chunk of chunks) {
       if (chunk.sequence <= sequence) continue;
       sequence = chunk.sequence;
@@ -116,33 +116,29 @@ export function spawn(
   queueMicrotask(async () => {
     let poll: ReturnType<typeof setInterval> | undefined;
     try {
-      if (!globalThis.__lulu_shell_wait) unsupported("asynchronous shell host");
+      if (!hasShellHost()) unsupported("asynchronous shell host");
       poll = setInterval(() => {
-        deliver(call<Chunk[]>("shell.drain", { id, afterSequence: sequence }));
+        deliver(call("shell.drain", { id, afterSequence: sequence }));
       }, 20);
-      const response = JSON.parse(
-        await globalThis.__lulu_shell_wait(
-          JSON.stringify({
-            id,
-            command: script,
-            cwd: options.cwd ?? "/workspace",
-            timeout: options.timeout,
-            env: options.env,
-            builtin: !options.shell && (file === "rg" || file === "fd"),
-          }),
-        ),
-      ) as { value?: ShellResult; error?: string; tailChunks?: Chunk[] };
+      const response = await shellAsync({
+        id,
+        command: script,
+        cwd: options.cwd ?? "/workspace",
+        timeout: options.timeout,
+        env: options.env,
+        builtin: !options.shell && (file === "rg" || file === "fd"),
+      });
       clearInterval(poll);
       deliver(response.tailChunks);
-      child.cleanupUnconfirmed = response.error?.startsWith("ERR_SHELL_CLEANUP:") ?? false;
-      if (response.error && !response.error.startsWith("ABORT_ERR"))
-        throw Object.assign(new Error(response.error), child.cleanupUnconfirmed ? { code: "ERR_SHELL_CLEANUP" } : {});
-      const result = response.value;
+      const error = "error" in response ? response.error : undefined;
+      child.cleanupUnconfirmed = error?.code === "ERR_SHELL_CLEANUP";
+      if (error && error.code !== "ABORT_ERR") throw compatError(error);
+      const result = "value" in response ? response.value : undefined;
       if (result?.stdout) child.stdout.push(result.stdout);
       if (result?.stderr) child.stderr.push(result.stderr);
       child.stdout.push(null);
       child.stderr.push(null);
-      const cancelled = child.killed || result?.cancelled || response.error?.startsWith("ABORT_ERR");
+      const cancelled = child.killed || result?.cancelled || error?.code === "ABORT_ERR";
       child.timedOut = result?.timedOut ?? false;
       child.exitCode = cancelled ? null : result!.status;
       settled = true;

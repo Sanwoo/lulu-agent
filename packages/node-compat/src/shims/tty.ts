@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 export const isatty = (_fd: number) => false;
 export class ReadStream {
   constructor() {

@@ -1,6 +1,6 @@
 import { createCodemodeSandbox } from "../src/adapters/codemode.js";
 import { assert, equal } from "./assert.js";
-import { call } from "../src/bridge.js";
+import { call } from "../src/host/client.js";
 const sandbox = createCodemodeSandbox({
   timeoutMs: 2000,
   tools: [
@@ -163,7 +163,7 @@ await asyncBudget.close();
 
 // Native admission happens synchronously, before retaining inputs in futures.
 const nativeStep = globalThis.__lulu_codemode_step!;
-const rawId = call<string>("codemode.create");
+const rawId = call("codemode.create");
 const oversized = JSON.parse(
   await nativeStep(
     JSON.stringify({
@@ -174,7 +174,7 @@ const oversized = JSON.parse(
   ),
 );
 assert(
-  oversized.error?.includes("input frame limit"),
+  oversized.error?.reason.includes("input frame limit"),
   JSON.stringify(oversized),
 );
 const queued = Array.from({ length: 12 }, () =>
@@ -184,7 +184,7 @@ const queued = Array.from({ length: 12 }, () =>
 const stopping = nativeStep(JSON.stringify({ id: rawId, action: "stop" }));
 const admitted = (await Promise.all(queued)).map((value) => JSON.parse(value));
 assert(
-  admitted.some((value) => value.error?.includes("input admission")),
+  admitted.some((value) => value.error?.reason.includes("input admission")),
   "saturated ingress must reject before queuing raw frames",
 );
 assert(

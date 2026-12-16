@@ -54,10 +54,67 @@ fn drain_chunks(job: &mut ShellJob, after: u64) -> Value {
     job.queued_bytes = 0;
     json!(chunks)
 }
-pub(crate) fn response(result: Result<Value, String>) -> String {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BridgeError {
+    pub stage: String,
+    pub code: String,
+    pub reason: String,
+}
+impl BridgeError {
+    fn new(stage: impl Into<String>, code: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self {
+            stage: stage.into(),
+            code: code.into(),
+            reason: reason.into(),
+        }
+    }
+}
+const STAGE_CODES: &[(&str, &str)] = &[
+    ("fs.", "EIO"),
+    ("sqlite.", "ERR_SQLITE"),
+    ("shell", "ERR_SHELL"),
+    ("codemode", "ERR_CODEMODE"),
+    ("segment", "ERR_SEGMENT"),
+    ("bridge.request", "ERR_INVALID_REQUEST"),
+    ("bridge.begin", "ERR_INVALID_REQUEST"),
+    ("bridge.wait", "ERR_INVALID_STATE"),
+    ("crc32", "ERR_INVALID_ARGUMENT"),
+    ("uuid", "ERR_INTERNAL"),
+];
+const BARE_CODES: &[&str] = &[
+    "ENOENT", "EACCES", "EEXIST", "EINVAL", "EIO", "ENOTDIR", "EMFILE", "EBADF", "ENOBUFS",
+    "ABORT_ERR", "ETIMEDOUT", "TIMEOUT",
+];
+fn code_prefix(raw: &str) -> Option<(&str, &str)> {
+    let (code, reason) = raw.split_once(": ")?;
+    let valid = code.len() >= 3
+        && code
+            .bytes()
+            .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_');
+    (valid && (code.contains('_') || code.starts_with('E') || code == "TIMEOUT"))
+        .then_some((code, reason))
+}
+pub(crate) fn classify(stage: &str, raw: impl Into<String>) -> BridgeError {
+    let raw = raw.into();
+    if let Some((code, reason)) = code_prefix(&raw) {
+        return BridgeError::new(stage, code, reason);
+    }
+    if let Some(code) = BARE_CODES.iter().copied().find(|code| *code == raw.as_str()) {
+        return BridgeError::new(stage, code, raw);
+    }
+    let code = STAGE_CODES
+        .iter()
+        .find(|(prefix, _)| stage.starts_with(prefix))
+        .map(|(_, code)| *code)
+        .unwrap_or("ERR_NATIVE");
+    BridgeError::new(stage, code, raw)
+}
+pub(crate) fn response(result: Result<Value, BridgeError>) -> String {
     match result {
         Ok(value) => json!({"value":value}),
-        Err(error) => json!({"error":error}),
+        Err(error) => {
+            json!({"error":{"stage":error.stage,"code":error.code,"reason":error.reason}})
+        }
     }
     .to_string()
 }
@@ -112,29 +169,58 @@ impl Bridge {
     pub fn request(&self, request: &str) -> String {
         response(self.call(request))
     }
-    fn call(&self, request: &str) -> Result<Value, String> {
+    fn call(&self, request: &str) -> Result<Value, BridgeError> {
         if self.closed.get() {
-            return Err("ERR_CLOSED: native compatibility host".into());
+            return Err(BridgeError::new(
+                "bridge.request",
+                "ERR_CLOSED",
+                "native compatibility host",
+            ));
         }
-        let mut v: Value = serde_json::from_str(request).map_err(|e| e.to_string())?;
-        let op = v["op"].as_str().ok_or("missing operation")?.to_owned();
+        let mut v: Value = serde_json::from_str(request)
+            .map_err(|error| classify("bridge.request", error.to_string()))?;
+        let op = v["op"]
+            .as_str()
+            .ok_or_else(|| BridgeError::new("bridge.request", "ERR_INVALID_REQUEST", "missing operation"))?
+            .to_owned();
         if let Some(op) = op.strip_prefix("fs.") {
-            return self.files.borrow_mut().call(&self.fs, op, &v);
+            let stage = format!("fs.{op}");
+            return self
+                .files
+                .borrow_mut()
+                .call(&self.fs, op, &v)
+                .map_err(|error| classify(&stage, error));
         }
         if let Some(op) = op.strip_prefix("sqlite.") {
             v["root"] = json!(self.db_root);
-            return self.databases.borrow_mut().call(&self.db_sandbox, op, &v);
+            let stage = format!("sqlite.{op}");
+            return self
+                .databases
+                .borrow_mut()
+                .call(&self.db_sandbox, op, &v)
+                .map_err(|error| classify(&stage, error));
         }
         match op.as_str() {
-            "segment" => segment_bridge::segment(&v),
-            "codemode.create" => self.codemode.create(),
-            "codemode.cancel" => self
+            "segment" => segment_bridge::segment(&v).map_err(|error| classify("segment", error)),
+            "codemode.create" => self
                 .codemode
-                .cancel(v["id"].as_str().ok_or("missing codemode id")?),
+                .create()
+                .map_err(|error| classify("codemode.create", error)),
+            "codemode.cancel" => {
+                let id = v["id"]
+                    .as_str()
+                    .ok_or_else(|| classify("codemode.cancel", "missing codemode id"))?;
+                self.codemode
+                    .cancel(id)
+                    .map_err(|error| classify("codemode.cancel", error))
+            }
             "shell.create" => {
-                let mut jobs = self.jobs.lock().map_err(|e| e.to_string())?;
+                let mut jobs = self
+                    .jobs
+                    .lock()
+                    .map_err(|error| classify("shell.create", error.to_string()))?;
                 if jobs.len() >= 16 {
-                    return Err("ENOBUFS: too many shell jobs".into());
+                    return Err(classify("shell.create", "ENOBUFS: too many shell jobs"));
                 }
                 let id = uuid::Uuid::new_v4().to_string();
                 jobs.insert(
@@ -151,61 +237,93 @@ impl Bridge {
                 Ok(json!(id))
             }
             "shell.drain" => {
-                let mut jobs = self.jobs.lock().map_err(|e| e.to_string())?;
+                let mut jobs = self
+                    .jobs
+                    .lock()
+                    .map_err(|error| classify("shell.drain", error.to_string()))?;
+                let id = v["id"]
+                    .as_str()
+                    .ok_or_else(|| classify("shell.drain", "missing shell id"))?;
                 let job = jobs
-                    .get_mut(v["id"].as_str().ok_or("missing shell id")?)
-                    .ok_or("unknown shell job")?;
+                    .get_mut(id)
+                    .ok_or_else(|| classify("shell.drain", "unknown shell job"))?;
                 Ok(drain_chunks(job, v["afterSequence"].as_u64().unwrap_or(0)))
             }
             "shell.cancel" => {
+                let id = v["id"]
+                    .as_str()
+                    .ok_or_else(|| classify("shell.cancel", "missing shell id"))?;
                 if let Some(job) = self
                     .jobs
                     .lock()
-                    .map_err(|e| e.to_string())?
-                    .get(v["id"].as_str().ok_or("missing shell id")?)
+                    .map_err(|error| classify("shell.cancel", error.to_string()))?
+                    .get(id)
                 {
                     job.cancelled.store(true, Ordering::Relaxed);
                 }
                 Ok(Value::Null)
             }
-            "shell" => shell_bridge::execute(&self.fs, &v),
+            "shell" => shell_bridge::execute(&self.fs, &v).map_err(|error| classify("shell", error)),
             "crc32" => {
-                let data: Vec<u8> =
-                    serde_json::from_value(v["data"].clone()).map_err(|e| e.to_string())?;
+                let data: Vec<u8> = serde_json::from_value(v["data"].clone())
+                    .map_err(|error| classify("crc32", error.to_string()))?;
                 let mut hash =
                     crc32fast::Hasher::new_with_initial(v["seed"].as_u64().unwrap_or(0) as u32);
                 hash.update(&data);
                 Ok(json!(hash.finalize()))
             }
             "uuid" => Ok(json!(uuid::Uuid::new_v4().to_string())),
-            _ => Err(format!("ERR_NOT_SUPPORTED: {op}")),
+            _ => Err(BridgeError::new("bridge.dispatch", "ERR_NOT_SUPPORTED", op)),
         }
     }
     /// Admit before an Lulu async call retains its input. Tickets are single-use.
-    pub fn begin(&self, kind: &str, request: String) -> Result<String, String> {
+    pub fn begin(&self, kind: &str, request: String) -> Result<String, BridgeError> {
         if self.closed.get() {
-            return Err("ERR_CLOSED: native compatibility host".into());
+            return Err(BridgeError::new(
+                "bridge.begin",
+                "ERR_CLOSED",
+                "native compatibility host",
+            ));
         }
         if self.tasks.borrow().len() >= 32 {
-            return Err("ENOBUFS: native task tickets".into());
+            return Err(classify("bridge.begin", "ENOBUFS: native task tickets"));
         }
         let task: Task = match kind {
             "codemode" => {
-                let input = self.codemode.admit(request)?;
+                let input = self
+                    .codemode
+                    .admit(request)
+                    .map_err(|error| classify("codemode.begin", error))?;
                 let manager = self.codemode.clone();
-                Box::pin(async move { response(manager.step(input).await) })
+                Box::pin(async move {
+                    response(
+                        manager
+                            .step(input)
+                            .await
+                            .map_err(|error| classify("codemode", error)),
+                    )
+                })
             }
             "shell" => {
                 if request.len() > 128 * 1024 {
-                    return Err("ENOBUFS: shell input frame".into());
+                    return Err(classify("shell.begin", "ENOBUFS: shell input frame"));
                 }
-                let v: Value = serde_json::from_str(&request).map_err(|e| e.to_string())?;
-                let id = v["id"].as_str().ok_or("missing shell id")?.to_owned();
+                let v: Value = serde_json::from_str(&request)
+                    .map_err(|error| classify("shell.begin", error.to_string()))?;
+                let id = v["id"]
+                    .as_str()
+                    .ok_or_else(|| classify("shell.begin", "missing shell id"))?
+                    .to_owned();
                 let token = {
-                    let mut jobs = self.jobs.lock().map_err(|e| e.to_string())?;
-                    let job = jobs.get_mut(&id).ok_or("unknown shell job")?;
+                    let mut jobs = self
+                        .jobs
+                        .lock()
+                        .map_err(|error| classify("shell.begin", error.to_string()))?;
+                    let job = jobs
+                        .get_mut(&id)
+                        .ok_or_else(|| classify("shell.begin", "unknown shell job"))?;
                     if job.started {
-                        return Err("shell job already started".into());
+                        return Err(classify("shell.begin", "shell job already started"));
                     }
                     job.started = true;
                     job.cancelled.clone()
@@ -279,15 +397,15 @@ impl Bridge {
                 {
                     self.jobs
                         .lock()
-                        .map_err(|e| e.to_string())?
+                        .map_err(|error| classify("shell.begin", error.to_string()))?
                         .remove(&cleanup_id);
-                    return Err(error.to_string());
+                    return Err(classify("shell.begin", error.to_string()));
                 }
                 Box::pin(async move {
                     let _consumer = consumer;
                     let result = receive
                         .await
-                        .map_err(|_| "shell actor failed".into())
+                        .map_err(|_| "shell actor failed".to_string())
                         .and_then(|result| result);
                     let tail = {
                         let mut jobs = _consumer._lease.jobs.lock().unwrap();
@@ -296,12 +414,19 @@ impl Bridge {
                             .unwrap_or(json!([]))
                     };
                     // The consumer lease holds the slot until the terminal tail is taken.
-                    let mut envelope: Value = serde_json::from_str(&response(result)).unwrap();
+                    let response = response(result.map_err(|error| classify("shell", error)));
+                    let mut envelope: Value = serde_json::from_str(&response).unwrap();
                     envelope["tailChunks"] = tail;
                     envelope.to_string()
                 })
             }
-            _ => return Err("invalid native task kind".into()),
+            _ => {
+                return Err(BridgeError::new(
+                    "bridge.begin",
+                    "ERR_NOT_SUPPORTED",
+                    "invalid native task kind",
+                ));
+            }
         };
         let ticket = uuid::Uuid::new_v4().to_string();
         self.tasks.borrow_mut().insert(ticket.clone(), task);
@@ -310,7 +435,13 @@ impl Bridge {
     /// Detach a task for Lulu's executor. Polling needs no ambient Tokio runtime.
     pub fn wait(&self, ticket: &str) -> Task {
         self.tasks.borrow_mut().remove(ticket).unwrap_or_else(|| {
-            Box::pin(async { response(Err("unknown or consumed native task ticket".into())) })
+            Box::pin(async {
+                response(Err(BridgeError::new(
+                    "bridge.wait",
+                    "ERR_INVALID_STATE",
+                    "unknown or consumed native task ticket",
+                )))
+            })
         })
     }
     /// App teardown cancels actors. Normal sandbox.close() awaits VM receipts
@@ -432,21 +563,167 @@ mod tests {
         let id: Value = serde_json::from_str(&host.request(r#"{"op":"shell.create"}"#)).unwrap();
         let request = json!({"id":id["value"],"command":"echo native-engine"}).to_string();
         let ticket = host.begin("shell", request.clone()).unwrap();
-        assert!(
-            host.begin("shell", request)
-                .unwrap_err()
-                .contains("already started")
-        );
+        let error = host.begin("shell", request).unwrap_err();
+        assert_eq!(error.stage, "shell.begin");
+        assert_eq!(error.code, "ERR_SHELL");
+        assert!(error.reason.contains("already started"));
         let result = await_on_engine(host.wait(&ticket));
         assert_eq!(result["tailChunks"][0]["text"], "native-engine\n");
+        let missing = await_on_engine(host.wait(&ticket));
+        assert_eq!(missing["error"]["stage"], "bridge.wait");
+        assert_eq!(missing["error"]["code"], "ERR_INVALID_STATE");
         assert!(
-            await_on_engine(host.wait(&ticket))["error"]
+            missing["error"]["reason"]
                 .as_str()
                 .unwrap()
                 .contains("consumed")
         );
         host.close();
         assert!(host.request(r#"{"op":"uuid"}"#).contains("ERR_CLOSED"));
+    }
+    #[test]
+    fn bridge_errors_classify_from_raw_messages() {
+        let cases: &[(&str, &str, &str, &str, &str)] = &[
+            (
+                "fs.read",
+                "ENOENT: No such file or directory",
+                "fs.read",
+                "ENOENT",
+                "No such file or directory",
+            ),
+            (
+                "fs.write",
+                "EACCES: permission denied",
+                "fs.write",
+                "EACCES",
+                "permission denied",
+            ),
+            (
+                "fs.read",
+                "EIO: file exceeds read limit",
+                "fs.read",
+                "EIO",
+                "file exceeds read limit",
+            ),
+            ("fs.close", "EBADF", "fs.close", "EBADF", "EBADF"),
+            (
+                "sqlite.exec",
+                "database is locked",
+                "sqlite.exec",
+                "ERR_SQLITE",
+                "database is locked",
+            ),
+            (
+                "sqlite.all",
+                "ENOBUFS: SQLite result limit",
+                "sqlite.all",
+                "ENOBUFS",
+                "SQLite result limit",
+            ),
+            (
+                "sqlite.close",
+                "ERR_INVALID_STATE: database is closed",
+                "sqlite.close",
+                "ERR_INVALID_STATE",
+                "database is closed",
+            ),
+            (
+                "shell",
+                "ABORT_ERR: shell cancelled",
+                "shell",
+                "ABORT_ERR",
+                "shell cancelled",
+            ),
+            (
+                "shell",
+                "ETIMEDOUT: shell budget exceeded",
+                "shell",
+                "ETIMEDOUT",
+                "shell budget exceeded",
+            ),
+            ("shell", "ENOTDIR", "shell", "ENOTDIR", "ENOTDIR"),
+            (
+                "shell.begin",
+                "ENOBUFS: shell input frame",
+                "shell.begin",
+                "ENOBUFS",
+                "shell input frame",
+            ),
+            (
+                "shell.begin",
+                "unknown shell job",
+                "shell.begin",
+                "ERR_SHELL",
+                "unknown shell job",
+            ),
+            (
+                "codemode.begin",
+                "ENOBUFS: codemode input admission",
+                "codemode.begin",
+                "ENOBUFS",
+                "codemode input admission",
+            ),
+            (
+                "codemode",
+                "TIMEOUT: codemode execution budget",
+                "codemode",
+                "TIMEOUT",
+                "codemode execution budget",
+            ),
+            (
+                "segment",
+                "invalid segmentation granularity",
+                "segment",
+                "ERR_SEGMENT",
+                "invalid segmentation granularity",
+            ),
+            (
+                "bridge.request",
+                "missing operation",
+                "bridge.request",
+                "ERR_INVALID_REQUEST",
+                "missing operation",
+            ),
+            (
+                "bridge.wait",
+                "unknown or consumed native task ticket",
+                "bridge.wait",
+                "ERR_INVALID_STATE",
+                "unknown or consumed native task ticket",
+            ),
+        ];
+        for (stage, raw, expected_stage, expected_code, expected_reason) in cases {
+            assert_eq!(
+                classify(stage, *raw),
+                BridgeError {
+                    stage: (*expected_stage).into(),
+                    code: (*expected_code).into(),
+                    reason: (*expected_reason).into(),
+                },
+                "classifying {raw}"
+            );
+        }
+    }
+    #[test]
+    fn bridge_envelopes_carry_structured_errors() {
+        let temp = tempfile::tempdir().unwrap();
+        let host = Bridge::new(temp.path()).unwrap();
+        let response: Value = serde_json::from_str(&host.request(r#"{"op":"mystery"}"#)).unwrap();
+        assert_eq!(response["error"]["stage"], "bridge.dispatch");
+        assert_eq!(response["error"]["code"], "ERR_NOT_SUPPORTED");
+        assert_eq!(response["error"]["reason"], "mystery");
+        let response: Value =
+            serde_json::from_str(&host.request(r#"{"op":"fs.read","path":"/../../etc/passwd"}"#))
+                .unwrap();
+        assert_eq!(response["error"]["stage"], "fs.read");
+        assert_eq!(response["error"]["code"], "EACCES");
+        let error = host.begin("unknown", "{}".into()).unwrap_err();
+        assert_eq!(error.stage, "bridge.begin");
+        assert_eq!(error.code, "ERR_NOT_SUPPORTED");
+        host.close();
+        let response: Value = serde_json::from_str(&host.request(r#"{"op":"uuid"}"#)).unwrap();
+        assert_eq!(response["error"]["stage"], "bridge.request");
+        assert_eq!(response["error"]["code"], "ERR_CLOSED");
     }
     #[test]
     fn completed_unconsumed_shell_outputs_still_hold_capacity() {

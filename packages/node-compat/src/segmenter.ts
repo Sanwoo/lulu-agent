@@ -1,4 +1,4 @@
-import { call } from "./bridge.js";
+import { call } from "./host/client.js";
 /** ICU Unicode segmentation for hosts without Intl.Segmenter. The fallback uses
  * invariant content locale, not locale tailoring; do not claim other Intl APIs. */
 export class Segmenter {
@@ -27,9 +27,10 @@ export class Segmenter {
   }
   segment(value: string) {
     const input = String(value);
-    const boundaries = call<
-      Array<{ start: number; end: number; isWordLike?: boolean }>
-    >("segment", { input, granularity: this.granularity });
+    const boundaries = call("segment", {
+      input,
+      granularity: this.granularity,
+    });
     const data = (b: { start: number; end: number; isWordLike?: boolean }) => ({
       segment: input.slice(b.start, b.end),
       index: b.start,

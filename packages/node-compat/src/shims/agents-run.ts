@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 
 /** App 的语音链路只使用 RealtimeSession。
  *  文本 Runner（runner 子树、sandbox 运行时、会话持久化）只在 `Agent.asTool()`

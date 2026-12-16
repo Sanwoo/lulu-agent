@@ -1,4 +1,5 @@
 import { installNodeCompatGlobals } from "./polyfills.js";
+import type { CompatErrorPayload } from "./host/contract.js";
 
 /** Implemented by an Lulu native class around Rust Bridge. begin is synchronous
  * so input admission precedes the engine's asynchronous task scheduling. */
@@ -7,6 +8,18 @@ export interface NativeCompatHost {
   begin(kind: string, request: string): string;
   wait(ticket: string): Promise<string>;
   close(): void;
+}
+
+function failure(kind: string, error: unknown): CompatErrorPayload {
+  const details = error as { stage?: unknown; code?: unknown; message?: unknown };
+  return {
+    stage: typeof details?.stage === "string" ? details.stage : `${kind}.begin`,
+    code: typeof details?.code === "string" ? details.code : "ERR_NATIVE",
+    reason:
+      typeof details?.message === "string" && details.message
+        ? details.message
+        : String(error),
+  };
 }
 
 export function installNativeCompat(host: NativeCompatHost): () => void {
@@ -19,9 +32,7 @@ export function installNativeCompat(host: NativeCompatHost): () => void {
       try {
         return await host.wait(host.begin(kind, raw));
       } catch (error) {
-        return JSON.stringify({
-          error: error instanceof Error ? error.message : String(error),
-        });
+        return JSON.stringify({ error: failure(kind, error) });
       }
     };
   const shell = asyncRequest("shell"),

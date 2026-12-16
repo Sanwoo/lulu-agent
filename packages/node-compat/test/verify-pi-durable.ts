@@ -122,7 +122,7 @@ console.log(
 const originalWait = globalThis.__lulu_shell_wait!;
 try {
   for (const sample of [
-    {reply:{error:"ETIMEDOUT: legacy executor deadline"}, expected:"timeout"},
+    {reply:{error:{stage:"shell",code:"ETIMEDOUT",reason:"legacy executor deadline"}}, expected:"timeout"},
     {reply:{value:{status:124,timedOut:true,cancelled:false}}, expected:"timeout"},
     {reply:{value:{status:143,timedOut:false,cancelled:true}}, expected:"aborted"},
     {reply:{value:{status:124,timedOut:false,cancelled:false}}, expected:124},

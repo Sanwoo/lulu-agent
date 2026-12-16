@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 /** `package-manager.js` 只在这两处用 semver 描述包源：
  *  - `parseSource` 用 `valid` / `validRange` 把 `npm:name@range` 拆成 range 与 pinned
  *  - 更新检查用 `gt` / `satisfies` / `maxSatisfying` / `rcompare` 比较已安装版本

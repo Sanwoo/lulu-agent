@@ -1,5 +1,5 @@
 import * as fs from "./fs.js";
-import { call, unsupported } from "../bridge.js";
+import { call, unsupported } from "../host/client.js";
 export const readFile = async (...args: Parameters<typeof fs.readFileSync>) =>
   fs.readFileSync(...args);
 export const writeFile = async (...args: Parameters<typeof fs.writeFileSync>) =>
@@ -109,7 +109,7 @@ export default {
 };
 
 export async function mkdtemp(prefix: string) {
-  const path = prefix + call<string>("uuid");
+  const path = prefix + call("uuid");
   fs.mkdirSync(path);
   return path;
 }

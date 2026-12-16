@@ -1,4 +1,4 @@
-import { unsupported } from "../bridge.js";
+import { unsupported } from "../host/client.js";
 interface NativeOAuthAdapter {
   redirectUrl: string;
   subscribe(listener: (url: string) => void): () => void;

@@ -1,5 +1,6 @@
 import process from "./process.js";
-import { call, unsupported } from "../bridge.js";
+import { call, unsupported } from "../host/client.js";
+import type { FsDirEntry, FsStatsData } from "../host/contract.js";
 import { Readable, Writable } from "./stream.js";
 import { EventEmitter } from "./events.js";
 type Path = string | URL;
@@ -39,8 +40,8 @@ export class Stats {
   mtimeMs: number;
   mtime: Date;
   ctime: Date;
-  private data: any;
-  constructor(data: any) {
+  private data: FsStatsData;
+  constructor(data: FsStatsData) {
     this.data = data;
     this.size = data.size;
     this.mtimeMs = data.mtimeMs;
@@ -59,8 +60,8 @@ export class Stats {
 }
 export class Dirent {
   name: string;
-  private data: any;
-  constructor(data: any) {
+  private data: FsDirEntry;
+  constructor(data: FsDirEntry) {
     this.name = data.name;
     this.data = data;
   }
@@ -75,7 +76,7 @@ export class Dirent {
   }
 }
 export function readFileSync(p: Path, options?: Encoding): any {
-  const data = Buffer.from(call<number[]>("fs.read", { path: path(p) }));
+  const data = Buffer.from(call("fs.read", { path: path(p) }));
   const enc = encoding(options);
   return enc ? data.toString(enc) : data;
 }
@@ -88,7 +89,7 @@ export function writeFileSync(
     call("fs.writefd", { fd: p, data: bytes(data, options) });
     return;
   }
-  return call<void>("fs.write", {
+  return call("fs.write", {
     path: path(p),
     data: bytes(data, options),
     flush: typeof options === "object" && options?.flush,
@@ -99,7 +100,7 @@ export function appendFileSync(
   data: string | Uint8Array,
   options?: Encoding,
 ) {
-  return call<void>("fs.append", { path: path(p), data: bytes(data, options) });
+  return call("fs.append", { path: path(p), data: bytes(data, options) });
 }
 export function statSync(p: Path) {
   return new Stats(call("fs.stat", { path: path(p) }));
@@ -113,7 +114,7 @@ export function utimesSync(p: Path, atime: Date | string | number, mtime: Date |
     if (!Number.isFinite(result)) throw new TypeError("ERR_INVALID_ARG_VALUE: invalid file timestamp");
     return result;
   };
-  return call<void>("fs.utimes", { path: path(p), atime: seconds(atime), mtime: seconds(mtime) });
+  return call("fs.utimes", { path: path(p), atime: seconds(atime), mtime: seconds(mtime) });
 }
 export function existsSync(p: Path) {
   try {
@@ -131,7 +132,7 @@ export function mkdirSync(
   p: Path,
   options?: { recursive?: boolean; mode?: number } | number,
 ) {
-  return call<void>("fs.mkdir", {
+  return call("fs.mkdir", {
     path: path(p),
     recursive: typeof options === "object" && options.recursive,
   });
@@ -140,7 +141,7 @@ export function readdirSync(
   p: Path,
   options?: { withFileTypes?: boolean },
 ): any[] {
-  const entries = call<any[]>("fs.readdir", { path: path(p) });
+  const entries = call("fs.readdir", { path: path(p) });
   return entries.map((entry) =>
     options?.withFileTypes ? new Dirent(entry) : entry.name,
   );
@@ -149,16 +150,16 @@ export function rmSync(
   p: Path,
   options?: { recursive?: boolean; force?: boolean },
 ) {
-  return call<void>("fs.rm", { path: path(p), ...options });
+  return call("fs.rm", { path: path(p), ...options });
 }
 export const unlinkSync = (p: Path) => rmSync(p);
 export const rmdirSync = (p: Path) => rmSync(p);
 export const renameSync = (p: Path, dest: Path) =>
-  call<void>("fs.rename", { path: path(p), dest: path(dest) });
+  call("fs.rename", { path: path(p), dest: path(dest) });
 export const copyFileSync = (p: Path, dest: Path) =>
-  call<void>("fs.copy", { path: path(p), dest: path(dest) });
-export const realpathSync = (p: Path) =>
-  call<string>("fs.realpath", { path: path(p) });
+  call("fs.copy", { path: path(p), dest: path(dest) });
+export const realpathSync = (p: Path): string =>
+  call("fs.realpath", { path: path(p) });
 export const chmodSync = (_p: Path, _mode: number) => unsupported("chmod");
 export const globSync = (_pattern: string) =>
   unsupported("globSync; register precompiled resources instead");
@@ -171,7 +172,7 @@ export function openSync(p: Path, flags: string | number = "r") {
     flags = "r";
   }
   if (!["r", "w", "wx", "a"].includes(flags)) unsupported(`open flag ${flags}`);
-  return call<number>("fs.open", { path: path(p), flags, nofollow });
+  return call("fs.open", { path: path(p), flags, nofollow });
 }
 export function readSync(
   fd: number,
@@ -182,12 +183,12 @@ export function readSync(
 ) {
   if (offset < 0 || length < 0 || offset + length > buffer.byteLength)
     throw new RangeError("invalid read buffer range");
-  const data = call<number[]>("fs.readfd", { fd, offset: position, length });
+  const data = call("fs.readfd", { fd, offset: position, length });
   buffer.set(data, offset);
   return data.length;
 }
 export function closeSync(fd: number) {
-  call<void>("fs.close", { fd });
+  call("fs.close", { fd });
 }
 export function fstatSync(fd: number) {
   return new Stats(call("fs.fstat", { fd }));
@@ -251,7 +252,7 @@ export function watch(
   listener?: (event: string, filename: string) => void,
 ) {
   const callback = typeof options === "function" ? options : listener;
-  const id = call<number>("fs.watch", {
+  const id = call("fs.watch", {
     path: path(p),
     recursive: typeof options === "object" && options.recursive,
   });
@@ -275,13 +276,10 @@ export function watch(
   if (callback) watcher.on("change", callback);
   const timer = setInterval(() => {
     if (closed) return;
-    const events = call<Array<{ event: string; path: string; error?: string }>>(
-      "fs.watch.poll",
-      { id },
-    );
+    const events = call("fs.watch.poll", { id });
     for (const event of events) {
       if (closed) break;
-      if (event.error) {
+      if ("error" in event) {
         watcher.emit("error", new Error(event.error));
         watcher.close();
       } else {
@@ -361,7 +359,7 @@ export default {
 
 export function mkdtempSync(prefix: string) {
   for (let i = 0; i < 20; i++) {
-    const candidate = prefix + call<string>("uuid").slice(0, 6);
+    const candidate = prefix + call("uuid").slice(0, 6);
     try {
       mkdirSync(candidate);
       return candidate;
