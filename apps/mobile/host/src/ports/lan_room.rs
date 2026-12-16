@@ -1,6 +1,6 @@
-use crate::{HostError, fetch::throw, lan_room::LanRoomHost};
-use rquickjs::{Ctx, Function, Object, prelude::Async};
-use serde::{Deserialize, Serialize};
+use crate::lan_room::LanRoomHost;
+use rquickjs::{Ctx, Function, Object, Value, prelude::Async};
+use serde::Deserialize;
 use std::rc::Rc;
 
 #[derive(Deserialize)]
@@ -45,7 +45,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
             Async(
                 move |ctx: Ctx<'js>, id: String, preferred_port: Option<u32>| {
                     let result = open.open_room(id, preferred_port);
-                    async move { encode(&ctx, "lan_room.open", result.await) }
+                    async move { super::value::encode(&ctx, "lan_room.open", result.await) }
                 },
             ),
         )?,
@@ -57,15 +57,14 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
             ctx.clone(),
             Async(move |ctx: Ctx<'js>, id: String| {
                 let result = read.next_request(id);
-                async move { encode(&ctx, "lan_room.nextRequest", result.await) }
+                async move { super::value::encode(&ctx, "lan_room.nextRequest", result.await) }
             }),
         )?,
     )?;
     port.set(
         "request",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>, request: String| {
-            let command = serde_json::from_str(&request)
-                .map_err(|error| throw(&ctx, HostError::new("lan_room.command.decode", error)))?;
+        Function::new(ctx.clone(), move |ctx: Ctx<'js>, request: Value<'js>| {
+            let command = super::value::decode::<Command>(&ctx, "lan_room.command.decode", request)?;
             match command {
                 Command::Respond {
                     room_id,
@@ -86,7 +85,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
                 }
                 Command::Notify { room_id, revision } => rooms.notify_revision(room_id, revision),
                 Command::Refresh { room_id } => {
-                    return encode(
+                    return super::value::encode(
                         &ctx,
                         "lan_room.refreshAddresses",
                         rooms.refresh_addresses(room_id),
@@ -96,18 +95,8 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
                 Command::Foreground { active } => rooms.set_foreground(active),
                 Command::StopAll => rooms.stop_all(),
             }
-            Ok("null".to_owned())
+            Ok(Value::new_null(ctx.clone()))
         })?,
     )?;
     Ok(port)
-}
-
-fn encode(
-    ctx: &Ctx<'_>,
-    stage: &'static str,
-    result: Result<impl Serialize, String>,
-) -> rquickjs::Result<String> {
-    let value = result.map_err(|reason| throw(ctx, HostError::tagged(stage, reason)))?;
-    serde_json::to_string(&value)
-        .map_err(|error| throw(ctx, HostError::new("lan_room.response.encode", error)))
 }

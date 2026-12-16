@@ -1,7 +1,7 @@
 import type { NativeCroppedPortrait, NativeDeviceCameraFacesFrame, NativeDeviceCameraPort,
   NativeDeviceMotionPort, NativeDeviceMotionSample, NativeLanHttpRequest,
   NativeLanRoomInfo, NativeLanRoomPort } from "../../shared/plugin-api/index.js";
-import type { HostDeviceCameraPort, HostLanRoomPort, HostMotionCommand, HostMotionPort } from "../native-ports.js";
+import type { HostDeviceCameraPort, HostLanRoomCommand, HostLanRoomPort, HostMotionCommand, HostMotionPort } from "../native-ports.js";
 
 export function platformDeviceCamera(port?: HostDeviceCameraPort | null): NativeDeviceCameraPort | null {
   // 原生模块未注册时返回 null；业务层据此关闭相机相关插件能力。
@@ -30,15 +30,15 @@ export function platformDeviceCamera(port?: HostDeviceCameraPort | null): Native
 
 export function platformLanRoom(port?: HostLanRoomPort | null): NativeLanRoomPort | null {
   if (!port) return null;
-  const send = (command: object) => port.request(JSON.stringify(command));
+  const send = (command: HostLanRoomCommand) => port.request(command);
   return {
-    openRoom: async (id, preferredPort) => JSON.parse(await port.openRoom(id, preferredPort)) as NativeLanRoomInfo,
-    nextRequest: async roomId => JSON.parse(await port.nextRequest(roomId)) as NativeLanHttpRequest,
+    openRoom: (id, preferredPort) => port.openRoom(id, preferredPort),
+    nextRequest: roomId => port.nextRequest(roomId),
     respondRequest: (roomId, requestId, status, contentType, cacheControl, body) => {
       send({ type: "respond", roomId, requestId, status, contentType, cacheControl, body });
     },
     notifyRevision: (roomId, revision) => { send({ type: "notify", roomId, revision }); },
-    refreshAddresses: roomId => JSON.parse(send({ type: "refresh", roomId })) as NativeLanRoomInfo,
+    refreshAddresses: roomId => send({ type: "refresh", roomId }) as NativeLanRoomInfo,
     closeRoom: roomId => { send({ type: "close", roomId }); },
     setForeground: active => { send({ type: "foreground", active }); },
     stopAll: () => { send({ type: "stopAll" }); },

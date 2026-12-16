@@ -1,5 +1,5 @@
 import type { NativeCompatHost } from "../../../packages/node-compat/src/native-host.js";
-import type { NativeDeviceCameraFrame, NativeDeviceMotionSample } from "../shared/plugin-api/index.js";
+import type { NativeDeviceCameraFrame, NativeDeviceMotionSample, NativeLanHttpRequest, NativeLanRoomInfo } from "../shared/plugin-api/index.js";
 import type { VoiceAudioPort } from "../business/voice/types.js";
 import type {
   NativeQuietHoursSnapshot,
@@ -56,10 +56,18 @@ export interface HostDeviceCameraPort {
   request(raw: string): string;
 }
 
+export type HostLanRoomCommand =
+  | { type: "respond"; roomId: string; requestId: string; status: number; contentType: string; cacheControl: string; body: string }
+  | { type: "notify"; roomId: string; revision: number }
+  | { type: "refresh"; roomId: string }
+  | { type: "close"; roomId: string }
+  | { type: "foreground"; active: boolean }
+  | { type: "stopAll" };
+
 export interface HostLanRoomPort {
-  openRoom(id: string, preferredPort?: number): Promise<string>;
-  nextRequest(roomId: string): Promise<string>;
-  request(raw: string): string;
+  openRoom(id: string, preferredPort?: number): Promise<NativeLanRoomInfo>;
+  nextRequest(roomId: string): Promise<NativeLanHttpRequest>;
+  request<T = unknown>(command: HostLanRoomCommand): T;
 }
 
 export interface HostXiaomiCameraPort {
