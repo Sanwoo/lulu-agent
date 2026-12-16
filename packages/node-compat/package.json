@@ -59,9 +59,9 @@
     "@earendil-works/pi-codemode": "catalog:"
   },
   "peerDependencies": {
-    "esbuild": "0.28.2",
-    "@earendil-works/pi-coding-agent": "1.8.0",
-    "@earendil-works/pi-ai": "1.8.0"
+    "esbuild": "catalog:",
+    "@earendil-works/pi-coding-agent": "catalog:",
+    "@earendil-works/pi-ai": "catalog:"
   },
   "peerDependenciesMeta": {
     "esbuild": {

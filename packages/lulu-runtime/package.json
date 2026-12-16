@@ -77,7 +77,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "croner": "11.1.0",
+    "croner": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:"
   }
