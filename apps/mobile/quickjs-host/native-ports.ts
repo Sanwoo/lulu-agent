@@ -1,13 +1,32 @@
 import type { NativeCompatHost } from "../../../packages/node-compat/src/native-host.js";
 import type { NativeDeviceCameraFrame } from "../shared/plugin-api/index.js";
 import type { VoiceAudioPort } from "../business/voice/types.js";
+import type {
+  NativeQuietHoursSnapshot,
+  NativeScheduleNotification,
+  NativeUpcomingAlarm,
+} from "@lulu/runtime/schedule";
 
 /** Raw native ports injected by the Rust host as the fifth argument to
  * `openBusinessRuntime`. Shapes mirror `apps/mobile/host/src/ports/*`. */
 export interface HostAudioPort extends VoiceAudioPort {}
 
+export type HostScheduleCommand =
+  | { type: "permissionStatus" }
+  | { type: "exactAlarmStatus" }
+  | { type: "openExactAlarmSettings" }
+  | { type: "syncUpcomingAlarms"; alarms: readonly NativeUpcomingAlarm[] }
+  | { type: "cancelAlarm"; ruleId: string }
+  | { type: "syncQuietHours"; snapshot: NativeQuietHoursSnapshot }
+  | { type: "postNotification"; payload: NativeScheduleNotification }
+  | { type: "setAndroidKeepAlive"; active: boolean; hasRunningCheck: boolean; nextTriggerAtMs?: number | null }
+  | { type: "beginIosBackgroundGrace"; label: string }
+  | { type: "endIosBackgroundGrace"; handle: string }
+  | { type: "drainEvents" }
+  | { type: "setForeground"; active: boolean };
+
 export interface HostSchedulePort {
-  request(raw: string): Promise<string>;
+  request<T = unknown>(command: HostScheduleCommand): Promise<T>;
   requestPermission(): Promise<string>;
 }
 

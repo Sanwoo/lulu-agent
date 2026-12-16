@@ -15,6 +15,7 @@ mod motion;
 mod schedule;
 #[cfg(any(target_os = "ios", target_os = "android"))]
 mod xiaomi_camera;
+mod value;
 
 /// Assemble every native capability exposed to the business runtime into one
 /// object. `openBusinessRuntime` receives it as its fifth positional argument.
@@ -26,45 +27,33 @@ pub(super) fn install<'js>(
     let ports = Object::new(ctx.clone())?;
 
     let lan_room = lan_room::install(ctx)?;
-    ctx.globals().set("__lulu_lan_room", lan_room.clone())?;
     ports.set("lanRoom", lan_room)?;
 
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
         let audio = audio::install(ctx, _app_data)?;
-        ctx.globals().set("__lulu_audio", audio.clone())?;
         ports.set("audio", audio)?;
 
         let schedule = schedule::install(ctx)?;
-        ctx.globals().set("__lulu_schedule", schedule.clone())?;
         ports.set("schedule", schedule)?;
 
         let motion = motion::install(ctx)?;
-        ctx.globals().set("__lulu_motion", motion.clone())?;
         ports.set("motion", motion)?;
 
         let device_camera = device_camera::install(ctx, _app_data)?;
-        ctx.globals()
-            .set("__lulu_device_camera", device_camera.clone())?;
         ports.set("deviceCamera", device_camera)?;
 
         let xiaomi_camera = xiaomi_camera::install(ctx, _app_data)?;
-        ctx.globals()
-            .set("__lulu_xiaomi_camera", xiaomi_camera.clone())?;
         ports.set("xiaomiCamera", xiaomi_camera)?;
 
         let miot_login = miot_login::install(ctx)?;
-        let legacy_login: Function = miot_login.get("request")?;
-        ctx.globals().set("__lulu_miot_login", legacy_login)?;
         ports.set("miotLogin", miot_login)?;
     }
 
     let fetch = crate::fetch::port(ctx)?;
-    ctx.globals().set("__lulu_fetch_create", fetch.clone())?;
     ports.set("fetch", fetch)?;
 
     let websocket = crate::websocket::port(ctx)?;
-    ctx.globals().set("__lulu_ws_create", websocket.clone())?;
     ports.set("websocket", websocket)?;
 
     let compat = compat_host(ctx, bridge)?;
