@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 const app = resolve(import.meta.dirname, "..");
 const roots = ["business", "quickjs-host"];
 const bootstrap = "business/bootstrap.ts";
-const codeExtensions = /\.(?:ts|tsx|mts|cts)$/;
+const codeExtensions = /\.[cm]?[jt]sx?$/;
 let violations = 0;
 
 async function scan(directory: string): Promise<void> {

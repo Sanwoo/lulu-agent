@@ -20,8 +20,9 @@ import { SqliteDatabase } from "@lulu/node-compat/adapters/chord-sqlite";
 import { piSdkPlugin } from "@lulu/node-compat/pi-sdk-bundler";
 import { createCodemodeSandbox } from "@lulu/node-compat/adapters/codemode";
 import { installNativeCompat } from "@lulu/node-compat/native-host";
+import { processImage } from "@lulu/node-compat/shims/headless-coding";
 for (const value of [installNodeCompatGlobals, piCodingToolsPlugin, PiExecutionEnv,
-  SqliteDatabase, piSdkPlugin, createCodemodeSandbox, installNativeCompat])
+  SqliteDatabase, piSdkPlugin, createCodemodeSandbox, installNativeCompat, processImage])
   if (typeof value !== "function") throw new Error("Missing public export");
 `;
 

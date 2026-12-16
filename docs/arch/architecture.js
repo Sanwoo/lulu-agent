@@ -245,7 +245,7 @@ globalThis.LULU_ARCH = {
     },
     {
       id: "compat", x: 280, y: 676, compact: true, title: "Node 兼容层", symbol: "braces", category: "TypeScript + Rust", detail: "fs / SQLite / Shell / 构建适配", path: "packages/node-compat/src/host/native-host.ts",
-      description: "NodeCompat 把 Node 平台收敛为三档 API 子集：7 个 esbuild 插件在构建期分派 node/web/vendor，host/client.ts 以 CompatOps 约束 call<K>()，Rust Bridge 在边界把错误分类为 {stage,code,reason}。移动端 ARM64 异步命令由 ShellRunner 注入 Android PRoot / iOS iSH；只映射 /workspace，包与 /root 存入独立 Linux guest，Agent 账本保留在宿主 /home。shell.drain 与 wait 原子尾块传递双流和带外状态；同步 Shell、直接 rg/fd 与未注入宿主使用基础执行器。",
+      description: "NodeCompat 把 Node 平台收敛为三档 API 子集：7 个 esbuild 插件在构建期把 Node 与 Pi 桌面依赖重定向到 src/node 与 src/vendor（部分规则限定 importer），web 目录由入口直接加载，host/client.ts 以 CompatOps 约束 call<K>()，Rust Bridge 在边界把错误分类为 {stage,code,reason}。移动端 ARM64 异步命令由 ShellRunner 注入 Android PRoot / iOS iSH；只映射 /workspace，包与 /root 存入独立 Linux guest，Agent 账本保留在宿主 /home。shell.drain 与 wait 原子尾块传递双流和带外状态；同步 Shell、直接 rg/fd 与未注入宿主使用基础执行器。",
       files: [
         { path: "packages/node-compat/src/host/native-host.ts", entry: "export function installNativeCompat" },
         { path: "packages/node-compat/src/host/client.ts", entry: "export function call" },

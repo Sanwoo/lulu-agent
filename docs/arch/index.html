@@ -187,7 +187,7 @@
     <section class="platform-notes" aria-label="平台边界说明">
       <article class="note-card" aria-labelledby="node-subset">
         <h2 id="node-subset">Node 平台子集</h2>
-        <svg viewBox="0 0 560 224" role="img" aria-label="Node 平台子集：构建期插件把 Node 与上游导入分派到 node、web、vendor 三个目录，运行时经 host/client 调用 Rust bridge、QuickJS stdlib 或 pure JS。">
+        <svg viewBox="0 0 560 224" role="img" aria-label="Node 平台子集：构建期插件把 Node 与 Pi 桌面导入重定向到 node、vendor 两个目录，web 目录由入口直接加载，运行时经 host/client 调用 Rust bridge、QuickJS stdlib 或 pure JS。">
           <defs><marker id="flow-arrow-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="m1 1 5 3-5 3" fill="none" stroke="#b8b1a4" stroke-width="1.2"/></marker></defs>
           <rect class="flow-box" x="4" y="6" width="136" height="48" rx="7"/>
           <text class="flow-title" x="16" y="26">业务代码 / Pi SDK</text>
@@ -198,8 +198,8 @@
           <text class="flow-detail" x="171" y="42">alias · 版本裁剪 · 未支持即失败</text>
           <path class="flow-line" d="M317 30H335" marker-end="url(#flow-arrow-a)"/>
           <rect class="flow-box" x="337" y="6" width="219" height="48" rx="7"/>
-          <text class="flow-title" x="349" y="26">src/node · web · vendor</text>
-          <text class="flow-detail" x="349" y="42">Node 垫片 / Web polyfill / Pi 适配</text>
+          <text class="flow-title" x="349" y="26">src/node · src/vendor</text>
+          <text class="flow-detail" x="349" y="42">Node 垫片 / Pi 适配</text>
           <path class="flow-line" d="M446 54V72"/>
           <path class="flow-line" d="M86 72H446M86 72V98M260 72V98M455 72V98" marker-end="url(#flow-arrow-a)"/>
           <rect class="flow-box soft" x="4" y="98" width="164" height="52" rx="7"/>
@@ -210,13 +210,13 @@
           <text class="flow-detail" x="192" y="134">__lulu_native/{buffer,crypto,url,zlib}</text>
           <rect class="flow-box soft" x="356" y="98" width="200" height="52" rx="7"/>
           <text class="flow-title" x="368" y="118">pure JS</text>
-          <text class="flow-detail" x="368" y="134">path · stream · assert · Web polyfills</text>
+          <text class="flow-detail" x="368" y="134">path · stream · assert · events</text>
           <path class="flow-line" d="M86 150V168M260 150V168M455 150V168"/>
           <rect class="flow-box accent" x="4" y="168" width="552" height="50" rx="7"/>
           <text class="flow-title" x="16" y="188">host/client.ts · 统一协议</text>
           <text class="flow-detail" x="16" y="204">{value} / {error:{stage,code,reason}} · 异步 shell/codemode 经 begin → wait 返回同一形状</text>
         </svg>
-        <p>业务保持 <code>node:*</code> 写法；7 个 esbuild 插件按 importer 规则把导入分派到 <code>src/node</code>、<code>src/web</code>、<code>src/vendor</code>，并让未列入别名的内置模块直接构建失败。<a href="../../packages/node-compat/README.md">三档 API 表</a>列明 supported / partial / rejected 及实现方，<a href="../../packages/node-compat/PINS.md">PINS.md</a>记录 Pi、codemode、zod 等固定版本。</p>
+        <p>业务保持 <code>node:*</code> 写法；7 个 esbuild 插件在构建期把 Node 内置模块与 Pi 桌面依赖重定向到 <code>src/node</code>、<code>src/vendor</code>（部分规则限定 importer），未列入别名的内置模块直接构建失败；<code>src/web</code> 的 polyfill、abort/encoding 与 Intl.Segmenter 包装由入口和垫片直接加载。<a href="../../packages/node-compat/README.md">三档 API 表</a>列明 supported / partial / rejected 及实现方，<a href="../../packages/node-compat/PINS.md">PINS.md</a>记录 Pi、codemode、zod 等固定版本。</p>
         <p><a href="../../packages/node-compat/src/host/contract.ts">contract.ts</a> · <a href="../../packages/node-compat/src/host/client.ts">client.ts</a> · <a href="../../packages/node-compat/src/build/bundler.ts">bundler.ts</a> · <a href="../../packages/node-compat/rust/src/bridge.rs">bridge.rs</a></p>
       </article>
       <article class="note-card" aria-labelledby="native-ports">

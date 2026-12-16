@@ -36,7 +36,7 @@ Agent 的 `/workspace` 与 `/home/agent` 映射到应用私有文件空间。Pi 
 
 MCP 首次授权在聊天中发送 `/mcp login <服务名>`，App 用系统浏览器打开授权页，浏览器回跳 `lulu://oauth/callback` 后由 `installNativeOAuthCallbackAdapter` 送回宿主。移动端没有 loopback 回调，未固定客户端时使用 DCR 登记 deep link。登录期间 App 进入后台，避免等待回跳的前台轮次被中止。
 
-`packages/node-compat/src/pi-coding-bundler.ts` 在 bundle 期用 9 条规则裁剪 Pi：替换终端 UI、YAML、semver、图片处理和语法高亮等桌面实现；只放行 headless 白名单入口；清理桌面 `PATH`。图片处理 stub 按上游契约返回 `{ok:false, message}`，让模型得到 `Image omitted`，而不是让工具执行失败。
+`packages/node-compat/src/build/pi-coding-bundler.ts` 在 bundle 期用 9 条规则裁剪 Pi：替换终端 UI、YAML、semver、图片处理和语法高亮等桌面实现；只放行 headless 白名单入口；清理桌面 `PATH`。图片处理 stub 按上游契约返回 `{ok:false, message}`，让模型得到 `Image omitted`，而不是让工具执行失败。
 
 验证入口：
 

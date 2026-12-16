@@ -32,12 +32,14 @@
 
 ## 阶段 4：目录与文档
 
-- [ ] `packages/node-compat/src/{host,node,web,vendor,build}` 目录拆分，7 个 bundler plugin 仅移动并保留 importer 规则
-- [ ] `packages/node-compat/README.md` 三档 API 表（supported / partial / rejected + 实现方）
-- [ ] `packages/node-compat/PINS.md`（Pi / zod / codemode 固定版本与对应插件）
-- [ ] `apps/mobile/scripts/check-boundaries.ts` 加入 `quality.yml`
-- [ ] `docs/arch/index.html` 增加「Node 平台子集」与「NativePorts」说明/图示
-- [ ] 全量验收：`pnpm typecheck`、包构建、CI 对应测试、独立 review
+- [x] `packages/node-compat/src/{host,node,web,vendor,build}` 目录拆分，7 个 bundler plugin 仅移动并保留 importer 规则（0f2f64e）
+- [x] `packages/node-compat/README.md` 三档 API 表（supported / partial / rejected + 实现方），并按实际实现校准 fs/sqlite/yaml/vendor 桩描述
+- [x] `packages/node-compat/PINS.md`（Pi / zod / codemode 固定版本与对应插件）
+- [x] `apps/mobile/scripts/check-boundaries.ts` 加入 `quality.yml`；扫描 `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`
+- [x] `docs/arch/index.html` 增加「Node 平台子集」与「NativePorts」说明/图示，并同步 `architecture.js` 描述
+- [x] 独立 review（2026-12-16）及修复：恢复 xiaomi 相机异步命令的 `camera_*` 错误码（`value::encode_with` + 宿主单测）；修正过期路径与 README/架构图表述；补回 vendor shim 的 `./shims/*` 显式导出映射与 `check-exports` 探针
+- [x] 全量验收：`pnpm typecheck`、包构建、CI 对应测试（mobile 248 business / 6 ports / 9 face / 16 plugins / 9 ui / host 49+5、node-compat 全 14 套件 + 10 Rust + exports）通过
+- [ ] 真机横屏运行时验收：启动首页 + 语音 / 相机 / 定时 / Agent 工具（本机未连接真机或 Android 设备，未执行）
 
 # 唤醒词语音入口与麦克风权限
 

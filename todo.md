@@ -71,7 +71,7 @@
 
 三台摄像头的社区协议直连均已取得真实可解码视频，云 HLS 路线已放弃。接入按用户确认的「实时预览 + Agent 按需取帧」设计，见 [原生接入方案](docs/plans/README.md#米家摄像头)。
 
-- [ ] 新增 Pi 家居图片工具 `capture_home_camera`，返回真实 JPEG 图像块并带连接、设备、尺寸与时间元数据。真实视觉模型与图片处理后端尚未接通：`packages/node-compat/src/shims/headless-coding.ts` 当前按上游契约返回 `{ok:false, message}`，见 [系统手册](docs/HANDBOOK.md#pi-运行时) 的「包体裁剪」。需要真实米家摄像头授权、在线设备和支持图片输入的模型 Key 才能验收。
+- [ ] 新增 Pi 家居图片工具 `capture_home_camera`，返回真实 JPEG 图像块并带连接、设备、尺寸与时间元数据。真实视觉模型与图片处理后端尚未接通：`packages/node-compat/src/vendor/headless-coding.ts` 当前按上游契约返回 `{ok:false, message}`，见 [系统手册](docs/HANDBOOK.md#pi-运行时) 的「包体裁剪」。需要真实米家摄像头授权、在线设备和支持图片输入的模型 Key 才能验收。
 
 ## Agent 记忆与上下文管理
 
