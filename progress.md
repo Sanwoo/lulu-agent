@@ -46,7 +46,9 @@
   - [x] 相机（deviceCamera 端口）：Plugins → Vision Person Tracker 显示 `Granted · Subscribers 0` / `idle`；打开校准显示前置相机实时预览（UI `1280 × 960`，logcat `CameraService: Start camera streaming for com.lulu.app`），`Capture portrait` 生成缩略图，`Close calibration` 后恢复 `idle`
   - [x] 定时（schedule 端口）：创建规则 `NativePortsSmoke` 保存成功（`Rules · 1`，logcat `AlarmManager` 调度及 `ScheduleKeepAliveService`），删除后 `Rules · 0` 且 `dumpsys alarm` 出现 `alarm_cancelled`；Quiet hours 默认窗口保存为 `23:00 – Next day 08:00`，删除后恢复 `No quiet windows yet`；UI 明确提示未授予 exact alarm 时长后台规则降级为 inexact alarm
   - [x] Agent 无模型路径：首页 compose 发送 `hello` 无崩溃，显示明确提示 `Configure a chat model in Connections first`
-  - [ ] 需要真实凭据/账号的链路：真实语音对话、真实模型驱动的 Agent 工具执行、小米视频/米家摄像头登录（当前 `.env` 无对应 Key/账号，未执行）
+  - [x] 真实 LLM 对话与 Agent 工具执行（2026-12-16 补充，用户已在应用配置自定义 HTTPS 模型并设为当前模型）：首页自然语言指令调用 `manage_schedule` 创建规则成功，模型回报规则 ID `srule_441ba7bd-8d11-4791-a768-4681ad61cef2`（标题 `AcceptanceLLM`、提示词 `CheckLLM`）；Schedules 页显示 `AcceptanceLLM · 已启用`、`规则 · 1` 与下次运行 `12/16/2026, 8:49:30 PM`，`dumpsys alarm` 出现 `com.lulu.app.SCHEDULE_ALARM`（`RTC_WAKEUP`，`origWhen=2026-12-16 20:49:30.462`）。随后用自然语言指令取消，模型调用 `manage_schedule` 返回 `cancelled: true`，页面显示 `已取消` / `无后续触发`，有效 alarm 消失；UI 删除后恢复 `规则 · 0`
+  - [x] 真实语音唤醒与对话（2026-12-16 补充，用户已在应用配置豆包实时语音）：以 TTS 音频经真机麦克风（Mac 扬声器播放）输入，`嘿露露` 与 `Hey LULU` 两个唤醒词均从 `本地待机 · 听 Hey LULU / 嘿露露` 唤醒进入 `聆听中…`；语音提问“你好，请用一句话介绍你自己。”后状态进入 `说话中…`，播放侧 `AudioTrack` 出现非零音频（`[fine] 5s ... maxAmplitude 7234`），Voice 页 `实时转写` 显示用户文本及回复“我是LULU，是能陪你聊天、查信息、处理各类小任务的智能助手。”；会话结束后回到本地待机
+  - [ ] 需要真实账号的链路：小米视频/米家摄像头登录（当前无对应账号，未执行）
   - [ ] 官方 Maestro smoke：本机 Maestro 2.13.0 安装 driver APK 被 MIUI 拒绝（`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`），未跑通；上述验收使用手动 `adb` + `uiautomator` 等价覆盖
 
 # 唤醒词语音入口与麦克风权限
