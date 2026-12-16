@@ -5,21 +5,21 @@
 - [x] `host/src/ports/mod.rs` 一次组装 ports 对象（7 端口 + fetch/websocket + compat）
 - [x] `engine.rs` 单次调用 `ports::install`，向 `openBusinessRuntime` 追加第 5 个参数
 - [x] 新增 `quickjs-host/native-ports.ts`，adapter 删除 9 处 `declare const __lulu_*`
-- [ ] 临时双发布旧全局（真机/模拟器验证后删除）
+- [x] 临时双发布旧全局（规范变更于 65d46f8 删除，旧全局仅存在于阶段 1 提交 09209d3）
 - [x] 验收：`pnpm --filter @lulu/mobile typecheck`（通过）、`test:host`（46 + 5 通过）、`test:business`（248 通过）；真机横屏验收待做
 
 ## 阶段 2：端口载荷 JS 值
 
-- [ ] `host/src/ports/value.rs`：`json_to_js` + `encode` + 单测
-- [ ] schedule 端口与 adapter
-- [ ] motion 端口与 adapter
-- [ ] lanRoom 端口与 adapter
-- [ ] deviceCamera 端口与 adapter
-- [ ] xiaomiCamera 端口与 adapter
-- [ ] audio 端口与 adapter
-- [ ] miotLogin 端口与 adapter
-- [ ] 新增 `test/native-ports.test.ts`（fake port 验证命令映射与事件解码）
-- [ ] 验收：typecheck / test:host / test:business / 相机帧路径性能检查
+- [x] `host/src/ports/value.rs`：`json_to_js` + `text` + `encode` + `decode` + 单测
+- [x] schedule 端口与 adapter（65d46f8）
+- [x] motion 端口与 adapter（abac285）
+- [x] lanRoom 端口与 adapter（b0a25c0）
+- [x] deviceCamera 端口与 adapter（b568ea6）
+- [x] xiaomiCamera 端口与 adapter（1522c4a）
+- [x] audio 端口与 adapter（3a56449）
+- [x] miotLogin 端口与 adapter（065536f）
+- [x] 新增 `test/native-ports.test.ts`（6 例：缺失端口、命令映射与事件解码）
+- [x] 验收：typecheck / test:host（49 + 5）/ test:business（248）/ native-ports（6）通过；相机帧 `jpeg` 仍以 `TypedArray<u8>` 直接挂载，仅元数据走 `json_to_js`，与原 `json_parse` 同为一次序列化+构造
 
 ## 阶段 3：node-compat 协议类型化
 
