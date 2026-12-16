@@ -1,7 +1,7 @@
 import type { NativeCroppedPortrait, NativeDeviceCameraFacesFrame, NativeDeviceCameraPort,
   NativeDeviceMotionPort, NativeDeviceMotionSample, NativeLanHttpRequest,
   NativeLanRoomInfo, NativeLanRoomPort } from "../../shared/plugin-api/index.js";
-import type { HostDeviceCameraPort, HostLanRoomPort, HostMotionPort } from "../native-ports.js";
+import type { HostDeviceCameraPort, HostLanRoomPort, HostMotionCommand, HostMotionPort } from "../native-ports.js";
 
 export function platformDeviceCamera(port?: HostDeviceCameraPort | null): NativeDeviceCameraPort | null {
   // 原生模块未注册时返回 null；业务层据此关闭相机相关插件能力。
@@ -48,15 +48,15 @@ export function platformLanRoom(port?: HostLanRoomPort | null): NativeLanRoomPor
 export function platformMotion(port?: HostMotionPort | null): NativeDeviceMotionPort | null {
   // 没有运动传感器原生端口时，依赖 IMU 的插件在运行时自动降级为不可用。
   if (!port) return null;
-  const send = <T>(command: object) => JSON.parse(port.request(JSON.stringify(command))) as T;
+  const send = <T>(command: HostMotionCommand) => port.request<T>(command);
   return {
     startSession: (rate, id) => port.startSession(rate, id),
     startSample: port.startSample,
-    readNextSample: async (id, seq) => JSON.parse(await port.readNextSample(id, seq)) as NativeDeviceMotionSample,
+    readNextSample: (id, seq) => port.readNextSample(id, seq),
     availability: () => send<string>({ type: "availability" }),
     status: sessionId => send<string>({ type: "status", sessionId }),
-    latestSample: sessionId => send<NativeDeviceMotionSample>({ type: "latest", sessionId }),
-    resetHeading: (sessionId, headingDeg) => send<NativeDeviceMotionSample>({ type: "reset", sessionId, headingDeg }),
+    latestSample: sessionId => send<NativeDeviceMotionSample | null>({ type: "latest", sessionId }),
+    resetHeading: (sessionId, headingDeg) => send<NativeDeviceMotionSample | null>({ type: "reset", sessionId, headingDeg }),
     stopSession: sessionId => { send({ type: "stop", sessionId }); },
     setForeground: active => { send({ type: "foreground", active }); },
     stopAll: () => { send({ type: "stopAll" }); },

@@ -1,5 +1,5 @@
 import type { NativeCompatHost } from "../../../packages/node-compat/src/native-host.js";
-import type { NativeDeviceCameraFrame } from "../shared/plugin-api/index.js";
+import type { NativeDeviceCameraFrame, NativeDeviceMotionSample } from "../shared/plugin-api/index.js";
 import type { VoiceAudioPort } from "../business/voice/types.js";
 import type {
   NativeQuietHoursSnapshot,
@@ -30,11 +30,20 @@ export interface HostSchedulePort {
   requestPermission(): Promise<string>;
 }
 
+export type HostMotionCommand =
+  | { type: "availability" }
+  | { type: "status"; sessionId: string }
+  | { type: "latest"; sessionId: string }
+  | { type: "reset"; sessionId: string; headingDeg: number }
+  | { type: "stop"; sessionId: string }
+  | { type: "foreground"; active: boolean }
+  | { type: "stopAll" };
+
 export interface HostMotionPort {
   startSession(rate: number, id: string): Promise<string>;
   startSample?(rate: number, id: string): Promise<string>;
-  readNextSample(id: string, seq: number): Promise<string>;
-  request(raw: string): string;
+  readNextSample(id: string, seq: number): Promise<NativeDeviceMotionSample>;
+  request<T = unknown>(command: HostMotionCommand): T;
 }
 
 export interface HostDeviceCameraPort {
