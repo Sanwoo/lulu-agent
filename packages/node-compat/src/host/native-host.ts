@@ -1,5 +1,5 @@
-import { installNodeCompatGlobals } from "./polyfills.js";
-import type { CompatErrorPayload } from "./host/contract.js";
+import { installNodeCompatGlobals } from "../web/polyfills.js";
+import type { CompatErrorPayload } from "./contract.js";
 
 /** Implemented by an Lulu native class around Rust Bridge. begin is synchronous
  * so input admission precedes the engine's asynchronous task scheduling. */

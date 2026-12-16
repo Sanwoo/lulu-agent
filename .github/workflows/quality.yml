@@ -26,7 +26,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter './packages/*' -r --if-present build
       - run: pnpm typecheck
+      - run: pnpm --filter @lulu/mobile check:boundaries
       - run: pnpm --filter @lulu/mobile test:face
+      - run: pnpm --filter @lulu/mobile test:ports
       - run: pnpm --filter @lulu/mobile test:plugins
       - run: pnpm --filter @lulu/mobile test:ui
       - run: pnpm --filter @lulu/mobile test:business

@@ -1,5 +1,5 @@
 export * from "@earendil-works/pi-codemode/portable";
-export { CodemodeSandbox as CodemodeSandbox } from "../adapters/codemode.js";
+export { CodemodeSandbox as CodemodeSandbox } from "./codemode.js";
 export {
   DEFAULT_INPUT_SCHEMA_MAX_CHARS,
   renderDeclarations,

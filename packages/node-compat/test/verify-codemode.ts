@@ -1,4 +1,4 @@
-import { createCodemodeSandbox } from "../src/adapters/codemode.js";
+import { createCodemodeSandbox } from "../src/vendor/codemode.js";
 import { assert, equal } from "./assert.js";
 import { call } from "../src/host/client.js";
 const sandbox = createCodemodeSandbox({

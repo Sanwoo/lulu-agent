@@ -5,7 +5,7 @@ import {
   createRegistry,
   AssistantEntry,
 } from "@earendil-works/pi-durable";
-import { createCodemodeSandbox } from "../src/adapters/codemode.js";
+import { createCodemodeSandbox } from "../src/vendor/codemode.js";
 import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { createCodingTools } from "@earendil-works/pi-durable/tools";
 import {
@@ -15,7 +15,7 @@ import {
   fauxToolCall,
   resolveTranscript,
 } from "@earendil-works/pi-ai";
-import { PiExecutionEnv } from "../src/adapters/pi-durable-env.js";
+import { PiExecutionEnv } from "../src/vendor/pi-durable-env.js";
 import { readFileSync } from "node:fs";
 import { assert, equal } from "./assert.js";
 const faux = fauxProvider();

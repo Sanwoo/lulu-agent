@@ -7,6 +7,6 @@
   "include": [
     "test/**/*.ts",
     "scripts/*.mjs",
-    "../../packages/node-compat/src/native-modules.d.ts"
+    "../../packages/node-compat/src/build/native-modules.d.ts"
   ]
 }

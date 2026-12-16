@@ -1,4 +1,4 @@
-import { call } from "./host/client.js";
+import { call } from "../host/client.js";
 /** ICU Unicode segmentation for hosts without Intl.Segmenter. The fallback uses
  * invariant content locale, not locale tailoring; do not claim other Intl APIs. */
 export class Segmenter {

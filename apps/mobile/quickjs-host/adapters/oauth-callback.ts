@@ -1,4 +1,4 @@
-import { installNativeOAuthCallbackAdapter } from "../../../../packages/node-compat/src/shims/mobile-oauth.js";
+import { installNativeOAuthCallbackAdapter } from "../../../../packages/node-compat/src/vendor/mobile-oauth.js";
 
 /** App 注册的 deep link（深层链接）回调地址；OAuth 授权完成后浏览器跳回这里。 */
 export const OAUTH_REDIRECT_URL = "lulu://oauth/callback";

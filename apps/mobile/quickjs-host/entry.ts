@@ -1,6 +1,6 @@
 import type { AppLocale } from "../shared/i18n/messages.js";
 import { formatMessage } from "../shared/i18n/messages.js";
-import type { NativeCompatHost } from "../../../packages/node-compat/src/native-host.js";
+import type { NativeCompatHost } from "../../../packages/node-compat/src/host/native-host.js";
 import { RobotFaceController } from "@lulu/runtime/face";
 import { openRuntime } from "../business/bootstrap.js";
 import type { Vault } from "../business/vault.js";

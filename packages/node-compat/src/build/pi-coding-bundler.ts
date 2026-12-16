@@ -11,19 +11,19 @@ export function piCodingToolsPlugin(): Plugin {
   const packageRoot = dirname(entry);
   const stub = fileURLToPath(
     new URL(
-      `./shims/headless-coding.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
+      `../vendor/headless-coding.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
       import.meta.url,
     ),
   );
   const syntaxStub = fileURLToPath(
     new URL(
-      `./shims/headless-syntax.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
+      `../vendor/headless-syntax.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
       import.meta.url,
     ),
   );
   const yamlStub = fileURLToPath(
     new URL(
-      `./shims/yaml.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
+      `../vendor/yaml.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
       import.meta.url,
     ),
   );
@@ -152,9 +152,9 @@ export function piCodingToolsPlugin(): Plugin {
         resolveDir: tuiDist,
       }));
       // package-manager 是唯一 importer。版本区间只用于包源解析与更新检查，
-      // 见 shims/pi-package-version.ts 的说明。
+      // 见 vendor/pi-package-version.ts 的说明。
       const versionStub = fileURLToPath(
-        new URL(`./shims/pi-package-version.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`, import.meta.url),
+        new URL(`../vendor/pi-package-version.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`, import.meta.url),
       );
       build.onResolve({ filter: /^semver$/ }, (args) =>
         args.importer === join(packageRoot, "core/package-manager.js")
@@ -164,7 +164,7 @@ export function piCodingToolsPlugin(): Plugin {
       build.onResolve({ filter: /^cross-spawn$/ }, () => ({
         path: fileURLToPath(
           new URL(
-            `./shims/child_process.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
+            `../node/child_process.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
             import.meta.url,
           ),
         ),

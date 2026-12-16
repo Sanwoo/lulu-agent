@@ -1,7 +1,7 @@
 import {
   installNativeCompat,
   type NativeCompatHost,
-} from "../../../packages/node-compat/src/native-host.js";
+} from "../../../packages/node-compat/src/host/native-host.js";
 import type { Vault } from "./vault.js";
 
 export async function openRuntime(host: NativeCompatHost, vault: Vault, openOAuthUrl?: (url: string) => void) {

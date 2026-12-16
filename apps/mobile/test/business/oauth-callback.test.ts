@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { OAuthCallbackServer } from "../../../../packages/node-compat/src/shims/mobile-oauth.js";
+import { OAuthCallbackServer } from "../../../../packages/node-compat/src/vendor/mobile-oauth.js";
 import { installOAuthCallbackBridge, OAUTH_REDIRECT_URL } from "../../quickjs-host/adapters/oauth-callback.js";
 
 describe("mobile OAuth callback bridge", () => {

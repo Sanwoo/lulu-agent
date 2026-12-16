@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
-import { Utf8Decoder } from "../src/encoding.js";
+import { Utf8Decoder } from "../src/web/encoding.js";
 import { assert, equal, throws } from "./assert.js";
 const sourceAbort = new AbortController();
 const combinedAbort = AbortSignal.any([sourceAbort.signal, sourceAbort.signal]);

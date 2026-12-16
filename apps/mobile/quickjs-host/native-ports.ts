@@ -1,4 +1,4 @@
-import type { NativeCompatHost } from "../../../packages/node-compat/src/native-host.js";
+import type { NativeCompatHost } from "../../../packages/node-compat/src/host/native-host.js";
 import type { NativeCroppedPortrait, NativeDeviceCameraFacesFrame, NativeDeviceCameraFrame, NativeDeviceMotionSample, NativeLanHttpRequest, NativeLanRoomInfo } from "../shared/plugin-api/index.js";
 import type { VoiceAudioPort } from "../business/voice/types.js";
 import type {

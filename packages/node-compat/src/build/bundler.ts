@@ -69,7 +69,7 @@ export function getNodeCompatAliases(): Record<string, string> {
     Object.entries(shimNames).flatMap(([name, file]) => {
       const path = fileURLToPath(
         new URL(
-          `./shims/${file}.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
+          `../node/${file}.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
           import.meta.url,
         ),
       );
@@ -85,7 +85,7 @@ export function getNodeCompatAliases(): Record<string, string> {
 export function nodeCompatPlugin(): Plugin {
   const agentsRunShim = fileURLToPath(
     new URL(
-      `./shims/agents-run.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
+      `../vendor/agents-run.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
       import.meta.url,
     ),
   );

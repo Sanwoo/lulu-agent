@@ -11,6 +11,8 @@
     "prepare:android": "node --import tsx scripts/prepare-android.mts",
     "test:face": "node --test --import tsx test/face-runtime.test.ts",
     "test:plugins": "node --test --import tsx test/plugin-lifecycle.test.ts test/stage-presentation.test.ts",
+    "test:ports": "node --test --import tsx test/native-ports.test.ts",
+    "check:boundaries": "node --import tsx scripts/check-boundaries.ts",
     "test:business": "node --import tsx --test test/business/*.test.ts",
     "test:ui": "node --test --import tsx test/qr-matrix.test.ts test/ui-voice-branches.test.ts",
     "dev:ios:simulator": "node --import tsx scripts/ios.mts --target simulator",

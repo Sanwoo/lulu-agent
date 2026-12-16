@@ -1,13 +1,13 @@
-import { piSdkPlugin } from "../src/pi-sdk-bundler.js";
-import { codemodePlugin } from "../src/codemode-bundler.js";
+import { piSdkPlugin } from "../src/build/pi-sdk-bundler.js";
+import { codemodePlugin } from "../src/build/codemode-bundler.js";
 import { build } from "esbuild";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { piCodingToolsPlugin } from "../src/pi-coding-bundler.js";
-import { nodeCompatPlugin } from "../src/bundler.js";
-import { luluRuntimeSourcePlugin } from "../src/lulu-runtime-bundler.js";
+import { piCodingToolsPlugin } from "../src/build/pi-coding-bundler.js";
+import { nodeCompatPlugin } from "../src/build/bundler.js";
+import { luluRuntimeSourcePlugin } from "../src/build/lulu-runtime-bundler.js";
 const root = resolve(import.meta.dirname, "..");
 const luluRuntimeRoot = resolve(root, "../lulu-runtime");
 const cargo = spawnSync(
@@ -83,7 +83,7 @@ for (const name of cases) {
     const plugin = nodeCompatPlugin();
     const result = await build({
       stdin: {
-        contents: `import { installNodeCompatGlobals } from './src/polyfills.ts'; installNodeCompatGlobals(); ${["pi-ai", "pi-ai-live", "pi-sdk", "pi-sdk-live"].includes(name) ? "const { installFixtureHttp } = await import('./test/http-fixture.ts'); installFixtureHttp();" : ""} await import('./test/verify-${name}.ts');`,
+        contents: `import { installNodeCompatGlobals } from './src/web/polyfills.ts'; installNodeCompatGlobals(); ${["pi-ai", "pi-ai-live", "pi-sdk", "pi-sdk-live"].includes(name) ? "const { installFixtureHttp } = await import('./test/http-fixture.ts'); installFixtureHttp();" : ""} await import('./test/verify-${name}.ts');`,
         resolveDir: root,
         sourcefile: "verify-entry.ts",
       },
@@ -174,7 +174,7 @@ if (!tests.length && !process.argv.includes("--live")) {
     for (const phase of [1, 2]) {
       const result = await build({
         stdin: {
-          contents: `import {installNodeCompatGlobals} from './src/polyfills.ts'; installNodeCompatGlobals(); globalThis.__crash_phase = ${phase}; await import('./test/verify-durable-crash.ts');`,
+          contents: `import {installNodeCompatGlobals} from './src/web/polyfills.ts'; installNodeCompatGlobals(); globalThis.__crash_phase = ${phase}; await import('./test/verify-durable-crash.ts');`,
           resolveDir: root,
         },
         tsconfig: join(root, "tsconfig.json"),

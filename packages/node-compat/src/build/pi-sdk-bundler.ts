@@ -28,10 +28,10 @@ export function piSdkPlugin(): Plugin {
     setup(build) {
       // Select Pi's official embedded-module loader; mobile extensions are precompiled.
       build.initialOptions.define = { ...build.initialOptions.define, PI_BUNDLED_NODE: "true" };
-      const shim = (name: string) =>
+      const shim = (name: string, dir = "vendor") =>
         fileURLToPath(
           new URL(
-            `./shims/${name}.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
+            `../${dir}/${name}.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`,
             import.meta.url,
           ),
         );
@@ -78,7 +78,7 @@ export function piSdkPlugin(): Plugin {
         path: shim("precompiled-jiti"),
       }));
       build.onResolve({ filter: /^graceful-fs$/ }, () => ({
-        path: shim("fs"),
+        path: shim("fs", "node"),
       }));
       build.onResolve({ filter: /index\.js$/ }, (args) =>
         args.importer.startsWith(root) &&

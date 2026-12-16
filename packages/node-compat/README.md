@@ -12,6 +12,35 @@ pnpm --filter @lulu/node-compat exec tsx scripts/check-exports.ts
 
 `check-exports.ts` 同时验证两条解析路径：`package` 走 `package.json#exports` 指向的 `dist/`（发布形状），`source` 走 `src/`（手机宿主实际打包的路径）。只验一条会漏掉另一条的问题——典型情况是 `dist/` 落后于 `src/` 时，单看包名会拿旧产物报出一个已经修过的结果。改动 `src/` 之后要先 `pnpm build`，否则 `package` 仍停在旧产物上。
 
+## 稳定 API 子集
+
+状态分三档：`supported` 为业务可依赖的稳定子集；`partial` 仅在表中列出的语义与限额内可用；`rejected` 显式拒绝（构建失败或抛出 `ERR_NOT_SUPPORTED`），不做静默降级。实现方分为 Rust bridge（`Bridge` 同步/异步协议）、QuickJS stdlib（`quickjs-jit-stdlib` 原生模块）与 pure JS（本包 TypeScript 垫片）。
+
+| 状态 | API | 实现方 | 说明 |
+| --- | --- | --- | --- |
+| supported | `node:fs` 同步接口（读写、`appendFileSync`、`stat`/`lstat`/`fstat`、`utimes`、`mkdir`、`readdir`、`rm`、`rename`、`copyFile`、`realpath`、`open`/`read`/`writefd`/`close`、`watch`、`mkdtempSync`） | Rust bridge（`fs.*`）+ pure JS 包装 | 路径限定在沙箱根内；`watch` 使用宿主 `notify`，`fs.watch.poll` 轮询交付事件 |
+| supported | `node:sqlite` 的 `DatabaseSync` / `StatementSync`（`exec`、`prepare`、`run`、`get`、`all`、`iterate`） | Rust bridge（`sqlite.*`，内置 rusqlite）+ pure JS 包装 | 数据库文件位于私有 `sqlite/` 根，JS 不能经 `node:fs` 读取 |
+| supported | `node:child_process` 同步接口（`spawnSync`、`execSync`、`execFileSync`）与异步 `spawn`/`exec`/`execFile` | Rust bridge（内置 shell 子集）+ 宿主 `ShellRunner` | 异步 `spawn` 经 `begin/wait` 票据执行，流式 chunk 经 `shell.drain` 拉取 |
+| supported | `node:buffer`、`node:crypto`、`node:url` | QuickJS stdlib（`__lulu_native/*`） | 直接复用 VM 自带模块导出 |
+| supported | `node:zlib` 同步 deflate/inflate/gzip/gunzip/brotli 与 `crc32` | QuickJS stdlib（压缩）+ Rust bridge（`crc32`） | 只有同步一次性接口 |
+| supported | `node:path`（POSIX）、`node:events`、`node:assert`、`node:os`（虚拟沙箱常量）、`node:perf_hooks`、`node:timers/promises`、`node:string_decoder`、`node:process` | pure JS | `node:process` 的 `chdir` 经 Rust bridge `fs.stat` 校验目录 |
+| supported | `Intl.Segmenter`（grapheme / word / sentence，locale `und`） | Rust bridge（`segment`，ICU）+ pure JS 包装 | 其他 locale 明确抛 `RangeError` |
+| supported | 全局 polyfill：`structuredClone`、`TextEncoder`/`TextDecoder`、`AbortSignal.any`、`atob`/`btoa`、`performance`、`queueMicrotask` | pure JS | 仅实现公开的原型与数据克隆语义，transfer 显式拒绝 |
+| partial | `node:fs/promises`（`readFile`、`writeFile`、`stat`、`mkdir`、`readdir`、`rm`、`rename`、`copyFile`、`realpath`、`open`、`mkdtemp`、`opendir` 等） | Rust bridge + pure JS 异步包装 | 异步包装底层仍在调用线程执行同步原生 I/O；文件句柄 `write` 仅支持 `a` 模式 |
+| partial | `node:child_process` 异步与 shell 语义 | Rust bridge + 宿主 `ShellRunner` | 支持有限管道、重定向、与或、变量、子命令与内置命令；不支持任意 Bash、后台作业、brace expansion、交互式 stdin/TTY 与任意系统进程；`spawn` 输出在执行完成后交付，取消为合作式 |
+| partial | `node:sqlite` 语义与上限 | Rust bridge + pure JS 包装 | 同步接口；单操作约 1s、结果 10,000 行 / 16 MiB、连接 32 个；不支持只读连接、备份与 BigInt 结果模式 |
+| partial | `node:stream`、`node:stream/promises`、`node:stream/web` | pure JS + QuickJS stdlib（web streams） | 提供 `Readable`/`Writable`/`PassThrough`、`pipeline`、`finished`；不是完整 Node stream 生态 |
+| partial | `node:readline`、`node:util` | pure JS | `readline` 只支持从流异步迭代行；`util` 提供 `promisify`/`callbackify`/`inherits`/`deprecate`/`inspect`/`format`/`types`，不提供 `parseArgs` |
+| partial | `node:http` | pure JS | 仅提供 `Server` 生命周期桩（`listen`/`address`/`close`）供 SDK 构造路径使用，不开放 sockets 或真实 HTTP 服务 |
+| partial | Pi 前端兼容：`yaml` frontmatter、`mobile-oauth`、`pi-durable-env`、`chord-sqlite`、`codemode` | pure JS + 上游 Pi / Chord + Rust bridge | `yaml` 只解析 Pi frontmatter 需要的四个扁平键；`mobile-oauth` 需宿主注册深链适配器；codemode 每 VM 默认堆 32 MiB、最多 4 个 VM、输入帧 4 MiB |
+| rejected | 未列入别名的 Node 内置模块（`net`、`tls`、`http2`、`dns`、`worker_threads`、`vm`、`cluster` 等） | 构建期拒绝 | `nodeCompatPlugin()` 直接报错并指出来源 importer，不用空桩替代 |
+| rejected | 运行时 `require` / `require.resolve`（`node:module`） | pure JS 抛出 `ERR_NOT_SUPPORTED` | 依赖必须在构建期预打包；扩展只能通过预编译注册 |
+| rejected | `node:fs` 的 `chmod`、`globSync`、`watchFile`、非本地 file URL、可执行权限探测、数字 open flag（除 `O_RDONLY \| O_NOFOLLOW`） | pure JS / Rust bridge 拒绝 | 抛出 `ERR_NOT_SUPPORTED` 或 `EINVAL`/`EACCES` |
+| rejected | `node:sqlite` 只读连接、`setReadBigInts(true)`、超出安全整数范围的 bigint 与不受支持的 open flag | pure JS / Rust bridge 拒绝 | 抛 `ERR_NOT_SUPPORTED` |
+| rejected | `node:tty` 读写流、`node:util.parseArgs` | pure JS 抛出 `ERR_NOT_SUPPORTED` | 沙箱没有 TTY |
+| rejected | Pi / 桌面专属设施：图片处理与 Photon WASM、Google 原生 Gemini provider、HTTP 代理设置、semver 包更新检查、TTY 渲染器、Agents 文本 Runner、运行时 jiti | pure JS 显式拒绝（`vendor/*` 桩） | 内部可达路径由对应 bundler 插件重定向，调用时抛 `ERR_NOT_SUPPORTED` |
+
+
 iOS 兼容库的交叉编译检查（macOS / Xcode）：
 
 ```sh

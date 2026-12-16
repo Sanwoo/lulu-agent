@@ -1,11 +1,11 @@
-import { piSdkPlugin } from "../src/pi-sdk-bundler.js";
-import { piCodingToolsPlugin } from "../src/pi-coding-bundler.js";
-import { codemodePlugin } from "../src/codemode-bundler.js";
+import { piSdkPlugin } from "../src/build/pi-sdk-bundler.js";
+import { piCodingToolsPlugin } from "../src/build/pi-coding-bundler.js";
+import { codemodePlugin } from "../src/build/codemode-bundler.js";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { writeFile, mkdir, readFile } from "node:fs/promises";
 import { resolve, relative } from "node:path";
-import { nodeCompatPlugin } from "../src/bundler.js";
+import { nodeCompatPlugin } from "../src/build/bundler.js";
 const root = resolve(import.meta.dirname, "..");
 const repo = resolve(root, "../..");
 const upstream = JSON.parse(

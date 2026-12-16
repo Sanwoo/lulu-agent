@@ -3,10 +3,10 @@ import { resolve } from "node:path";
 // 插件实现直接从 `src/` 取：手机宿主就是按 `src/` 打包的，如果这里走包名（`dist/`），
 // 只改 `src/` 的 rules 而未 build 时，`source resolution` 会拿着旧的插件逻辑验一遍，
 // 结果是假绿。`package` 那条仍然按包名解析，验的是发布形状本身。
-import { getNodeCompatAliases, nodeCompatPlugin } from "../src/bundler.js";
-import { piCodingToolsPlugin } from "../src/pi-coding-bundler.js";
-import { piSdkPlugin } from "../src/pi-sdk-bundler.js";
-import { codemodePlugin } from "../src/codemode-bundler.js";
+import { getNodeCompatAliases, nodeCompatPlugin } from "../src/build/bundler.js";
+import { piCodingToolsPlugin } from "../src/build/pi-coding-bundler.js";
+import { piSdkPlugin } from "../src/build/pi-sdk-bundler.js";
+import { codemodePlugin } from "../src/build/codemode-bundler.js";
 import { build } from "esbuild";
 const root = resolve(import.meta.dirname, "..");
 

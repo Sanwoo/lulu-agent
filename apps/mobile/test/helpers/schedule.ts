@@ -211,14 +211,18 @@ export function createNodeCompatHost(tempRoot: string) {
 
   return {
     request(raw: string): string {
+      let payload: Record<string, unknown> = {};
       try {
-        const payload = JSON.parse(raw) as Record<string, unknown>;
+        payload = JSON.parse(raw) as Record<string, unknown>;
         return JSON.stringify({ value: handleOp(payload) });
       } catch (error) {
         const errObj = error as { code?: string; message?: string };
-        const prefix = errObj?.code ? `${errObj.code}: ` : "";
         return JSON.stringify({
-          error: `${prefix}${errObj?.message ?? String(error)}`,
+          error: {
+            stage: `test.compat.${String(payload.op ?? "unknown")}`,
+            code: errObj?.code ?? "ERR_TEST",
+            reason: errObj?.message ?? String(error),
+          },
         });
       }
     },

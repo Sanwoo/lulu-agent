@@ -29,6 +29,19 @@
     .intro { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:28px; }
     h1 { font:400 36px/1.3 var(--serif); letter-spacing:-1.1px; margin:0 0 9px; }
     .intro p { margin:0; color:var(--muted); font-size:14px; }
+    .platform-notes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin:0 0 28px; }
+    .note-card { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px 20px 16px; }
+    .note-card h2 { font:400 22px/1.35 var(--serif); letter-spacing:-.5px; margin:0 0 6px; }
+    .note-card p { margin:8px 0 0; color:var(--muted); font-size:12px; line-height:1.8; }
+    .note-card code { display:inline; font-size:11px; padding:1px 4px; background:var(--code); border-radius:4px; }
+    .note-card svg { display:block; width:100%; height:auto; margin:10px 0 2px; }
+    .flow-box { fill:#fffefb; stroke:#dad6cb; stroke-width:1; }
+    .flow-box.accent { fill:var(--clay-soft); stroke:#dbc1b0; }
+    .flow-box.soft { fill:var(--sage-soft); stroke:#cfd7c6; }
+    .flow-title { font:600 11.5px var(--sans); fill:var(--ink); }
+    .flow-detail { font:9.5px var(--sans); fill:var(--muted); }
+    .flow-line { fill:none; stroke:#b8b1a4; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
+    .flow-label { font:9.5px var(--sans); fill:#827b6e; }
     .entry-button { display:flex; align-items:center; gap:10px; border:1px solid var(--line); padding:9px 14px; background:var(--surface); border-radius:7px; white-space:nowrap; font-size:13px; }
     .entry-button:hover { border-color:var(--clay); color:var(--clay); }
     .entry-button svg { width:16px; height:16px; }
@@ -130,6 +143,7 @@
     .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
     @media (min-width:1600px) { .workbench { grid-template-columns:minmax(0,1fr) 450px; gap:26px; } .inspector { height:900px; } code { font-size:12px; } }
     @media (max-width:1190px) { .workbench { grid-template-columns:1fr; } .inspector { position:static; height:680px; min-height:0; } .node-description { max-width:780px; } .diagram { max-height:800px; } }
+    @media (max-width:900px) { .platform-notes { grid-template-columns:1fr; } }
     @media (max-width:650px) { .masthead { height:59px; padding:0 19px; } .brand-context,.brand-divider,.repo-link span { display:none; } main { padding:25px 14px 20px; } .intro { align-items:flex-start; margin-bottom:22px; gap:12px; } h1 { font-size:29px; } .intro p { font-size:12px; max-width:245px; } .entry-button { padding:8px; font-size:11px; margin-top:4px; } .entry-button .entry-label { display:none; } .map-toolbar { flex-wrap:wrap; padding:12px; gap:10px; } .view-tabs { flex:1; justify-content:space-between; } .view-tabs button { padding:6px 9px; } .search-box { width:100%; max-width:none; } .map-description { margin:13px 14px 0; } .map-footer { padding:10px 13px; align-items:flex-start; flex-direction:column; gap:6px; } .interaction-hint { font-size:10px; } .page-footer { flex-direction:column; gap:9px; } .page-footer details { text-align:left; } .inspector { height:700px; } .inspector-heading { padding:17px; } .workbench { gap:17px; } }
     @media (prefers-reduced-motion:reduce) { *, *::before, *::after { transition:none !important; scroll-behavior:auto !important; } }
   </style>
@@ -169,6 +183,79 @@
         <p>两种相机预览由 Expo 原生视图按会话标识绑定。视频解码、手机取景和六轴采样共用原有平台实现，手机相机和 IMU 保持统一的单调时间基准。QuickJS 端口向插件 broker 提供采样、局域网房间和会话生命周期。RN 插件空间读取公开状态与执行事件；谁是卧底舞台在领域命令队列内核对输入所属阶段及座位。参见 <a href="../../apps/mobile/quickjs-host/entry.ts">业务宿主入口</a>、<a href="../../apps/mobile/quickjs-host/client/session.ts">ClientSession</a>、<a href="../../apps/mobile/ui/stage/PluginStageShell.tsx">宿主舞台壳</a>、<a href="../../apps/mobile/ui/management/plugins/UndercoverStage.tsx">谁是卧底 adapter</a>及<a href="../../apps/mobile/quickjs-host/controllers/home.ts">家居与独立米家视频账号</a>。</p>
         <p><a href="../../apps/mobile/index.ts">React Native 入口</a> · <a href="../../apps/mobile/host/src/engine.rs">QuickJS 宿主</a> · <a href="../../apps/mobile/shared/protocol/index.ts">命令和事件</a> · <a href="../../apps/mobile/host/src/native.rs">本机数据和凭据</a></p>
       </div>
+    </section>
+    <section class="platform-notes" aria-label="平台边界说明">
+      <article class="note-card" aria-labelledby="node-subset">
+        <h2 id="node-subset">Node 平台子集</h2>
+        <svg viewBox="0 0 560 224" role="img" aria-label="Node 平台子集：构建期插件把 Node 与上游导入分派到 node、web、vendor 三个目录，运行时经 host/client 调用 Rust bridge、QuickJS stdlib 或 pure JS。">
+          <defs><marker id="flow-arrow-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="m1 1 5 3-5 3" fill="none" stroke="#b8b1a4" stroke-width="1.2"/></marker></defs>
+          <rect class="flow-box" x="4" y="6" width="136" height="48" rx="7"/>
+          <text class="flow-title" x="16" y="26">业务代码 / Pi SDK</text>
+          <text class="flow-detail" x="16" y="42">node:* 与上游包导入</text>
+          <path class="flow-line" d="M140 30H157" marker-end="url(#flow-arrow-a)"/>
+          <rect class="flow-box accent" x="159" y="6" width="158" height="48" rx="7"/>
+          <text class="flow-title" x="171" y="26">src/build 插件</text>
+          <text class="flow-detail" x="171" y="42">alias · 版本裁剪 · 未支持即失败</text>
+          <path class="flow-line" d="M317 30H335" marker-end="url(#flow-arrow-a)"/>
+          <rect class="flow-box" x="337" y="6" width="219" height="48" rx="7"/>
+          <text class="flow-title" x="349" y="26">src/node · web · vendor</text>
+          <text class="flow-detail" x="349" y="42">Node 垫片 / Web polyfill / Pi 适配</text>
+          <path class="flow-line" d="M446 54V72"/>
+          <path class="flow-line" d="M86 72H446M86 72V98M260 72V98M455 72V98" marker-end="url(#flow-arrow-a)"/>
+          <rect class="flow-box soft" x="4" y="98" width="164" height="52" rx="7"/>
+          <text class="flow-title" x="16" y="118">Rust bridge</text>
+          <text class="flow-detail" x="16" y="134">fs · sqlite · shell · segment · codemode</text>
+          <rect class="flow-box soft" x="180" y="98" width="160" height="52" rx="7"/>
+          <text class="flow-title" x="192" y="118">QuickJS stdlib</text>
+          <text class="flow-detail" x="192" y="134">__lulu_native/{buffer,crypto,url,zlib}</text>
+          <rect class="flow-box soft" x="356" y="98" width="200" height="52" rx="7"/>
+          <text class="flow-title" x="368" y="118">pure JS</text>
+          <text class="flow-detail" x="368" y="134">path · stream · assert · Web polyfills</text>
+          <path class="flow-line" d="M86 150V168M260 150V168M455 150V168"/>
+          <rect class="flow-box accent" x="4" y="168" width="552" height="50" rx="7"/>
+          <text class="flow-title" x="16" y="188">host/client.ts · 统一协议</text>
+          <text class="flow-detail" x="16" y="204">{value} / {error:{stage,code,reason}} · 异步 shell/codemode 经 begin → wait 返回同一形状</text>
+        </svg>
+        <p>业务保持 <code>node:*</code> 写法；7 个 esbuild 插件按 importer 规则把导入分派到 <code>src/node</code>、<code>src/web</code>、<code>src/vendor</code>，并让未列入别名的内置模块直接构建失败。<a href="../../packages/node-compat/README.md">三档 API 表</a>列明 supported / partial / rejected 及实现方，<a href="../../packages/node-compat/PINS.md">PINS.md</a>记录 Pi、codemode、zod 等固定版本。</p>
+        <p><a href="../../packages/node-compat/src/host/contract.ts">contract.ts</a> · <a href="../../packages/node-compat/src/host/client.ts">client.ts</a> · <a href="../../packages/node-compat/src/build/bundler.ts">bundler.ts</a> · <a href="../../packages/node-compat/rust/src/bridge.rs">bridge.rs</a></p>
+      </article>
+      <article class="note-card" aria-labelledby="native-ports">
+        <h2 id="native-ports">NativePorts</h2>
+        <svg viewBox="0 0 560 224" role="img" aria-label="NativePorts：engine 组装端口对象并注入 entry，adapter 以 JS 值调用端口，value.rs 在 Rust 侧转换并由 platform 层执行。">
+          <defs><marker id="flow-arrow-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="m1 1 5 3-5 3" fill="none" stroke="#b8b1a4" stroke-width="1.2"/></marker></defs>
+          <rect class="flow-box" x="4" y="6" width="170" height="50" rx="7"/>
+          <text class="flow-title" x="16" y="26">engine.rs</text>
+          <text class="flow-detail" x="16" y="42">ports::install(ctx, bridge, app_data)</text>
+          <path class="flow-line" d="M174 31H202" marker-end="url(#flow-arrow-b)"/>
+          <text class="flow-label" x="188" y="22" text-anchor="middle">第 5 参</text>
+          <rect class="flow-box accent" x="204" y="6" width="172" height="50" rx="7"/>
+          <text class="flow-title" x="216" y="26">quickjs-host / entry.ts</text>
+          <text class="flow-detail" x="216" y="42">openBusinessRuntime(..., ports)</text>
+          <path class="flow-line" d="M376 31H404" marker-end="url(#flow-arrow-b)"/>
+          <rect class="flow-box" x="406" y="6" width="150" height="50" rx="7"/>
+          <text class="flow-title" x="418" y="26">adapters/*</text>
+          <text class="flow-detail" x="418" y="42">JS 值命令 / 事件解码</text>
+          <path class="flow-line" d="M481 56V94" marker-end="url(#flow-arrow-b)"/>
+          <text class="flow-label" x="490" y="78">port.method()</text>
+          <rect class="flow-box soft" x="354" y="96" width="202" height="52" rx="7"/>
+          <text class="flow-title" x="366" y="116">host/src/ports/*</text>
+          <text class="flow-detail" x="366" y="132">7 端口 + fetch / websocket / compat</text>
+          <path class="flow-line" d="M354 122H330" marker-end="url(#flow-arrow-b)"/>
+          <rect class="flow-box soft" x="160" y="96" width="168" height="52" rx="7"/>
+          <text class="flow-title" x="172" y="116">value.rs</text>
+          <text class="flow-detail" x="172" y="132">decode / encode · HostError</text>
+          <path class="flow-line" d="M160 122H132" marker-end="url(#flow-arrow-b)"/>
+          <rect class="flow-box" x="4" y="96" width="126" height="52" rx="7"/>
+          <text class="flow-title" x="16" y="116">platform/*</text>
+          <text class="flow-detail" x="16" y="132">iOS · Android · 桌面</text>
+          <path class="flow-line" d="M455 148V170" marker-end="url(#flow-arrow-b)"/>
+          <rect class="flow-box accent" x="4" y="170" width="552" height="48" rx="7"/>
+          <text class="flow-title" x="16" y="190">ports.compat → installNativeCompat(host) → Bridge</text>
+          <text class="flow-detail" x="16" y="205">业务层与 quickjs-host 不直接访问 __lulu_*；check-boundaries.ts 在 CI 守门</text>
+        </svg>
+        <p><code>ports::install</code> 在业务线程一次性组装全部端口并随 <code>openBusinessRuntime</code> 注入；adapter 直接传 JS 对象/数组，<code>value.rs</code> 负责 serde 与 JS 值互转并保留 stage/code/reason，相机 JPEG 仍以 TypedArray 直接挂载。</p>
+        <p><a href="../../apps/mobile/host/src/ports/mod.rs">ports/mod.rs</a> · <a href="../../apps/mobile/host/src/ports/value.rs">value.rs</a> · <a href="../../apps/mobile/quickjs-host/native-ports.ts">native-ports.ts</a> · <a href="../../apps/mobile/quickjs-host/entry.ts">entry.ts</a> · <a href="../../apps/mobile/test/native-ports.test.ts">native-ports.test.ts</a></p>
+      </article>
     </section>
     <div class="workbench">
       <section class="map-panel" aria-label="交互式项目架构图">

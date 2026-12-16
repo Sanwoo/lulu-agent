@@ -1,4 +1,4 @@
-import { installNativeCompat, type NativeCompatHost } from "../../../../packages/node-compat/src/native-host.js";
+import { installNativeCompat, type NativeCompatHost } from "../../../../packages/node-compat/src/host/native-host.js";
 import { installFetch } from "../../quickjs-host/adapters/fetch.js";
 import { installWebSocket } from "../../quickjs-host/adapters/websocket.js";
 import type { NativeHostPorts } from "../../quickjs-host/native-ports.js";

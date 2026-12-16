@@ -8,7 +8,7 @@ import {
   type ShellExecResult,
 } from "@earendil-works/pi-durable/env";
 import type { Context } from "@earendil-works/chord/context";
-import { spawn } from "../shims/child_process.js";
+import { spawn } from "../node/child_process.js";
 /** Reuses upstream's tested file/line contracts through our Node shims. Shell
  * ownership, streaming and process-tree cleanup are provided by the native host. */
 export class PiExecutionEnv extends NodeExecutionEnv {
