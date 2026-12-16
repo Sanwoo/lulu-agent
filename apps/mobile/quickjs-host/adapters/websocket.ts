@@ -1,34 +1,26 @@
 import { createBareStageError } from "../../shared/stage-error.js";
+import type { HostWebSocketFactory, HostWebSocketPort } from "../native-ports.js";
 
 type ReadFrame = { kind: "text"; data: string }
   | { kind: "binary"; data: Uint8Array }
   | { kind: "close"; code: number; reason: string };
 
 type CloseFrame = Extract<ReadFrame, { kind: "close" }>;
-interface SocketPort {
-  protocol: string;
-  read(): Promise<ReadFrame>;
-  write(...frame: [text: string, bytes: undefined] | [text: undefined, bytes: Uint8Array]): Promise<void>;
-  close(code: number, reason: string): Promise<CloseFrame>;
-}
-declare const __lulu_ws_create: () => {
-  open(url: string, headers: string, protocols: string, systemTrust: boolean): Promise<SocketPort>;
-  cancel(): void;
-};
 
-export function connectWebSocket(url: string, options: { headers?: Record<string, string>; signal?: AbortSignal } = {}) {
+export function createWebSocketConnector(factory: HostWebSocketFactory) {
   // 语音等业务连接使用系统信任链；这里与浏览器兼容层分开，避免改变其握手策略。
-  return openSocket(url, options, [], true);
+  return (url: string, options: { headers?: Record<string, string>; signal?: AbortSignal } = {}) =>
+    openSocket(factory, url, options, [], true);
 }
 
-async function openSocket(url: string, options: { headers?: Record<string, string>; signal?: AbortSignal },
+async function openSocket(factory: HostWebSocketFactory, url: string, options: { headers?: Record<string, string>; signal?: AbortSignal },
   protocols: string[], systemTrust: boolean) {
   const { signal } = options;
   signal?.throwIfAborted();
-  const handshake = __lulu_ws_create();
+  const handshake = factory();
   const cancel = () => handshake.cancel();
   signal?.addEventListener("abort", cancel, { once: true });
-  let port: SocketPort;
+  let port: HostWebSocketPort;
   try {
     port = await handshake.open(url, JSON.stringify(Object.entries(options.headers ?? {})), protocols.join(", "), systemTrust);
     // 握手期间已被取消时，原生侧可能仍成功返回；必须主动关闭这个晚到连接。
@@ -86,7 +78,7 @@ class NativeWebSocket {
   readonly CLOSED = NativeWebSocket.CLOSED;
 
   private state: number = NativeWebSocket.CONNECTING;
-  private connection?: Awaited<ReturnType<typeof connectWebSocket>>;
+  private connection?: Awaited<ReturnType<ReturnType<typeof createWebSocketConnector>>>;
   private readonly listeners = new Map<SocketEventType, Set<(event: SocketEvent) => void>>();
   private readonly opening = new AbortController();
   private openingClose?: { code: number; reason: string };
@@ -96,7 +88,7 @@ class NativeWebSocket {
   onerror: SocketListener<"error"> | null = null;
   onclose: SocketListener<"close"> | null = null;
 
-  constructor(readonly url: string | URL, protocols?: string | Iterable<string>) {
+  constructor(private readonly factory: HostWebSocketFactory, readonly url: string | URL, protocols?: string | Iterable<string>) {
     const selected = protocols === undefined ? [] : typeof protocols === "object" && protocols !== null
       ? [...protocols].map(String) : [String(protocols)];
     const unique = new Set(selected);
@@ -130,7 +122,7 @@ class NativeWebSocket {
 
   private async run(protocols: string[]) {
     try {
-      const connection = await openSocket(String(this.url), { signal: this.opening.signal }, protocols, false);
+      const connection = await openSocket(this.factory, String(this.url), { signal: this.opening.signal }, protocols, false);
       this.connection = connection;
       // close() 可能在握手完成前被调用；此时先关闭新连接，不能再派发 open 事件。
       if (this.openingClose) await connection.close(this.openingClose.code, this.openingClose.reason);
@@ -187,6 +179,11 @@ class NativeWebSocket {
   }
 }
 
-export function installWebSocket() {
-  Object.assign(globalThis, { WebSocket: NativeWebSocket });
+export function installWebSocket(factory: HostWebSocketFactory) {
+  class HostWebSocket extends NativeWebSocket {
+    constructor(url: string | URL, protocols?: string | Iterable<string>) {
+      super(factory, url, protocols);
+    }
+  }
+  Object.assign(globalThis, { WebSocket: HostWebSocket });
 }

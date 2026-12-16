@@ -1,11 +1,10 @@
 import type { NativeSchedulePort } from "@lulu/runtime/schedule";
 import { buildPermissionResult, mapRawNativeEvent, type NativeScheduleExactAlarmStatus, type RawScheduleNativeEvent } from "../../business/schedule/native-adapter.js";
+import type { HostSchedulePort } from "../native-ports.js";
 
-declare const __lulu_schedule: undefined | { request(raw: string): Promise<string>; requestPermission(): Promise<string> };
-
-export function platformSchedule() {
-  if (typeof __lulu_schedule === "undefined") return null;
-  const native = __lulu_schedule;
+export function platformSchedule(nativePort?: HostSchedulePort | null) {
+  if (!nativePort) return null;
+  const native = nativePort;
   async function call<T>(type: string, fields?: Record<string, unknown>): Promise<T> {
     return JSON.parse(await native.request(JSON.stringify({ type, ...fields }))) as T;
   }

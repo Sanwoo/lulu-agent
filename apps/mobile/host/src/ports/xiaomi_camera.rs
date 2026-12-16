@@ -41,7 +41,7 @@ enum Command {
     StopAll,
 }
 
-pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<()> {
+pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<Object<'js>> {
     let camera = Rc::new(XiaomiCameraHost::new(camera_credentials(app_data)));
     let port = Object::new(ctx.clone())?;
     let asynchronous = camera.clone();
@@ -81,7 +81,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
             Ok("null".to_owned())
         })?,
     )?;
-    ctx.globals().set("__lulu_xiaomi_camera", port)
+    Ok(port)
 }
 
 async fn run(camera: &XiaomiCameraHost, command: AsyncCommand) -> Result<String, HostError> {

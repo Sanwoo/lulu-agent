@@ -47,7 +47,7 @@ struct Crop {
     quality: i32,
 }
 
-pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<()> {
+pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<Object<'js>> {
     let camera = Rc::new(DeviceCameraHost::new(Some(app_data.to_owned())));
     let port = Object::new(ctx.clone())?;
     port.set(
@@ -201,7 +201,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, app_data: &Path) -> rquickjs::Result<
             Ok("null".to_owned())
         })?,
     )?;
-    ctx.globals().set("__lulu_device_camera", port)
+    Ok(port)
 }
 
 fn encode(

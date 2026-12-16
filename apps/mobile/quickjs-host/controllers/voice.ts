@@ -9,16 +9,14 @@ import type { VoiceAudioPort, VoiceSocket } from "../../business/voice/types.js"
 import type { VoiceControl, VoiceView } from "../../shared/protocol/index.js";
 import type { AppPreferences } from "../../shared/preferences.js";
 import type { ForegroundTasks } from "./tasks.js";
-import { connectWebSocket } from "../adapters/websocket.js";
+import type { HostAudioPort } from "../native-ports.js";
 import { createBareStageError } from "../../shared/stage-error.js";
-
-declare const __lulu_audio: VoiceAudioPort | undefined;
 
 /** 电平广播间隔：约 15Hz，足以让波形柱跟手，又不至于每个 20ms 音频节拍都发一次。 */
 const LEVEL_INTERVAL_MS = 66;
 
-export function platformAudio() {
-  return typeof __lulu_audio === "undefined" ? undefined : __lulu_audio;
+export function platformAudio(port?: HostAudioPort | null): VoiceAudioPort | undefined {
+  return port ?? undefined;
 }
 
 /** Binds the shared voice supervisor and task coordinator to the app's business thread. */
@@ -44,7 +42,7 @@ export class VoiceController {
     preferences: () => AppPreferences; publish: (view: VoiceView) => void;
     publishLevel: (level: number) => void; signingIn: () => boolean;
     previewInput: () => Promise<Uint8Array>;
-    connect?: (url: string, options: { headers: Record<string, string>; signal?: AbortSignal }) => Promise<VoiceSocket>;
+    connect: (url: string, options: { headers: Record<string, string>; signal?: AbortSignal }) => Promise<VoiceSocket>;
     onExpressionChange: (expression: FaceExpression | null) => void;
     report: (stage: string, error: unknown) => void;
   }) {
@@ -100,7 +98,7 @@ export class VoiceController {
     });
     this.expression = new VoiceExpressionOverlay(options.onExpressionChange);
     this.voice = new VoiceRuntime({
-      vault, audio, connect: options.connect ?? connectWebSocket, tracer: runtime.tracer,
+      vault, audio, connect: options.connect, tracer: runtime.tracer,
       previewInput: options.previewInput,
       defaultLanguage: () => this.language,
       conversationId: () => runtime.agent.voiceConversationId(),

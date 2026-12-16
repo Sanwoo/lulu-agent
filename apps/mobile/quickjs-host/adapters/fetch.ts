@@ -1,4 +1,5 @@
 import { FormData, formDataToBlob } from "./form-data.js";
+import type { HostFetchFactory } from "../native-ports.js";
 
 type HeaderInit = Iterable<readonly [string, string]> | Record<string, string>;
 type BodyInit = string | ArrayBuffer | ArrayBufferView | URLSearchParams | Blob | FormData;
@@ -24,12 +25,6 @@ interface ResponseInit {
   statusText?: string;
   headers?: HeaderInit;
 }
-
-declare const __lulu_fetch_create: () => {
-  open(request: string, body?: Uint8Array): Promise<string>;
-  read(): Promise<Uint8Array | null | undefined>;
-  cancel(): void;
-};
 
 const abandonedRequests = new FinalizationRegistry<() => void>(detach => detach());
 
@@ -227,13 +222,13 @@ class FetchResponse {
   async blob() { return new Blob([await this.arrayBuffer()], { type: this.headers.get("content-type") ?? "" }); }
 }
 
-async function fetchThroughHost(input: string | URL | FetchRequest, init?: RequestInit): Promise<FetchResponse> {
+async function fetchThroughHost(factory: HostFetchFactory, input: string | URL | FetchRequest, init?: RequestInit): Promise<FetchResponse> {
   const { url, method, headers, redirect, signal, body } = new FetchRequest(input, init);
   signal.throwIfAborted();
   const encoded = body === null ? undefined : encodeBody(body, headers);
   const bytes = encoded instanceof Blob ? new Uint8Array(await encoded.arrayBuffer()) : encoded;
   signal.throwIfAborted();
-  const port = __lulu_fetch_create();
+  const port = factory();
   // 一次 fetch 对应一个一次性原生通道；finish 同时解除中止监听和终结器注册。
   let finished = false;
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -295,8 +290,9 @@ async function fetchThroughHost(input: string | URL | FetchRequest, init?: Reque
   }
 }
 
-export function installFetch(): void {
+export function installFetch(factory: HostFetchFactory): void {
   Object.assign(globalThis, {
-    FormData, fetch: fetchThroughHost, Headers: FetchHeaders, Request: FetchRequest, Response: FetchResponse,
+    FormData, fetch: (input: string | URL | FetchRequest, init?: RequestInit) => fetchThroughHost(factory, input, init),
+    Headers: FetchHeaders, Request: FetchRequest, Response: FetchResponse,
   });
 }

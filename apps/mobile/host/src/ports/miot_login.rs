@@ -1,5 +1,5 @@
 use crate::{HostError, fetch::throw, login_browser::MiotLoginBrowser};
-use rquickjs::{Ctx, Function};
+use rquickjs::{Ctx, Function, Object};
 use serde::Deserialize;
 use std::cell::RefCell;
 
@@ -12,9 +12,10 @@ enum Command {
     Cancel,
 }
 
-pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
+pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
     let browser = RefCell::new(MiotLoginBrowser::new());
-    ctx.globals().set("__lulu_miot_login", Function::new(ctx.clone(), move |ctx: Ctx<'js>, request: String| -> rquickjs::Result<String> {
+    let port = Object::new(ctx.clone())?;
+    port.set("request", Function::new(ctx.clone(), move |ctx: Ctx<'js>, request: String| -> rquickjs::Result<String> {
         let operation = serde_json::from_str(&request)
             .map_err(|error| throw(&ctx, HostError::new("home.miot.browser.command", error)))?;
         let mut browser = browser.borrow_mut();
@@ -30,5 +31,6 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
             Command::TakeCallback => Ok(browser.take_callback()),
             Command::Cancel => { browser.cancel(); Ok(String::new()) }
         }
-    })?)
+    })?)?;
+    Ok(port)
 }

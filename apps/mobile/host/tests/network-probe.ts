@@ -1,11 +1,12 @@
 import { installNativeCompat, type NativeCompatHost } from "../../../../packages/node-compat/src/native-host.js";
 import { installFetch } from "../../quickjs-host/adapters/fetch.js";
 import { installWebSocket } from "../../quickjs-host/adapters/websocket.js";
+import type { NativeHostPorts } from "../../quickjs-host/native-ports.js";
 
-export async function openBusinessRuntime(host: NativeCompatHost) {
+export async function openBusinessRuntime(host: NativeCompatHost, _vault?: unknown, _storedPreferences?: string, _writePreferences?: (json: string) => void, ports?: NativeHostPorts) {
   const release = installNativeCompat(host);
-  installFetch();
-  installWebSocket();
+  installFetch(ports!.fetch);
+  installWebSocket(ports!.websocket);
   const controller = new AbortController();
   const marker = new Error("replay was explicitly cancelled");
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;

@@ -1,3 +1,44 @@
+# Node 平台收敛与 NativePorts
+
+## 阶段 1：端口注册表与注入
+
+- [x] `host/src/ports/mod.rs` 一次组装 ports 对象（7 端口 + fetch/websocket + compat）
+- [x] `engine.rs` 单次调用 `ports::install`，向 `openBusinessRuntime` 追加第 5 个参数
+- [x] 新增 `quickjs-host/native-ports.ts`，adapter 删除 9 处 `declare const __lulu_*`
+- [ ] 临时双发布旧全局（真机/模拟器验证后删除）
+- [x] 验收：`pnpm --filter @lulu/mobile typecheck`（通过）、`test:host`（46 + 5 通过）、`test:business`（248 通过）；真机横屏验收待做
+
+## 阶段 2：端口载荷 JS 值
+
+- [ ] `host/src/ports/value.rs`：`json_to_js` + `encode` + 单测
+- [ ] schedule 端口与 adapter
+- [ ] motion 端口与 adapter
+- [ ] lanRoom 端口与 adapter
+- [ ] deviceCamera 端口与 adapter
+- [ ] xiaomiCamera 端口与 adapter
+- [ ] audio 端口与 adapter
+- [ ] miotLogin 端口与 adapter
+- [ ] 新增 `test/native-ports.test.ts`（fake port 验证命令映射与事件解码）
+- [ ] 验收：typecheck / test:host / test:business / 相机帧路径性能检查
+
+## 阶段 3：node-compat 协议类型化
+
+- [ ] `src/host/contract.ts`（CompatOp 的 args/result 映射）
+- [ ] `src/host/client.ts`：`call<K extends CompatOp>()` 与异步调用助手
+- [ ] fs / sqlite / child_process / process / segment / codemode shim 迁移
+- [ ] Rust `Bridge` 统一错误 `{error:{stage,code,reason}}`，`Bridge::call` 边界 code 分类与表驱动测试
+- [ ] 异步 `shell.*` / `codemode.*` 继续 `begin/wait`，返回同一错误形状
+- [ ] 验收：`pnpm --filter @lulu/node-compat test`、`test:rust`、`test:exports`
+
+## 阶段 4：目录与文档
+
+- [ ] `packages/node-compat/src/{host,node,web,vendor,build}` 目录拆分，7 个 bundler plugin 仅移动并保留 importer 规则
+- [ ] `packages/node-compat/README.md` 三档 API 表（supported / partial / rejected + 实现方）
+- [ ] `packages/node-compat/PINS.md`（Pi / zod / codemode 固定版本与对应插件）
+- [ ] `apps/mobile/scripts/check-boundaries.ts` 加入 `quality.yml`
+- [ ] `docs/arch/index.html` 增加「Node 平台子集」与「NativePorts」说明/图示
+- [ ] 全量验收：`pnpm typecheck`、包构建、CI 对应测试、独立 review
+
 # 唤醒词语音入口与麦克风权限
 
 - [x] KWS 关键词固定为 `Hey LULU` / `嘿露露`，清理“你好露露”模拟用例

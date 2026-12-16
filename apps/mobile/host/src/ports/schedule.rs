@@ -21,7 +21,7 @@ enum Command {
     SetForeground { active: bool },
 }
 
-pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
+pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
     let service = Arc::new(ScheduleHost::new(std::env::consts::OS));
     let writes = Arc::new(Mutex::new(()));
     let port = Object::new(ctx.clone())?;
@@ -51,7 +51,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
             result.map_err(|error| throw(&ctx, error))
         }
     }))?)?;
-    ctx.globals().set("__lulu_schedule", port)
+    Ok(port)
 }
 
 fn execute(host: &ScheduleHost, command: Command) -> Result<String, HostError> {

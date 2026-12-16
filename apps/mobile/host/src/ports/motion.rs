@@ -30,7 +30,7 @@ enum Command {
     StopAll,
 }
 
-pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
+pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
     let motion = Rc::new(DeviceMotionHost::new());
     let port = Object::new(ctx.clone())?;
     let start = motion.clone();
@@ -117,7 +117,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
             Ok("null".to_owned())
         })?,
     )?;
-    ctx.globals().set("__lulu_motion", port)
+    Ok(port)
 }
 
 fn encode(

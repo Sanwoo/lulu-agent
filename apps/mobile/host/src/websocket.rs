@@ -65,14 +65,11 @@ struct Closure {
     reason: String,
 }
 
-pub(crate) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
+pub(crate) fn port<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
     let slots = Arc::new(Semaphore::new(MAX_SOCKETS));
-    ctx.globals().set(
-        "__lulu_ws_create",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
-            handshake_object(&ctx, slots.clone())
-        })?,
-    )
+    Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
+        handshake_object(&ctx, slots.clone())
+    })
 }
 
 fn handshake_object<'js>(ctx: &Ctx<'js>, slots: Arc<Semaphore>) -> rquickjs::Result<Object<'js>> {

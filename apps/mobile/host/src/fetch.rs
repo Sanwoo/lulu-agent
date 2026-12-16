@@ -40,14 +40,11 @@ struct Exchange {
     response: Mutex<Option<transport::Body>>,
 }
 
-pub(crate) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
+pub(crate) fn port<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
     let http = transport::Client::new().map_err(|error| throw(ctx, error))?;
-    ctx.globals().set(
-        "__lulu_fetch_create",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
-            create_exchange(&ctx, http.clone())
-        })?,
-    )
+    Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
+        create_exchange(&ctx, http.clone())
+    })
 }
 
 fn create_exchange<'js>(ctx: &Ctx<'js>, http: transport::Client) -> rquickjs::Result<Object<'js>> {

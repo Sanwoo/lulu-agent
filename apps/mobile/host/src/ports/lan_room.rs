@@ -34,7 +34,7 @@ enum Command {
     StopAll,
 }
 
-pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
+pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Object<'js>> {
     let rooms = Rc::new(LanRoomHost::new());
     let port = Object::new(ctx.clone())?;
     let open = rooms.clone();
@@ -99,7 +99,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<()> {
             Ok("null".to_owned())
         })?,
     )?;
-    ctx.globals().set("__lulu_lan_room", port)
+    Ok(port)
 }
 
 fn encode(

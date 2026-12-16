@@ -4,9 +4,10 @@ import type { NativeSchedulePort } from "@lulu/runtime/schedule";
 import type { MobileRuntime } from "../../business/application.js";
 import type { ScheduleControl, ScheduleView } from "../../shared/protocol/index.js";
 import { platformSchedule } from "../adapters/schedule-native.js";
+import type { HostSchedulePort } from "../native-ports.js";
 
-export async function openScheduleController(runtime: MobileRuntime, publish: (view: ScheduleView) => void, report: (stage: string, error: unknown) => void) {
-  const native = platformSchedule();
+export async function openScheduleController(runtime: MobileRuntime, publish: (view: ScheduleView) => void, report: (stage: string, error: unknown) => void, nativePort?: HostSchedulePort | null) {
+  const native = platformSchedule(nativePort);
   const port = native?.port;
   let closed = false;
   let status: Pick<ScheduleView, "notification" | "alarm"> = { notification: "unavailable", alarm: null };

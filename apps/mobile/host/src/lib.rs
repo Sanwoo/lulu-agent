@@ -14,18 +14,12 @@ mod error;
 #[cfg(any(target_os = "ios", target_os = "android", test))]
 #[path = "platform/audio.rs"]
 mod audio;
-#[cfg(any(target_os = "ios", target_os = "android"))]
-mod audio_port;
 #[cfg(any(target_os = "ios", target_os = "android", test))]
 #[path = "platform/camera/mod.rs"]
 mod camera;
-#[cfg(any(target_os = "ios", target_os = "android"))]
-mod camera_port;
 #[cfg(any(target_os = "ios", target_os = "android", test))]
 #[path = "platform/device_camera/mod.rs"]
 mod device_camera;
-#[cfg(any(target_os = "ios", target_os = "android"))]
-mod device_camera_port;
 #[cfg(any(target_os = "ios", target_os = "android", test))]
 #[path = "platform/device_motion/mod.rs"]
 mod device_motion;
@@ -38,21 +32,15 @@ mod engine;
 mod fetch;
 #[path = "platform/lan_room.rs"]
 mod lan_room;
-mod lan_room_port;
 #[cfg(any(target_os = "ios", target_os = "android", test))]
 #[path = "platform/login_browser.rs"]
 mod login_browser;
 #[cfg(any(target_os = "ios", target_os = "android"))]
-mod login_port;
-#[cfg(any(target_os = "ios", target_os = "android"))]
-mod motion_port;
-#[cfg(any(target_os = "ios", target_os = "android"))]
 mod native;
+mod ports;
 #[cfg(any(target_os = "ios", target_os = "android"))]
 #[path = "platform/schedule_native/mod.rs"]
 mod schedule_native;
-#[cfg(any(target_os = "ios", target_os = "android"))]
-mod schedule_port;
 mod timers;
 mod websocket;
 

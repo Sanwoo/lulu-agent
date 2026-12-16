@@ -1,0 +1,79 @@
+import type { NativeCompatHost } from "../../../packages/node-compat/src/native-host.js";
+import type { NativeDeviceCameraFrame } from "../shared/plugin-api/index.js";
+import type { VoiceAudioPort } from "../business/voice/types.js";
+
+/** Raw native ports injected by the Rust host as the fifth argument to
+ * `openBusinessRuntime`. Shapes mirror `apps/mobile/host/src/ports/*`. */
+export interface HostAudioPort extends VoiceAudioPort {}
+
+export interface HostSchedulePort {
+  request(raw: string): Promise<string>;
+  requestPermission(): Promise<string>;
+}
+
+export interface HostMotionPort {
+  startSession(rate: number, id: string): Promise<string>;
+  startSample?(rate: number, id: string): Promise<string>;
+  readNextSample(id: string, seq: number): Promise<string>;
+  request(raw: string): string;
+}
+
+export interface HostDeviceCameraPort {
+  requestPermission(): Promise<string>;
+  openSession(facing: string, dimension: number, fps: number, id: string): Promise<string>;
+  openSample?(facing: string, dimension: number, fps: number, id: string): Promise<string>;
+  captureFrame(id: string, dimension: number, seq: number): Promise<NativeDeviceCameraFrame>;
+  captureFaces(id: string, seq: number): Promise<string>;
+  captureCroppedPortrait(raw: string): Promise<string>;
+  request(raw: string): string;
+}
+
+export interface HostLanRoomPort {
+  openRoom(id: string, preferredPort?: number): Promise<string>;
+  nextRequest(roomId: string): Promise<string>;
+  request(raw: string): string;
+}
+
+export interface HostXiaomiCameraPort {
+  send(raw: string): Promise<string>;
+  request(raw: string): string;
+}
+
+export interface HostMiotLoginPort {
+  request(raw: string): string;
+}
+
+export interface HostFetchChannel {
+  open(request: string, body?: Uint8Array): Promise<string>;
+  read(): Promise<Uint8Array | null | undefined>;
+  cancel(): void;
+}
+
+export type HostFetchFactory = () => HostFetchChannel;
+
+export interface HostWebSocketPort {
+  protocol: string;
+  read(): Promise<{ kind: "text"; data: string } | { kind: "binary"; data: Uint8Array } | { kind: "close"; code: number; reason: string }>;
+  write(...frame: [text: string, bytes: undefined] | [text: undefined, bytes: Uint8Array]): Promise<void>;
+  close(code: number, reason: string): Promise<{ kind: "close"; code: number; reason: string }>;
+}
+
+export interface HostWebSocketHandshake {
+  open(url: string, headers: string, protocols: string, systemTrust: boolean): Promise<HostWebSocketPort>;
+  cancel(): void;
+}
+
+export type HostWebSocketFactory = () => HostWebSocketHandshake;
+
+export interface NativeHostPorts {
+  readonly compat?: NativeCompatHost;
+  readonly fetch: HostFetchFactory;
+  readonly websocket: HostWebSocketFactory;
+  readonly audio?: HostAudioPort | null;
+  readonly schedule?: HostSchedulePort | null;
+  readonly motion?: HostMotionPort | null;
+  readonly lanRoom?: HostLanRoomPort | null;
+  readonly deviceCamera?: HostDeviceCameraPort | null;
+  readonly xiaomiCamera?: HostXiaomiCameraPort | null;
+  readonly miotLogin?: HostMiotLoginPort | null;
+}

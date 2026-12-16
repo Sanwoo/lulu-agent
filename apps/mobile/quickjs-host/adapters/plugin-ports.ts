@@ -1,31 +1,11 @@
 import type { NativeCroppedPortrait, NativeDeviceCameraFacesFrame, NativeDeviceCameraPort,
   NativeDeviceMotionPort, NativeDeviceMotionSample, NativeLanHttpRequest,
   NativeLanRoomInfo, NativeLanRoomPort } from "../../shared/plugin-api/index.js";
+import type { HostDeviceCameraPort, HostLanRoomPort, HostMotionPort } from "../native-ports.js";
 
-declare const __lulu_lan_room: {
-  openRoom(id: string, port?: number): Promise<string>;
-  nextRequest(id: string): Promise<string>;
-  request(command: string): string;
-};
-
-declare const __lulu_motion: {
-  startSession(rate: number, id: string): Promise<string>;
-  readNextSample(id: string, seq: number): Promise<string>;
-  startSample?(rate: number, id: string): Promise<string>;
-  request(command: string): string;
-} | undefined;
-
-declare const __lulu_device_camera: Pick<NativeDeviceCameraPort,
-  "requestPermission" | "openSession" | "openSample" | "captureFrame"> & {
-  captureFaces(id: string, seq: number): Promise<string>;
-  captureCroppedPortrait(crop: string): Promise<string>;
-  request(command: string): string;
-} | undefined;
-
-export function platformDeviceCamera(): NativeDeviceCameraPort | null {
+export function platformDeviceCamera(port?: HostDeviceCameraPort | null): NativeDeviceCameraPort | null {
   // 原生模块未注册时返回 null；业务层据此关闭相机相关插件能力。
-  if (typeof __lulu_device_camera === "undefined") return null;
-  const port = __lulu_device_camera;
+  if (!port) return null;
   const send = (command: object) => port.request(JSON.stringify(command));
   return {
     permission: () => JSON.parse(send({ type: "permission" })) as string,
@@ -48,8 +28,8 @@ export function platformDeviceCamera(): NativeDeviceCameraPort | null {
   };
 }
 
-export function platformLanRoom(): NativeLanRoomPort {
-  const port = __lulu_lan_room;
+export function platformLanRoom(port?: HostLanRoomPort | null): NativeLanRoomPort | null {
+  if (!port) return null;
   const send = (command: object) => port.request(JSON.stringify(command));
   return {
     openRoom: async (id, preferredPort) => JSON.parse(await port.openRoom(id, preferredPort)) as NativeLanRoomInfo,
@@ -65,10 +45,9 @@ export function platformLanRoom(): NativeLanRoomPort {
   };
 }
 
-export function platformMotion(): NativeDeviceMotionPort | null {
+export function platformMotion(port?: HostMotionPort | null): NativeDeviceMotionPort | null {
   // 没有运动传感器原生端口时，依赖 IMU 的插件在运行时自动降级为不可用。
-  if (typeof __lulu_motion === "undefined") return null;
-  const port = __lulu_motion;
+  if (!port) return null;
   const send = <T>(command: object) => JSON.parse(port.request(JSON.stringify(command))) as T;
   return {
     startSession: (rate, id) => port.startSession(rate, id),

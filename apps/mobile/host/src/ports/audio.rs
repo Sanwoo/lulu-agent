@@ -6,7 +6,7 @@ use crate::{
 use rquickjs::{Array, Ctx, Function, Object, TypedArray, prelude::Async};
 use std::{cell::RefCell, path::Path, rc::Rc};
 
-pub(super) fn install<'js>(ctx: &Ctx<'js>, data: &Path) -> rquickjs::Result<()> {
+pub(super) fn install<'js>(ctx: &Ctx<'js>, data: &Path) -> rquickjs::Result<Object<'js>> {
     let audio = Rc::new(RefCell::new(VoiceAudio::new(data)));
     let port = Object::new(ctx.clone())?;
 
@@ -125,7 +125,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, data: &Path) -> rquickjs::Result<()> 
         )?,
     )?;
 
-    ctx.globals().set("__lulu_audio", port)
+    Ok(port)
 }
 
 async fn start_wake(

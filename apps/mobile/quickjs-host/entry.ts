@@ -10,8 +10,9 @@ import type { ClientEvent, StartupSnapshot } from "../shared/protocol/index.js";
 import { installFetch } from "./adapters/fetch.js";
 import { platformDeviceCamera, platformLanRoom, platformMotion } from "./adapters/plugin-ports.js";
 import { PreferenceStore } from "./adapters/preferences.js";
-import { installWebSocket } from "./adapters/websocket.js";
+import { createWebSocketConnector, installWebSocket } from "./adapters/websocket.js";
 import { platformXiaomiCamera } from "./adapters/xiaomi-camera.js";
+import type { NativeHostPorts } from "./native-ports.js";
 import { installOAuthCallbackBridge } from "./adapters/oauth-callback.js";
 import { createClientHandlers } from "./client/handlers.js";
 import { ClientSession } from "./client/session.js";
@@ -24,17 +25,17 @@ import type { VoiceController } from "./controllers/voice.js";
 import { formatStageMessage } from "../shared/stage-error.js";
 import previewInput from "../assets/moss-preview-greeting.pcm";
 
-export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, storedPreferences: string, writePreferences: (json: string) => void) {
+export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, storedPreferences: string, writePreferences: (json: string) => void, ports: NativeHostPorts) {
   const preferences = new PreferenceStore(storedPreferences, writePreferences);
-  installFetch();
-  installWebSocket();
+  installFetch(ports.fetch);
+  installWebSocket(ports.websocket);
   const oauthCallback = installOAuthCallbackBridge();
   const runtime = await openRuntime(host, vault, url => publish({ type: "oauth.authorization", url }));
   // The realtime SDK reads Web APIs while evaluating its module. Node compatibility
   // installs those globals before this lazy module is evaluated in QuickJS.
   const { platformAudio, VoiceController } = await import("./controllers/voice.js");
-  const motion = platformMotion();
-  const camera = platformDeviceCamera();
+  const motion = platformMotion(ports.motion);
+  const camera = platformDeviceCamera(ports.deviceCamera);
   // 原生端口先按后台态挂载，随后由 lifecycle 依据实际前后台状态显式开启。
   runtime.plugins.setDeviceCameraForegroundActive(false);
   runtime.plugins.setDeviceMotionForegroundActive(false);
@@ -42,7 +43,7 @@ export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, 
   runtime.plugins.setForegroundActive(false);
   runtime.plugins.attachNativeDeviceCamera(camera, { useSampleStream: Boolean(camera?.openSample) });
   runtime.plugins.attachNativeDeviceMotion(motion, { useSampleStream: Boolean(motion?.startSample) });
-  runtime.plugins.attachNativeLanRoom(platformLanRoom());
+  runtime.plugins.attachNativeLanRoom(platformLanRoom(ports.lanRoom));
   let session: ClientSession | undefined;
   let faceActive = false;
   let faceMotion = false;
@@ -77,10 +78,10 @@ export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, 
     if (event.type === "models.catalog") voice?.refreshCredentials(event.credentialProviderId);
     if (event.type === "models.authorization") voice?.setForeground(appActive && Boolean(session?.isAttached()), signingIn());
   });
-  const xiaomiCamera = platformXiaomiCamera();
+  const xiaomiCamera = platformXiaomiCamera(ports.xiaomiCamera);
   const home = new HomeController(runtime, view => publish({ type: "home.state", view }), () => {
     voice?.setForeground(appActive && Boolean(session?.isAttached()), signingIn());
-  }, xiaomiCamera);
+  }, xiaomiCamera, ports.miotLogin);
   let locale: AppLocale = "zh-CN";
   let pluginAuthorizing = false;
   function signingIn() { return Boolean(models.snapshot()?.running || home.snapshot().signingIn || home.snapshot().video.signingIn || pluginAuthorizing); }
@@ -89,8 +90,9 @@ export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, 
     console.error(JSON.stringify(projectRuntimeFailure(stage, error, text => runtime.redactSecrets(text))));
   }
 
-  const audio = platformAudio();
+  const audio = platformAudio(ports.audio);
   if (audio) voice = new VoiceController({ runtime, audio, vault, foregroundTask: foregroundTasks, preferences: () => preferences.snapshot(), signingIn,
+    connect: createWebSocketConnector(ports.websocket),
     previewInput: async () => previewInput,
     report: reportError,
     onExpressionChange: () => setFacePresence(foregroundTasks.hasTextTask()),
@@ -106,7 +108,7 @@ export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, 
     pluginAuthorizing = active;
     voice?.setForeground(appActive && Boolean(session?.isAttached()), signingIn());
   }, reportError);
-  const schedules = await openScheduleController(runtime, view => publish({ type: "schedule.state", view }), reportError);
+  const schedules = await openScheduleController(runtime, view => publish({ type: "schedule.state", view }), reportError, ports.schedule);
   const unsubscribeSchedule = runtime.schedule.subscribeActivity(event => {
     if (event.notificationError) reportError("schedule.notification", event.notificationError);
     const messages = locale === "en-US" ? extraEn : extraZh;

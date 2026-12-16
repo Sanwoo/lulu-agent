@@ -1,13 +1,8 @@
 import type { CameraFrame, NativeCamera } from "../../business/capabilities/camera.js";
+import type { HostXiaomiCameraPort } from "../native-ports.js";
 
-declare const __lulu_xiaomi_camera: {
-  send(command: string): Promise<string>;
-  request(command: string): string;
-} | undefined;
-
-export function platformXiaomiCamera(): NativeCamera | undefined {
-  if (typeof __lulu_xiaomi_camera === "undefined") return undefined;
-  const port = __lulu_xiaomi_camera;
+export function platformXiaomiCamera(port?: HostXiaomiCameraPort | null): NativeCamera | undefined {
+  if (!port) return undefined;
   const send = (command: object) => port.send(JSON.stringify(command));
   // 取消、关闭等命令走同步 request，必须在调用返回前送达原生侧，避免资源继续占用。
   const request = (command: object) => port.request(JSON.stringify(command));

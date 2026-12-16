@@ -3,7 +3,7 @@ use node_compat::Bridge;
 use rquickjs::{
     AsyncContext, AsyncRuntime, Ctx, Error, Exception, Function, Module, Object, Persistent,
     Promise, Value,
-    prelude::{Async, Coerced, Rest, This},
+    prelude::{Coerced, Rest, This},
 };
 use std::{cell::RefCell, collections::HashSet, io::Write, path::PathBuf, rc::Rc, time::Duration};
 use tokio::sync::{mpsc, oneshot};
@@ -51,26 +51,21 @@ pub async fn run(
                     quickjs_jit_stdlib::stream_web::init(&ctx)?;
                     install_console(&ctx, on_error.clone())?;
                     timers::install(&ctx, on_error.clone())?;
-                    crate::fetch::install(&ctx)?;
-                    crate::websocket::install(&ctx)?;
-                    crate::lan_room_port::install(&ctx)?;
-                    #[cfg(any(target_os = "ios", target_os = "android"))]
-                    {
-                        crate::audio_port::install(&ctx, &app_data)?;
-                        crate::schedule_port::install(&ctx)?;
-                        crate::login_port::install(&ctx)?;
-                        crate::motion_port::install(&ctx)?;
-                        crate::device_camera_port::install(&ctx, &app_data)?;
-                        crate::camera_port::install(&ctx, &app_data)?;
-                    }
-                    let host = bridge_object(&ctx, bridge.clone())?;
+                    let native_ports = crate::ports::install(&ctx, bridge.clone(), &app_data)?;
+                    let host: Object = native_ports.get("compat")?;
                     let vault = vault_object(&ctx, Rc::from(ports.vault))?;
                     let (module, evaluated) =
                         Module::declare(ctx.clone(), "lulu-business.mjs", bundle)?.eval()?;
                     observe(evaluated)?.into_future::<()>().await?;
                     let open: Function = module.get("openBusinessRuntime")?;
                     let save_preferences = preferences_writer(&ctx, app_data.join("storage.json"))?;
-                    let result: Promise = open.call((host, vault, preferences, save_preferences))?;
+                    let result: Promise = open.call((
+                        host,
+                        vault,
+                        preferences,
+                        save_preferences,
+                        native_ports,
+                    ))?;
                     let business: Object = observe(result)?.into_future().await?;
                     Ok((
                         Persistent::save(&ctx, business.get::<_, Function>("dispatch")?),
@@ -260,34 +255,6 @@ async fn report_unhandled_rejections(runtime: &AsyncRuntime, on_error: Rc<dyn Fn
             }
         })))
         .await;
-}
-
-fn bridge_object<'js>(ctx: &Ctx<'js>, bridge: Rc<Bridge>) -> rquickjs::Result<Object<'js>> {
-    let object = Object::new(ctx.clone())?;
-    let request = bridge.clone();
-    object.set(
-        "request",
-        Function::new(ctx.clone(), move |raw: String| request.request(&raw))?,
-    )?;
-    let begin = bridge.clone();
-    object.set(
-        "begin",
-        Function::new(
-            ctx.clone(),
-            move |ctx: Ctx<'js>, kind: String, raw: String| {
-                begin
-                    .begin(&kind, raw)
-                    .map_err(|error| Exception::throw_message(&ctx, &error))
-            },
-        )?,
-    )?;
-    let wait = bridge.clone();
-    object.set(
-        "wait",
-        Function::new(ctx.clone(), Async(move |ticket: String| wait.wait(&ticket)))?,
-    )?;
-    object.set("close", Function::new(ctx.clone(), move || bridge.close())?)?;
-    Ok(object)
 }
 
 fn vault_object<'js>(ctx: &Ctx<'js>, vault: Rc<dyn crate::Vault>) -> rquickjs::Result<Object<'js>> {

@@ -8,8 +8,7 @@ import type { NativeCamera } from "../../business/capabilities/camera.js";
 import { VideoAccount } from "../../business/home/video-account.js";
 import type { HomeControl, HomeRoomControlResult, HomeView } from "../../shared/protocol/index.js";
 import { createBareStageError } from "../../shared/stage-error.js";
-
-declare const __lulu_miot_login: ((request: string) => string) | undefined;
+import type { HostMiotLoginPort } from "../native-ports.js";
 
 /** 处理函数已完成副作用，需要走统一的面板刷新。 */
 const HOME_REFRESH = Symbol("home.command.refresh");
@@ -30,7 +29,8 @@ export class HomeController {
   private powerState?: HomePowerState;
 
   constructor(private readonly runtime: MobileRuntime, private readonly publish: (view: HomeView) => void,
-    private readonly onLogin: () => void, camera?: NativeCamera) {
+    private readonly onLogin: () => void, camera?: NativeCamera,
+    private readonly miotLogin?: HostMiotLoginPort | null) {
     this.videoAccount = new VideoAccount({ native: () => camera, language: () => this.language,
       onChange: () => this.publishVideo(), onAuthorized: () => {
         this.videoSigningIn = false;
@@ -372,19 +372,19 @@ export class HomeController {
   }
 
   private loginBrowser(): LoginBrowser {
-    if (typeof __lulu_miot_login === "undefined") {
+    const browser = this.miotLogin;
+    if (!browser) {
       throw createBareStageError({
         stage: "home.miot.browser",
         code: "ERR_MIOT_BROWSER_UNAVAILABLE",
         reason: "The native Xiaomi sign-in browser is unavailable",
       });
     }
-    const browser = __lulu_miot_login;
     return {
-      open: (authorization, redirect) => { browser(JSON.stringify({ type: "open", authorization, redirect, language: this.language })); },
-      status: () => browser('{"type":"status"}'),
-      takeCallback: () => browser('{"type":"takeCallback"}'),
-      cancel: () => { browser('{"type":"cancel"}'); },
+      open: (authorization, redirect) => { browser.request(JSON.stringify({ type: "open", authorization, redirect, language: this.language })); },
+      status: () => browser.request('{"type":"status"}'),
+      takeCallback: () => browser.request('{"type":"takeCallback"}'),
+      cancel: () => { browser.request('{"type":"cancel"}'); },
     };
   }
 }
