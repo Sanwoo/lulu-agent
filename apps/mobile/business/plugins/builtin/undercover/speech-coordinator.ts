@@ -35,6 +35,8 @@ function isNonRetryableReason(reason: string): boolean {
     reason.includes("@lulu:runtimeAllowMicrophoneAccess") ||
     reason.includes("@lulu:runtimeMicrophoneAccessUnavailable") ||
     reason.includes("@lulu:runtimeMicrophoneRequestCancelled") ||
+    reason.includes("@lulu:runtimeMicrophonePermissionDenied") ||
+    reason.includes("@lulu:runtimeMicrophonePermissionUnknown") ||
     reason.includes("Invalid API key") ||
     reason.includes("401")
   );

@@ -146,7 +146,7 @@ globalThis.LULU_ARCH = {
     },
     {
       id: "audio", x: 535, y: 274, title: "原生音频 + KWS", symbol: "mic", category: "Rust · iOS / Android", detail: "本地唤醒 / 单流采集 / 播放", path: "apps/mobile/host/src/platform/audio.rs",
-      description: "VoiceAudio 在同一硬件流中切换本地唤醒与 Realtime 采集。PCM 经有界队列送到独立 KWS 线程，sherpa-onnx 在本机识别 Hey LULU；播放队列负责双音提示与回复排空。",
+      description: "VoiceAudio 在同一硬件流中切换本地唤醒与 Realtime 采集。PCM 经有界队列送到独立 KWS 线程，sherpa-onnx 在本机识别 Hey LULU / 嘿露露；播放队列负责双音提示与回复排空。",
       files: [
         { path: "apps/mobile/host/src/platform/audio.rs", entry: "pub struct VoiceAudio", anchors: [{ label: "原生类", match: "pub struct VoiceAudio" }, { label: "KWS 工作线程", match: "struct KwsWorker" }, { label: "单流切换", match: "pub fn set_capture_mode(" }, { label: "就绪提示", match: "pub fn play_ready_cue(" }] },
         { path: "apps/mobile/host/src/platform/audio/kws.rs", entry: "pub struct KeywordSpotter" },

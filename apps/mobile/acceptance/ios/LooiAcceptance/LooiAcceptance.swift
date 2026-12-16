@@ -350,11 +350,31 @@ final class LooiAcceptance: XCTestCase {
         revealNavigation("voice", in: app)
         XCTAssertTrue(element(app, "voice-status").waitForExistence(timeout: 12), app.debugDescription)
 
-        let selected = element(app, "voice-provider-openai")
-        XCTAssertTrue(selected.waitForExistence(timeout: 8), app.debugDescription)
-        revealInBestScrollView(selected, app: app)
-        selected.tap()
-        XCTAssertTrue(waitForSelection(selected, true, app: app), app.debugDescription)
+        let provider = element(app, "voice-provider")
+        XCTAssertTrue(provider.waitForExistence(timeout: 8), app.debugDescription)
+        revealInBestScrollView(provider, app: app)
+        provider.tap()
+        let openai = element(app, "voice-provider-openai")
+        XCTAssertTrue(openai.waitForExistence(timeout: 8), app.debugDescription)
+        openai.tap()
+        let providerUpdated = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "OpenAI"), object: provider)
+        XCTAssertEqual(XCTWaiter.wait(for: [providerUpdated], timeout: 10), .completed,
+            "Selecting OpenAI did not update the voice provider. \(app.debugDescription)")
+        XCTAssertTrue(waitForElementToDisappear(openai, app: app), app.debugDescription)
+
+        let preset = element(app, "voice-preset")
+        XCTAssertTrue(preset.waitForExistence(timeout: 8), app.debugDescription)
+        revealInBestScrollView(preset, app: app)
+        preset.tap()
+        let coral = element(app, "voice-preset-openai-coral")
+        XCTAssertTrue(coral.waitForExistence(timeout: 8), app.debugDescription)
+        revealInBestScrollView(coral, app: app)
+        coral.tap()
+        let presetUpdated = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "Coral"), object: preset)
+        XCTAssertEqual(XCTWaiter.wait(for: [presetUpdated], timeout: 10), .completed,
+            "Selecting a voice preset did not update the preset row. \(app.debugDescription)")
 
         let field = element(app, "voice-endpoint")
         XCTAssertTrue(field.waitForExistence(timeout: 8), app.debugDescription)
@@ -955,7 +975,7 @@ final class LooiAcceptance: XCTestCase {
         return XCTWaiter.wait(for: [hidden], timeout: 10) == .completed
     }
 
-    /// 从首页进入管理面板。首页底部的唤醒引导是「开始对话」按钮，不能点。
+    /// 从首页进入管理面板。必须点底部 Dock 左侧的连接设置；唤醒引导只会关闭引导或进入语音页。
     private func enterManagement(_ app: XCUIApplication) {
         let settings = element(app, "connection-settings")
         XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)

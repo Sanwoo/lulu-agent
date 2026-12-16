@@ -57,18 +57,15 @@ const miotRegion = literal(...MIOT_REGIONS);
 const ptzDirection = literal("left", "right", "up", "down");
 
 const voiceControlShapes = {
-  start: shape({}),
-  restart: shape({}),
   retryWake: shape({}),
   end: shape({}),
   interrupt: shape({}),
   clear: shape({}),
-  preview: shape({ voiceId: identifier }),
+  preview: shape({ voiceId: text }),
   provider: shape({ value: identifier }),
   apiKey: shape({ value: text }),
   voiceId: shape({ value: text }),
   endpoint: shape({ value: text }),
-  wake: shape({ enabled: boolean }),
   mute: shape({ enabled: boolean }),
 } satisfies Record<VoiceControl["type"], Validator>;
 

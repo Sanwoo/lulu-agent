@@ -143,24 +143,59 @@ describe("mobile client session", () => {
     const { generation, uiSessionId } = await attach(session);
 
     await session.dispatch(JSON.stringify({
-      type: "voice.control", generation, input: { type: "start" }, action: action(uiSessionId),
+      type: "voice.control", generation, input: { type: "end" }, action: action(uiSessionId),
     }));
     assert.equal(received, 1);
     assert.equal(runtimeAction?.ui_session_id, "ui_runtime");
 
     await assert.rejects(session.dispatch(JSON.stringify({
-      type: "voice.control", generation, input: { type: "start" }, action: action("ui_other"),
+      type: "voice.control", generation, input: { type: "end" }, action: action("ui_other"),
     })), (error: unknown) => (error as { stage?: string }).stage === "client.action"
       && (error as { code?: string }).code === "ERR_STALE_UI_ACTION");
 
     await assert.rejects(session.dispatch(JSON.stringify({
-      type: "voice.control", generation, input: { type: "start" }, action: action(uiSessionId, NOW - 31_000),
+      type: "voice.control", generation, input: { type: "end" }, action: action(uiSessionId, NOW - 31_000),
     })), (error: unknown) => {
       const failure = error as Error & { stage?: string; code?: string; cause?: Error };
       return failure.stage === "client.action" && failure.code === "ERR_STALE_UI_ACTION"
         && /expired|invalid timestamps/.test(failure.cause?.message ?? "");
     });
     assert.equal(received, 1);
+  });
+
+  it("accepts a preview command with an empty voice id so the provider default applies", async () => {
+    const inputs: unknown[] = [];
+    const { session } = fixture({
+      "voice.control": command => {
+        inputs.push(command.input);
+        return null;
+      },
+    });
+    const { generation, uiSessionId } = await attach(session);
+
+    await session.dispatch(JSON.stringify({
+      type: "voice.control", generation, input: { type: "preview", voiceId: "" }, action: action(uiSessionId),
+    }));
+    assert.deepEqual(inputs, [{ type: "preview", voiceId: "" }]);
+  });
+
+  it("rejects manual voice start, restart, and wake controls", async () => {
+    let received = 0;
+    const { session } = fixture({
+      "voice.control": () => {
+        received++;
+        return null;
+      },
+    });
+    const { generation, uiSessionId } = await attach(session);
+
+    for (const input of [{ type: "start" }, { type: "restart" }, { type: "wake", enabled: true }]) {
+      await assert.rejects(session.dispatch(JSON.stringify({
+        type: "voice.control", generation, input, action: action(uiSessionId),
+      })), (error: unknown) => (error as { stage?: string }).stage === "client.command"
+        && (error as { code?: string }).code === "ERR_INVALID_MOBILE_COMMAND");
+    }
+    assert.equal(received, 0);
   });
 
   it("delivers deep-link OAuth callbacks to the bridge without a UI action", async () => {
@@ -192,7 +227,7 @@ describe("mobile client session", () => {
     const { generation } = await attach(session);
 
     await assert.rejects(session.dispatch(JSON.stringify({
-      type: "voice.control", generation, input: { type: "start" },
+      type: "voice.control", generation, input: { type: "end" },
     })), (error: unknown) => (error as { stage?: string }).stage === "client.command"
       && (error as { code?: string }).code === "ERR_UI_ACTION_REQUIRED"
       && /voice\.control/.test((error as Error).message));

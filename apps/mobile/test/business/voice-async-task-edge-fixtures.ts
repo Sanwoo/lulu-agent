@@ -35,11 +35,12 @@ export async function verifyDoubaoProtocolEdges() {
     let failNextSpeechCommit = false;
     const edgeVoice = new VoiceRuntime({
       vault: {
-        get: () => JSON.stringify({ apiKey: "edge-doubao-key", wakeEnabled: false }),
+        get: () => JSON.stringify({ apiKey: "edge-doubao-key" }),
         set: () => {},
         remove: () => {},
       },
       audio: edgeAudio.port,
+      canAutoStandby: () => false,
       connect: async () => {
         const inner = new MockVoiceSocket();
         edgeSockets.push(inner);

@@ -22,6 +22,7 @@ import { openScheduleController } from "./controllers/schedule.js";
 import { ForegroundTasks } from "./controllers/tasks.js";
 import type { VoiceController } from "./controllers/voice.js";
 import { formatStageMessage } from "../shared/stage-error.js";
+import previewInput from "../assets/moss-preview-greeting.pcm";
 
 export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, storedPreferences: string, writePreferences: (json: string) => void) {
   const preferences = new PreferenceStore(storedPreferences, writePreferences);
@@ -90,6 +91,7 @@ export async function openBusinessRuntime(host: NativeCompatHost, vault: Vault, 
 
   const audio = platformAudio();
   if (audio) voice = new VoiceController({ runtime, audio, vault, foregroundTask: foregroundTasks, preferences: () => preferences.snapshot(), signingIn,
+    previewInput: async () => previewInput,
     report: reportError,
     onExpressionChange: () => setFacePresence(foregroundTasks.hasTextTask()),
     publish: view => {

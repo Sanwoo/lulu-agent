@@ -28,7 +28,7 @@ test("providers default to their official endpoint when no override is saved", (
   const vault = createVault({ apiKey: "key", providerId: "openai" });
   const voice = new VoiceRuntime({
     vault, audio: createAudio(), connect: async () => { throw new Error("not connected"); },
-    onState: () => {}, protocol: createOpenAiRealtimeProtocol({}),
+    onState: () => {}, canAutoStandby: () => false, protocol: createOpenAiRealtimeProtocol({}),
   });
   assert.equal(voice.configuration().endpoint, "");
   assert.equal(DEFAULT_VOICE_ENDPOINTS.openai, "wss://api.openai.com/v1/realtime");
@@ -36,11 +36,11 @@ test("providers default to their official endpoint when no override is saved", (
 });
 
 test("saved endpoint is per provider and reaches the handshake", async () => {
-  const vault = createVault({ apiKeys: { openai: "key" }, providerId: "openai", wakeEnabled: false });
+  const vault = createVault({ apiKeys: { openai: "key" }, providerId: "openai" });
   const urls: string[] = [];
   const socket: VoiceSocket = { read: () => new Promise(() => {}), write: async () => {}, close: async () => {} };
   const voice = new VoiceRuntime({
-    vault, audio: createAudio(), onState: () => {},
+    vault, audio: createAudio(), onState: () => {}, canAutoStandby: () => false,
     connect: async (url) => { urls.push(url); return socket; },
   });
   voice.configureEndpoint("ws://127.0.0.1:8765/v1");
@@ -65,10 +65,10 @@ test("saved endpoint is per provider and reaches the handshake", async () => {
 });
 
 test("provider switch keeps each service's key and speaker id", () => {
-  const vault = createVault({ apiKeys: { doubao: "doubao-key" }, providerId: "doubao", wakeEnabled: false });
+  const vault = createVault({ apiKeys: { doubao: "doubao-key" }, providerId: "doubao" });
   const voice = new VoiceRuntime({
     vault, audio: createAudio(), connect: async () => { throw new Error("not connected"); },
-    onState: () => {},
+    onState: () => {}, canAutoStandby: () => false,
   });
   voice.configureVoiceId("zh_female_vv_uranus_bigtts");
   voice.selectProvider("openai");
@@ -90,7 +90,7 @@ test("endpoint overrides reject non-WebSocket URLs and credentials", () => {
   const vault = createVault({ apiKey: "key", providerId: "openai" });
   const voice = new VoiceRuntime({
     vault, audio: createAudio(), connect: async () => { throw new Error("not connected"); },
-    onState: () => {}, protocol: createOpenAiRealtimeProtocol({}),
+    onState: () => {}, canAutoStandby: () => false, protocol: createOpenAiRealtimeProtocol({}),
   });
   assert.throws(() => voice.configureEndpoint("https://api.openai.com/v1/realtime"));
   assert.throws(() => voice.configureEndpoint("wss://user:pass@example.com/v1"));

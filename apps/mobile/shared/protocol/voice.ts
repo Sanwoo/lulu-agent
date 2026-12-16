@@ -14,10 +14,19 @@ export interface VoiceConfigurationSnapshot {
   configuredProviders: Record<string, boolean>;
 }
 
+export type VoiceMicrophonePermission =
+  | "granted"
+  | "denied"
+  | "undetermined"
+  | "cancelled"
+  | "unavailable"
+  | "unknown";
+
 export interface VoiceState {
   phase: "idle" | "standby" | "permission" | "connecting" | "listening" | "speaking" | "error";
   muted: boolean;
-  wakeEnabled: boolean;
+  microphonePermission: VoiceMicrophonePermission;
+  microphonePermissionPending: boolean;
   wakeNeedsConfiguration?: boolean;
   transcript: string;
   userTranscript?: string;
@@ -32,10 +41,10 @@ export interface VoiceView {
 }
 
 export type VoiceControl =
-  | { type: "start" | "restart" | "retryWake" | "end" | "interrupt" | "clear" }
+  | { type: "retryWake" | "end" | "interrupt" | "clear" }
   | { type: "preview"; voiceId: string }
   | { type: "provider" | "apiKey" | "voiceId" | "endpoint"; value: string }
-  | { type: "wake" | "mute"; enabled: boolean };
+  | { type: "mute"; enabled: boolean };
 
 export type VoiceCommand =
   | { type: "voice.presence"; space: "face" | "voice" | "other"; language: AppLocale }

@@ -128,9 +128,10 @@ function createRuntimeHarness(quiet?: { value: boolean }) {
   const sockets: MockSocket[] = [];
   const runtime = new VoiceRuntime({
     vault: memoryVault({
-      voice: JSON.stringify({ apiKey: "test-voice-key", wakeEnabled: false }),
+      voice: JSON.stringify({ apiKey: "test-voice-key" }),
     }),
     audio: createAudio(),
+    canAutoStandby: () => false,
     connect: async () => {
       const socket = new MockSocket();
       sockets.push(socket);

@@ -57,7 +57,7 @@ test("VoiceRuntime enforces real-time 3-point quiet-hours suppression across 22:
 
   const vault = createMemoryVault({
     model: JSON.stringify({ credentials: { openai: { type: "api_key", key: "k" } } }),
-    voice: JSON.stringify({ providerId: "openai", wakeEnabled: false }),
+    voice: JSON.stringify({ providerId: "openai" }),
   });
 
   let clearCount = 0;
@@ -90,6 +90,7 @@ test("VoiceRuntime enforces real-time 3-point quiet-hours suppression across 22:
   const voice = new VoiceRuntime({
     vault,
     audio,
+    canAutoStandby: () => false,
     protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),
     connect: async () => {
       const sock = new QuietTestSocket();

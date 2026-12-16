@@ -1,5 +1,9 @@
 # 当前待办
 
+## 语音唤醒固定与麦克风权限
+
+- [ ] 重新构建 iOS/Android 原生包并在真机验证：仅 `Hey LULU` / `嘿露露` 触发本地唤醒；麦克风权限拒绝 → 系统设置开启 → 返回自动恢复本地待机；iOS 麦克风权限说明文案生效。
+
 ## Expo / React Native 迁移
 
 - [ ] 当前 `.env` 只有 `ANDROID_HOME`、`ANDROID_NDK_HOME`、`JAVA_HOME`，真实模型、语音、家居 OAuth 与摄像头链路没有可用授权凭据；先完成可在本机验证的宿主、UI、构建和协议回放。
@@ -81,7 +85,7 @@
 
 ## LULU 专属机械音色
 
-- [ ] 试听 `assets/voice/lulu-warm-mechanical-reference.wav` 后确定声线；在豆包音色设计或声音复刻中生成专属 Speaker ID，填入 App「语音 → 豆包输出音色」。当前 `DOUBAO_API_KEY` 请求 Seed Audio 1.0 返回 `403 resource not granted`。
+- [ ] 试听 `assets/voice/lulu-warm-mechanical-reference.wav` 后确定声线；在豆包音色设计或声音复刻中生成专属 Speaker ID，加入内置音色预设列表（`apps/mobile/ui/management/models/doubao-voices.ts`）后在 App「语音 → 音色」选择。自定义 Speaker ID 输入已下线。当前 `DOUBAO_API_KEY` 请求 Seed Audio 1.0 返回 `403 resource not granted`。
 
 ## iOS 模拟器语音回灌（2026-11-08）
 
@@ -95,8 +99,8 @@
   - [x] 跨端原生库链接与模型资产打包管线：iOS 真机/模拟器静态链接、Android 三架构动态库注入和 16 KB 对齐、模型内嵌与沙盒释放。
   - [x] Rust 原生音频层：中英双语 KWS、专用推理线程、单流切换、就绪提示音与播放排空状态。
   - [x] `VoiceRuntime`：本地待机、Duplex 多轮与 12 秒静默自动休眠。
-  - [x] 首屏和语音管理空间：唤醒开关、状态文案与前后台/米家登录生命周期联动。
-  - [ ] 用 Mac 麦克风在 iOS 模拟器分别说出 Hey LULU、嘿露露、你好露露，记录唤醒准确率和误唤醒情况；Hey LULU 已验证命中并进入 LIVE 连接，其余口令待测。
+  - [x] 首屏和语音管理空间：固定唤醒词提示、状态文案、麦克风权限提示，以及有 Key 时按前后台/登录态自动进入或停止本地待机。
+  - [ ] 用 Mac 麦克风在 iOS 模拟器分别说出 Hey LULU、嘿露露，记录唤醒准确率和误唤醒情况；Hey LULU 已验证命中并进入 LIVE 连接，嘿露露待测。
   - [ ] 用真实豆包 Duplex 凭证验证唤醒后的多轮播报、长句不误休眠与 12 秒静默回待机。阻塞在 Key：需在控制台 › API Key 管理 取 Key 并开通「豆包端到端实时语音大模型」，协议与端点已按官方全双工文档核对一致，握手被拒时回执会带 `45000010`／`X-Tt-Logid`。
   - [ ] 用真实 OpenAI Realtime 凭证验证多轮、打断播放进度、工具续说与 Langfuse 中的完整 Voice → Agent Trace；当前已覆盖协议、运行时和追踪集成测试。
   - [x] Android API 34 模拟器首次麦克风授权、KWS 加载、单流切换与提示音探针通过；三 ABI APK 已构建并通过 16 KB 对齐验证。

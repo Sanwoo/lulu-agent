@@ -23,6 +23,8 @@ export function LiveVoiceButton({ voice, motion, token, label, action }: {
 }) {
   const { phase, muted } = voice.state;
   const level = useVoiceLevel();
+  const live = voiceIsLive(voice.state);
+  if (!live) return null;
   const listening = phase === "listening";
   const speaking = phase === "speaking";
   const connecting = phase === "connecting";
@@ -33,7 +35,7 @@ export function LiveVoiceButton({ voice, motion, token, label, action }: {
     : listening ? [height(8, 5), height(16, 2), height(12, 6), height(8, 5)] : [6, 12, 6];
   const color = token(connecting ? "warning" : animated ? "verified" : listening ? "stage-muted" : "eye-core");
   return <Pressable testID="live-voice" accessibilityRole="button" accessibilityLabel={label}
-    accessibilityState={{ selected: voiceIsLive(voice.state) }} onPress={action} style={({ pressed }) => [styles.button, pressed && styles.pressed, {
+    accessibilityState={{ selected: live }} onPress={action} style={({ pressed }) => [styles.button, pressed && styles.pressed, {
       backgroundColor: token(animated ? "live-active-bg" : "stage-pill-bg"),
       borderColor: token(connecting ? "warning" : animated ? "verified" : "stage-pill-border"),
     }]}>

@@ -111,6 +111,6 @@ export function useStartupConnection(
       onCleanup();
       void mounted?.detach().catch(error => console.error(describeHostError(error)));
     };
-  }, [attempt, showNotice]);
+  }, [attempt, showNotice, onCleanup]);
   return { state, setState, activity };
 }

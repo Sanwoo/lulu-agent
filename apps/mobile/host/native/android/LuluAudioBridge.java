@@ -54,9 +54,10 @@ public final class LuluAudioBridge {
     public static String voicePermission() {
         if (instance == null) return "unavailable";
         if (Build.VERSION.SDK_INT < 23) return "granted";
+        // 权限状态只反映系统授权结果；窗口失焦（通知栏、系统弹窗等）不能伪装成 undetermined，
+        // 否则 UI 会误报未授权并启动权限轮询。
         if (instance.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            final Activity owner = activity.get();
-            return owner != null && owner.hasWindowFocus() ? "granted" : "undetermined";
+            return "granted";
         }
         if (permissionPending) return "undetermined";
         if (permissionCancelled) return "cancelled";

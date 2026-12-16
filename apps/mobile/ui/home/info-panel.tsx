@@ -33,7 +33,7 @@ export function InfoPanel({ token, clock, date, status, detail, last, labels, wa
         <Pressable testID={wakeGuide.testID} accessibilityRole="button" accessibilityLabel={wakeGuide.label}
           onPress={wakeGuide.onPress} style={({ pressed }) => [styles.infoGuide, pressed && styles.pressed]}>
           <WakeWave color={token("eye-core")} />
-          <Text numberOfLines={1} style={[styles.infoGuideText, { color: token("stage-muted") }]}>{wakeGuide.text}</Text>
+          <Text numberOfLines={2} style={[styles.infoGuideText, { color: token("stage-muted") }]}>{wakeGuide.text}</Text>
         </Pressable>
       ) : null}
     </View>

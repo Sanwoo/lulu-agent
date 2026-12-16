@@ -35,6 +35,7 @@ export async function verifyWakeRuntime() {
     let wakeStartFailure: Error | undefined;
     let wakeAttempts = 0;
     let wakeWord = "", muted = false, playback = 0, starts = 0, stops = 0, cues = 0;
+    let autoStandby = true;
     const audio: VoiceAudioPort = {
       beginWake: () => 0, startWake: async () => {
         wakeAttempts++;
@@ -65,11 +66,15 @@ export async function verifyWakeRuntime() {
       vault: { get: (key) => saved.get(key) ?? "", set: (key, value) => { saved.set(key, value); }, remove: (key) => { saved.delete(key); } },
       audio,
       connect: async () => { const socket = new SocketFixture(); sockets.push(socket); return socket; },
+      canAutoStandby: () => autoStandby,
       onState: () => {}, requestTask: async () => "done", cancelTask: () => {},
     });
-    check(voice.snapshot().wakeEnabled === true, "saved config without wakeEnabled did not default to true");
-    await voice.enterStandby();
-    check(voice.snapshot().phase === "standby" && starts === 1, "local wake did not start");
+    check(voice.snapshot().phase === "idle" && voice.snapshot().microphonePermission === "granted",
+      "runtime did not expose an idle granted-permission snapshot");
+    // 有语音 Key 且麦克风权限正常时，无需手动开启 LIVE 即自动进入本地唤醒待机。
+    voice.refreshCredentials();
+    await wait(25);
+    check(voice.snapshot().phase === "standby" && starts === 1, "configured voice did not automatically enter local standby");
     wakeWord = "Hey_LULU";
     await wait(85);
     const first = sockets[0];
@@ -99,7 +104,7 @@ export async function verifyWakeRuntime() {
       "auto sleep did not return to unmuted local wake on same stream");
     check(first.writes.some((item) => item.type === "session.close"), "auto sleep did not close session");
 
-    wakeWord = "你好露露";
+    wakeWord = "嘿露露";
     await wait(85);
     const second = sockets[1];
     second.push({ type: "session.created" });
@@ -156,21 +161,27 @@ export async function verifyWakeRuntime() {
     await wait(35);
     recovered.push(null);
     await wait(45);
-    check(voice.snapshot().phase === "standby" && !voice.snapshot().error &&
-      starts === initialStarts + 1, "a network failure did not reuse healthy audio for standby");
+    check(voice.snapshot().phase === "error" && voice.snapshot().error.includes("websocket.read"),
+      "a network failure was hidden by automatic standby instead of surfacing its error");
+    await voice.enterStandby();
+    check(voice.snapshot().phase === "standby" && !voice.snapshot().error,
+      "explicit retry after a network failure did not rebuild local standby");
 
+    const focusLossStarts = Number(starts);
     state = "error";
     audioError = "AUDIOFOCUS_LOSS_TRANSIENT";
     wakeFocus = "waiting";
     await wait(85);
-    voice.setWakeEnabled(false);
+    autoStandby = false;
     wakeFocus = "ready";
     await wait(280);
-    check(state === "idle" && starts === initialStarts + 1,
-      "late focus gain reopened the microphone after wake was disabled");
-
+    check(state === "error" && starts === focusLossStarts,
+      "late focus gain reopened the microphone while auto standby was disallowed");
+    autoStandby = true;
     wakeFocus = "";
-    voice.setWakeEnabled(true, { autoStandby: false });
+    audioError = "";
+    state = "idle";
+    voice.stop();
     await voice.enterStandby();
     state = "error";
     audioError = "AUDIOFOCUS_LOSS_TRANSIENT";
@@ -203,7 +214,6 @@ export async function verifyWakeRuntime() {
 
     voice.stop();
     ready = false;
-    voice.setWakeEnabled(true, { autoStandby: false });
     await voice.enterStandby();
     check(voice.snapshot().phase === "error" && voice.snapshot().error.includes("wake.start") &&
       voice.snapshot().error.includes("wake model ready: false") && state === "idle" && stops > 0,
@@ -214,7 +224,7 @@ export async function verifyWakeRuntime() {
     let appendEntered = false, closeWritten = false;
     const socket = new SocketFixture();
     const ordering = new VoiceRuntime({
-      vault: { get: () => JSON.stringify({ apiKey: "test-key", wakeEnabled: false }), set: () => {}, remove: () => {} },
+      vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
       audio,
       connect: async () => ({
         read: () => socket.read(),
@@ -228,6 +238,7 @@ export async function verifyWakeRuntime() {
         },
         close: () => socket.close(),
       }),
+      canAutoStandby: () => false,
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     await ordering.start();
@@ -241,43 +252,118 @@ export async function verifyWakeRuntime() {
     check(closeWritten, "session.close was not sent after PCM write");
     ordering.close();
 
+    ready = true;
     permission = "undetermined";
     let permissionRequests = 0;
+    const permissionAudio = {
+      ...audio,
+      requestPermission: () => {
+        permissionRequests++;
+        return permission;
+      },
+    };
     const permissionVoice = new VoiceRuntime({
-      vault: { get: () => JSON.stringify({ apiKey: "test-key", wakeEnabled: true }), set: () => {}, remove: () => {} },
-      audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
+      vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
+      audio: permissionAudio,
       connect: async () => new SocketFixture(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
+    check(permissionVoice.snapshot().microphonePermission === "undetermined",
+      "initial snapshot did not expose the native microphone permission");
     await permissionVoice.enterStandby();
-    check(permissionVoice.snapshot().phase === "permission" && permissionRequests === 1,
+    check(permissionVoice.snapshot().phase === "permission" &&
+      permissionVoice.snapshot().microphonePermission === "undetermined" &&
+      permissionRequests === 1,
       "first microphone request did not wait for the platform callback");
     permission = "denied";
     await wait(280);
-    check(permissionVoice.snapshot().phase === "error" && permissionRequests === 1,
-      "denied microphone permission retried the system request");
+    check(permissionVoice.snapshot().phase === "error" &&
+      permissionVoice.snapshot().microphonePermission === "denied" &&
+      permissionVoice.snapshot().error.includes("@lulu:runtimeMicrophonePermissionDenied") &&
+      permissionRequests === 1,
+      "denied microphone permission did not surface an explicit permission error");
+    permission = "granted";
+    check(permissionVoice.refreshMicrophonePermission() === "granted",
+      "permission refresh did not observe the system settings change");
+    await permissionVoice.enterStandby();
+    check(permissionVoice.snapshot().phase === "standby" &&
+      permissionVoice.snapshot().microphonePermission === "granted" &&
+      !permissionVoice.snapshot().error,
+      "granting microphone permission did not recover local standby");
     permissionVoice.close();
 
     permission = "undetermined";
+    const requestsBeforeCancelled = permissionRequests;
     const cancelledVoice = new VoiceRuntime({
-      vault: { get: () => JSON.stringify({ apiKey: "test-key", wakeEnabled: true }), set: () => {}, remove: () => {} },
+      vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
       audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
       connect: async () => new SocketFixture(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     await cancelledVoice.enterStandby();
-    cancelledVoice.setWakeEnabled(false);
-    check(cancelledVoice.snapshot().phase === "idle" && !cancelledVoice.snapshot().wakeEnabled,
-      "disabling wake during permission polling did not reset state");
-    cancelledVoice.setWakeEnabled(true, { autoStandby: false });
-    check(cancelledVoice.snapshot().phase === "idle" && cancelledVoice.snapshot().wakeEnabled,
-      "deferred wake enable started audio prematurely");
-    await cancelledVoice.enterStandby();
+    check(cancelledVoice.snapshot().phase === "permission" &&
+      permissionRequests === requestsBeforeCancelled + 1,
+      "cancelled microphone request did not wait for the platform callback");
     permission = "cancelled";
+    check(cancelledVoice.refreshMicrophonePermission() === "cancelled" &&
+      cancelledVoice.snapshot().microphonePermission === "cancelled",
+      "permission refresh did not expose a cancelled request");
     await wait(280);
-    check(cancelledVoice.snapshot().phase === "error" && permissionRequests === 3,
-      "cancelled microphone request stayed in permission polling");
+    check(cancelledVoice.snapshot().phase === "error" &&
+      cancelledVoice.snapshot().microphonePermission === "cancelled" &&
+      permissionRequests === requestsBeforeCancelled + 1,
+      "cancelled microphone request stayed in permission polling or retried");
+    await cancelledVoice.enterStandby();
+    check(permissionRequests === requestsBeforeCancelled + 1,
+      "automatic standby re-prompted a cancelled microphone permission");
+    await cancelledVoice.retryWake();
+    check(permissionRequests === requestsBeforeCancelled + 2,
+      "explicit retry did not re-request a cancelled microphone permission");
     cancelledVoice.close();
+
+    permission = "undetermined";
+    const requestsBeforePermissionStageRetry = permissionRequests;
+    const permissionStageVoice = new VoiceRuntime({
+      vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
+      audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
+      connect: async () => new SocketFixture(),
+      onState: () => {}, requestTask: async () => "", cancelTask: () => {},
+    });
+    await permissionStageVoice.enterStandby();
+    check(permissionStageVoice.snapshot().phase === "permission" &&
+      permissionRequests === requestsBeforePermissionStageRetry + 1,
+      "permission wait did not start from an undetermined request");
+    permission = "cancelled";
+    check(permissionStageVoice.refreshMicrophonePermission() === "cancelled" &&
+      permissionStageVoice.snapshot().phase === "permission",
+      "permission refresh did not expose cancelled during the wait");
+    await permissionStageVoice.retryWake();
+    check(permissionStageVoice.snapshot().phase === "error" &&
+      permissionStageVoice.snapshot().microphonePermission === "cancelled" &&
+      permissionRequests === requestsBeforePermissionStageRetry + 2,
+      "explicit retry during permission wait did not re-request a cancelled microphone permission");
+    permissionStageVoice.close();
+
+    permission = "undetermined";
+    const requestsBeforePollingRecovery = permissionRequests;
+    const pollingVoice = new VoiceRuntime({
+      vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
+      audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
+      connect: async () => new SocketFixture(),
+      onState: () => {}, requestTask: async () => "", cancelTask: () => {},
+    });
+    await pollingVoice.enterStandby();
+    check(pollingVoice.snapshot().phase === "permission" &&
+      permissionRequests === requestsBeforePollingRecovery + 1,
+      "permission polling did not wait for the first system request");
+    permission = "granted";
+    await wait(280);
+    check(pollingVoice.snapshot().phase === "standby" &&
+      pollingVoice.snapshot().microphonePermission === "granted" &&
+      !pollingVoice.snapshot().error &&
+      permissionRequests === requestsBeforePollingRecovery + 1,
+      "microphone permission grant did not automatically resume local standby");
+    pollingVoice.close();
 
     permission = "granted";
     ready = true;
@@ -309,6 +395,57 @@ export async function verifyWakeRuntime() {
     preparations[2](true);
     await closing;
     check(preparingVoice.snapshot().phase === "idle", "closed runtime resumed wake after model loading");
+
+    permission = "undetermined";
+    const requestsBeforeNoKey = permissionRequests;
+    const noKeyVoice = new VoiceRuntime({
+      vault: { get: () => "{}", set: () => {}, remove: () => {} },
+      audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
+      connect: async () => new SocketFixture(),
+      onState: () => {}, requestTask: async () => "", cancelTask: () => {},
+    });
+    await noKeyVoice.retryWake();
+    check(noKeyVoice.snapshot().phase === "idle" &&
+      noKeyVoice.snapshot().microphonePermission === "undetermined" &&
+      permissionRequests === requestsBeforeNoKey + 1,
+      "explicit permission retry without a voice key did not request microphone access");
+    permission = "granted";
+    await wait(280);
+    check(noKeyVoice.snapshot().phase === "idle" &&
+      noKeyVoice.snapshot().microphonePermission === "granted" &&
+      permissionRequests === requestsBeforeNoKey + 1,
+      "permission polling without a voice key did not update without opening standby");
+    noKeyVoice.close();
+
+    permission = "undetermined";
+    const requestsBeforeCancelledNoKey = permissionRequests;
+    let cancelledNoKeyStatusCalls = 0;
+    const cancelledNoKeyVoice = new VoiceRuntime({
+      vault: { get: () => "{}", set: () => {}, remove: () => {} },
+      audio: {
+        ...audio,
+        requestPermission: () => { permissionRequests++; return permission; },
+        status: () => { cancelledNoKeyStatusCalls++; return audio.status(); },
+      },
+      connect: async () => new SocketFixture(),
+      onState: () => {}, requestTask: async () => "", cancelTask: () => {},
+    });
+    await cancelledNoKeyVoice.retryWake();
+    check(cancelledNoKeyVoice.snapshot().phase === "idle" &&
+      cancelledNoKeyVoice.snapshot().microphonePermission === "undetermined" &&
+      permissionRequests === requestsBeforeCancelledNoKey + 1,
+      "permission retry without a voice key did not wait for the platform callback");
+    permission = "cancelled";
+    await wait(280);
+    const statusCallsAfterCancel = cancelledNoKeyStatusCalls;
+    check(cancelledNoKeyVoice.snapshot().phase === "idle" &&
+      cancelledNoKeyVoice.snapshot().microphonePermission === "cancelled" &&
+      permissionRequests === requestsBeforeCancelledNoKey + 1,
+      "cancelled microphone permission without a voice key did not stop polling");
+    await wait(600);
+    check(cancelledNoKeyStatusCalls === statusCallsAfterCancel,
+      "cancelled microphone permission without a voice key kept polling native status");
+    cancelledNoKeyVoice.close();
   } finally {
     Date.now = originalNow;
     globalThis.setTimeout = originalTimeout;

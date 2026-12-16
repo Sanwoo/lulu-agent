@@ -4,32 +4,45 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import { VOICE_PROVIDERS, defaultVoiceIdForProvider, voicePresetsForProvider } from "../models/doubao-voices";
 import type { VoiceControl, VoiceView } from "../../../shared/protocol";
 import { describeHostError, type BusinessClient } from "../../client";
-import { Action, Field, PageHeader, SpacePanels, type SpaceTheme, Toggle } from "../controls";
+import { Action, Field, PageHeader, SelectRow, SpacePanels, type SpaceTheme } from "../controls";
 import { createTranslator } from "../../../shared/i18n/messages";
 import { RADIUS } from "../../radius";
 import { useVoiceLevel } from "../../voice-level";
 import { voiceIsLive, voiceStatus } from "../../voice-status";
+import {
+  canPreviewVoice,
+  canRetryVoiceWake,
+  visibleVoiceRuntimeError,
+  voicePermissionNotice,
+} from "./voice-permission";
 
-export function VoiceSpace({ token, labels, translate, voice, client, wide }: SpaceTheme & {
-  voice: VoiceView; client: BusinessClient; wide: boolean;
+export function VoiceSpace({ token, labels, translate, voice, client, wide, visible }: SpaceTheme & {
+  voice: VoiceView; client: BusinessClient; wide: boolean; visible: boolean;
 }) {
   const { state, configuration } = voice;
   const level = useVoiceLevel();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [drafts, setDrafts] = useState<Record<string, { key?: string; voice?: string; endpoint?: string }>>({});
+  const [drafts, setDrafts] = useState<Record<string, { key?: string; endpoint?: string }>>({});
   const provider = configuration.providerId;
   const currentDraft = drafts[provider];
   const key = currentDraft?.key ?? "";
-  const voiceId = currentDraft?.voice ?? configuration.voiceId;
   const endpoint = currentDraft?.endpoint ?? configuration.endpoint;
   const color = token("foreground");
   const muted = token("muted-foreground");
   const live = voiceIsLive(state);
   const previewing = live && state.purpose === "preview";
+  const permission = state.microphonePermission;
+  const permissionNotice = voicePermissionNotice(permission, state.microphonePermissionPending);
+  const runtimeError = visibleVoiceRuntimeError(state);
   const t = createTranslator(translate);
+  const presets = voicePresetsForProvider(provider);
+  const defaultVoiceId = defaultVoiceIdForProvider(provider);
+  // 未保存音色时把默认音色视为当前选择，界面不会出现“空选项”。
+  const selectedVoiceId = configuration.voiceId.trim() || defaultVoiceId;
+  const selectedPreset = presets.find(preset => preset.id === selectedVoiceId);
 
-  function updateDraft(patch: { key?: string; voice?: string; endpoint?: string }) {
+  function updateDraft(patch: { key?: string; endpoint?: string }) {
     setDrafts(previous => ({ ...previous, [provider]: { ...previous[provider], ...patch } }));
   }
 
@@ -42,7 +55,6 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide }: Sp
     try {
       await client.voice(input);
       if (input.type === "apiKey") updateDraft({ key: "" });
-      if (input.type === "voiceId") updateDraft({ voice: undefined });
       if (input.type === "endpoint") updateDraft({ endpoint: undefined });
     } catch (failure) { setError(describeHostError(failure)); }
     if (savingCredential) setSaving(false);
@@ -61,38 +73,51 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide }: Sp
           ))}
         </View>
         <Text testID="voice-status" accessibilityLiveRegion="polite" style={{ color }}>{previewing ? t("voicePreviewingStatus") : voiceStatus(state, labels)}</Text>
-        <View style={styles.actions}>
-          <Action testID="voice-start" token={token} label={live ? labels.endLiveVoice : labels.startLiveVoice} primary
-            onPress={() => void apply({ type: live ? "end" : "start" })} disabled={saving || !configuration.hasKey} />
-          {live && !previewing ? <>
+        {permissionNotice ? (
+          <View testID="voice-permission-notice" style={styles.notice}>
+            <Text selectable style={{ color }}>{t(permissionNotice.messageKey)}</Text>
+            {permissionNotice.showDeniedHint ? <Text selectable style={{ color: muted }}>{t("voiceMicPermissionDeniedHint")}</Text> : null}
+            {permissionNotice.showRequestAction ? (
+              <Action testID="voice-request-permission" token={token} label={t("voiceRequestMicrophonePermission")}
+                onPress={() => void apply({ type: "retryWake" })}
+                disabled={saving || permissionNotice.requestActionDisabled} />
+            ) : null}
+            {permissionNotice.showSettingsAction ? (
+              <Action testID="voice-open-settings" token={token} label={t("voiceOpenSystemSettings")}
+                onPress={() => { void Linking.openSettings().catch(failure => setError(describeHostError(failure))); }} />
+            ) : null}
+          </View>
+        ) : null}
+        <Text testID="voice-wake-words" style={{ color: muted }}>{t("voiceWakeWords")}</Text>
+        {live && !previewing ? (
+          <View style={styles.actions}>
+            <Action testID="voice-end" token={token} label={labels.endLiveVoice} primary
+              onPress={() => void apply({ type: "end" })} disabled={saving} />
             <Action token={token} label={state.muted ? labels.unmute : labels.muteMicrophone}
               onPress={() => void apply({ type: "mute", enabled: !state.muted })} />
             <Action token={token} label={labels.interruptPlayback} disabled={state.phase !== "speaking"}
               onPress={() => void apply({ type: "interrupt" })} />
-            <Action token={token} label={t("runtimeStartVoiceAgain")} onPress={() => void apply({ type: "restart" })} />
-          </> : null}
-        </View>
-        {error || state.error ? <Text testID="voice-error" selectable accessibilityLiveRegion="polite" style={{ color }}>{error || translate(state.error)}</Text> : null}
-        {state.phase === "error" && state.wakeEnabled && configuration.hasKey && !state.wakeNeedsConfiguration
+          </View>
+        ) : null}
+        {error || runtimeError ? <Text testID="voice-error" selectable accessibilityLiveRegion="polite" style={{ color }}>{error || translate(runtimeError)}</Text> : null}
+        {canRetryVoiceWake(state, configuration.hasKey)
           ? <Action token={token} label={t("voiceRetryWake")} onPress={() => void apply({ type: "retryWake" })} /> : null}
         {state.userTranscript || state.transcript ? <View style={styles.content}>
           <Text accessibilityRole="header" style={{ color }}>{labels.liveTranscript}</Text>
           {state.userTranscript ? <Text selectable style={{ color: muted }}>{state.userTranscript}</Text> : null}
           {state.transcript ? <Text selectable style={{ color }}>{state.transcript}</Text> : null}
         </View> : null}
-        <View style={styles.row}>
-          <Text style={{ color }}>Hey LULU</Text>
-          <Toggle token={token} testID="voice-wake" accessibilityLabel={state.wakeEnabled ? labels.disableHeyLuluWakeup : labels.enableHeyLuluWakeup}
-            value={state.wakeEnabled} onValueChange={enabled => void apply({ type: "wake", enabled })} />
-        </View>
       </>
       <>
         <Text accessibilityRole="header" style={[styles.title, { color }]}>{t("voiceServiceConfiguration")}</Text>
-        <View style={styles.actions}>
-          {VOICE_PROVIDERS.map(option => <Action key={option.id} testID={`voice-provider-${option.id}`} token={token}
-            label={translate(option.label)} selected={option.id === provider} disabled={saving}
-            onPress={() => void apply({ type: "provider", value: option.id })} />)}
-        </View>
+        <SelectRow token={token} testID="voice-provider" label={t("voiceProvider")}
+          value={translate(configuration.providerLabel)} selectedId={provider} visible={visible} disabled={saving}
+          options={VOICE_PROVIDERS.map(option => ({
+            id: option.id, label: translate(option.label), testID: `voice-provider-${option.id}`,
+          }))}
+          onSelect={nextProvider => {
+            if (nextProvider !== provider) void apply({ type: "provider", value: nextProvider });
+          }} />
         <Field testID="voice-key" token={token} label={labels.liveVoiceCredentials} secureTextEntry value={key}
           editable={!saving} onChangeText={value => updateDraft({ key: value })}
           returnKeyType="done" onSubmitEditing={() => { if (key.trim()) void apply({ type: "apiKey", value: key }); }}
@@ -118,20 +143,16 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide }: Sp
           {configuration.endpoint ? <Action testID="voice-reset-endpoint" token={token} label={labels.resetToDefault} disabled={saving}
             onPress={() => void apply({ type: "endpoint", value: "" })} /> : null}
         </View>
-        <Field testID="voice-speaker-id" token={token} mono label={labels.speakerId} value={voiceId} editable={!saving}
-          onChangeText={value => updateDraft({ voice: value })} placeholder={defaultVoiceIdForProvider(provider)}
-          returnKeyType="done" onSubmitEditing={() => { if (voiceId !== configuration.voiceId) void apply({ type: "voiceId", value: voiceId }); }} />
+        <SelectRow token={token} testID="voice-preset" label={t("voicePreset")}
+          value={selectedPreset ? t(selectedPreset.name) : selectedVoiceId}
+          selectedId={selectedVoiceId} visible={visible} disabled={saving}
+          options={presets.map(preset => ({
+            id: preset.id, label: t(preset.name), testID: `voice-preset-${provider}-${preset.id}`,
+          }))}
+          onSelect={presetId => void apply({ type: "voiceId", value: presetId })} />
         <View style={styles.actions}>
-          <Action token={token} label={labels.saveSpeakerId} disabled={saving || voiceId === configuration.voiceId}
-            onPress={() => void apply({ type: "voiceId", value: voiceId })} />
-          <Action token={token} label={labels.resetToDefault} disabled={saving} onPress={() => void apply({ type: "voiceId", value: "" })} />
           <Action testID="voice-preview" token={token} label={t(previewing ? "voiceStopPreview" : live ? "voiceEndAndPreview" : "voicePreviewBtn")}
-            disabled={saving || !configuration.hasKey} onPress={() => void apply(previewing ? { type: "end" } : { type: "preview", voiceId })} />
-        </View>
-        <View style={styles.actions}>
-          {voicePresetsForProvider(provider).map(preset => <Action key={preset.id} token={token} label={t(preset.name)}
-            disabled={saving} selected={preset.id === (voiceId || defaultVoiceIdForProvider(provider))}
-            onPress={() => updateDraft({ voice: preset.id })} />)}
+            disabled={saving || !canPreviewVoice(configuration.hasKey)} onPress={() => void apply(previewing ? { type: "end" } : { type: "preview", voiceId: selectedVoiceId })} />
         </View>
       </>
       </SpacePanels>
@@ -142,10 +163,10 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide }: Sp
 const styles = StyleSheet.create({
   page: { flex: 1, gap: 12 },
   content: { gap: 8 }, title: { ...TEXT.sectionTitle },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  notice: { gap: 8 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   wave: { minHeight: 80, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
-  // 320pt 高的紧凑机首屏要放下「开启 LIVE 语音」，波形压到 48。
+  // 320pt 高的紧凑机首屏要放下状态与操作，波形压到 48。
   compactWave: { minHeight: 48 },
   bar: { borderRadius: RADIUS.pill, width: 6 },
 });

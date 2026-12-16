@@ -20,8 +20,10 @@ Options:
 Prerequisites:
   pnpm dev:android:device "<ADB_SERIAL>"  (installs the current Release APK first)
   The device must be unlocked and awake, with screen timeout disabled or stay-awake enabled.
-  The app must be on the default home screen with no active plugin stage and no configured voice API key:
-  tapping live-voice then enters the voice page through openVoice(), which is the measured path.
+  The app must be on the default home screen with no active plugin stage, running task, expanded compose controls,
+  or configured voice API key (otherwise automatic wake standby can prompt for microphone access or add KWS load):
+  the script discovers connection-settings on the home screen and nav-voice after opening management, then measures
+  home → settings → voice → home navigation through those cached coordinates.
 `;
 
 const { values, positionals } = parseArgs({
@@ -345,7 +347,7 @@ function ensureDeviceAwake(): void {
 
 interface Point { x: number; y: number }
 interface ScreenSize { width: number; height: number }
-interface Controls { settings: Point; voice: Point; screen: ScreenSize }
+interface Controls { settings: Point; voiceNav: Point; screen: ScreenSize }
 
 const BOUNDS_PATTERN = /bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/;
 
@@ -377,7 +379,7 @@ function pointInBounds(point: Point, bounds: [number, number, number, number]): 
   return point.x >= bounds[0] && point.x <= bounds[2] && point.y >= bounds[1] && point.y <= bounds[3];
 }
 
-function discoverControls(): Controls {
+function dumpUiHierarchy(): { tags: string[]; rootBounds: [number, number, number, number] } {
   const dumpPath = "/sdcard/lulu-perf-window.xml";
   shell(`rm -f ${dumpPath}`);
   let completed = false;
@@ -389,21 +391,8 @@ function discoverControls(): Controls {
     const tags = xml.match(/<node\b[^>]*>/g) ?? [];
     const rootBounds = tags[0] ? parseBounds(tags[0]) : undefined;
     if (!rootBounds) throw new Error("Could not determine the UI hierarchy screen bounds.");
-    const screen = { width: rootBounds[2] - rootBounds[0], height: rootBounds[3] - rootBounds[1] };
-    const settings = findNodeCenter(tags, "connection-settings");
-    const voice = findNodeCenter(tags, "live-voice");
-    if (!settings || !voice) {
-      const missing = [!settings && "connection-settings", !voice && "live-voice"].filter(Boolean).join(", ");
-      throw new Error(`Could not find home control(s) ${missing} in the UI hierarchy. Ensure the app is on the default home screen with no active plugin stage, running task, expanded compose controls, or voice API key configured.`);
-    }
-    if (!pointInBounds(settings, rootBounds) || !pointInBounds(voice, rootBounds)) {
-      throw new Error(`Home control coordinates fall outside the screen bounds: settings=${settings.x},${settings.y} voice=${voice.x},${voice.y}.`);
-    }
-    if (screen.width <= screen.height) {
-      throw new Error(`Expected landscape UI, got ${screen.width}x${screen.height}.`);
-    }
     completed = true;
-    return { settings, voice, screen };
+    return { tags, rootBounds };
   } catch (error) {
     primaryError = error;
     throw error;
@@ -417,6 +406,39 @@ function discoverControls(): Controls {
       throw new Error(`${primaryMessage}\nDevice temporary file cleanup failed: ${cleanupMessage}`, { cause: primaryError });
     }
   }
+}
+
+function requireControl(tags: string[], testID: string, rootBounds: [number, number, number, number], hint: string): Point {
+  const point = findNodeCenter(tags, testID);
+  if (!point) throw new Error(`Could not find control ${testID} in the UI hierarchy. ${hint}`);
+  if (!pointInBounds(point, rootBounds)) {
+    throw new Error(`Control ${testID} coordinates fall outside the screen bounds: ${point.x},${point.y}.`);
+  }
+  return point;
+}
+
+function discoverControls(): Controls {
+  launchApp();
+  sleep(settleMs);
+  const home = dumpUiHierarchy();
+  const settings = requireControl(home.tags, "connection-settings", home.rootBounds,
+    "Ensure the app is on the default home screen with no active plugin stage, running task, expanded compose controls, or configured voice API key.");
+  const screen = { width: home.rootBounds[2] - home.rootBounds[0], height: home.rootBounds[3] - home.rootBounds[1] };
+  if (screen.width <= screen.height) {
+    throw new Error(`Expected landscape UI, got ${screen.width}x${screen.height}.`);
+  }
+  shell(`input tap ${settings.x} ${settings.y}`);
+  waitForLogEvent(events => {
+    const drop = events.find(event => event.kind === "drop");
+    if (drop) throw new Error(`Navigation probe reported a dropped marker: ${drop.detail}`);
+    return events.find(event => event.kind === "end"
+      && event.seq === 1 && event.navKind === "enter_management" && event.state === "manage:settings");
+  }, "end seq=1 kind=enter_management state=manage:settings", 5_000);
+  sleep(stepMs);
+  const management = dumpUiHierarchy();
+  const voiceNav = requireControl(management.tags, "nav-voice", management.rootBounds,
+    "Ensure the voice runtime is available and the management space finished opening from connection-settings.");
+  return { settings, voiceNav, screen };
 }
 
 interface PerfEvent {
@@ -485,7 +507,7 @@ function waitForLogEvent(predicate: (events: PerfEvent[]) => PerfEvent | undefin
   throw new Error(`Timed out waiting for ${description}`);
 }
 
-type StepAction = "tap-settings" | "tap-voice" | "back";
+type StepAction = "tap-settings" | "tap-voice-nav" | "back";
 
 interface ExpectedStep {
   action: StepAction;
@@ -496,12 +518,12 @@ interface ExpectedStep {
 
 const STEPS: readonly ExpectedStep[] = [
   { action: "tap-settings", seq: 1, navKind: "enter_management", state: "manage:settings" },
-  { action: "back", seq: 2, navKind: "back_home", state: "home" },
-  { action: "tap-settings", seq: 3, navKind: "enter_management", state: "manage:settings" },
-  { action: "back", seq: 4, navKind: "back_home", state: "home" },
-  { action: "tap-voice", seq: 5, navKind: "enter_voice", state: "manage:voice" },
-  { action: "back", seq: 6, navKind: "back_home", state: "home" },
-  { action: "tap-voice", seq: 7, navKind: "enter_voice", state: "manage:voice" },
+  { action: "tap-voice-nav", seq: 2, navKind: "switch_space", state: "manage:voice" },
+  { action: "back", seq: 3, navKind: "back_home", state: "home" },
+  { action: "tap-settings", seq: 4, navKind: "enter_management", state: "manage:settings" },
+  { action: "back", seq: 5, navKind: "back_home", state: "home" },
+  { action: "tap-settings", seq: 6, navKind: "enter_management", state: "manage:settings" },
+  { action: "tap-voice-nav", seq: 7, navKind: "switch_space", state: "manage:voice" },
   { action: "back", seq: 8, navKind: "back_home", state: "home" },
 ];
 
@@ -513,11 +535,11 @@ interface GroupDefinition {
 
 const GROUPS = [
   { path: "首次进入管理空间（设置页）", status: "首次（每轮新进程，页面首次挂载）", seqs: [1] },
-  { path: "再次进入管理空间", status: "热页（同进程页面复用）", seqs: [3] },
-  { path: "首次进入语音页（首页语音按钮）", status: "首次（同进程冷页，页面首次挂载）", seqs: [5] },
+  { path: "再次进入管理空间", status: "热页（同进程页面复用，每轮 2 次）", seqs: [4, 6] },
+  { path: "首次进入语音页（管理页导航）", status: "首次（同进程冷页，页面首次挂载）", seqs: [2] },
   { path: "再次进入语音页", status: "热页（同进程页面复用）", seqs: [7] },
-  { path: "返回桌宠首页（从管理空间）", status: "辅助（每轮 2 次）", seqs: [2, 4] },
-  { path: "返回桌宠首页（从语音页）", status: "辅助（每轮 2 次）", seqs: [6, 8] },
+  { path: "返回桌宠首页（从管理空间）", status: "辅助（每轮 1 次）", seqs: [5] },
+  { path: "返回桌宠首页（从语音页）", status: "辅助（每轮 2 次）", seqs: [3, 8] },
 ] as const satisfies readonly GroupDefinition[];
 
 interface DurationSample {
@@ -528,7 +550,6 @@ interface DurationSample {
 interface RunResult {
   log: string;
   durations: DurationSample[];
-  controls: Controls;
 }
 
 function launchApp(): number {
@@ -543,15 +564,14 @@ function launchApp(): number {
   return ready.pid;
 }
 
-function executeRun(controls?: Controls): RunResult {
+function executeRun(controls: Controls): RunResult {
   const runPid = launchApp();
   sleep(settleMs);
-  const resolvedControls = controls ?? discoverControls();
   for (const step of STEPS) {
     if (step.action === "tap-settings") {
-      shell(`input tap ${resolvedControls.settings.x} ${resolvedControls.settings.y}`);
-    } else if (step.action === "tap-voice") {
-      shell(`input tap ${resolvedControls.voice.x} ${resolvedControls.voice.y}`);
+      shell(`input tap ${controls.settings.x} ${controls.settings.y}`);
+    } else if (step.action === "tap-voice-nav") {
+      shell(`input tap ${controls.voiceNav.x} ${controls.voiceNav.y}`);
     } else {
       shell("input keyevent 4");
     }
@@ -597,7 +617,7 @@ function executeRun(controls?: Controls): RunResult {
     }
     durations.push({ seq: step.seq, ms: end.ms });
   }
-  return { log, durations, controls: resolvedControls };
+  return { log, durations };
 }
 
 function appendLogSection(logPath: string, section: string, content: string): void {
@@ -654,6 +674,7 @@ function codePath(path: string): string {
 const startedAt = new Date();
 const metadata = readMetadata();
 ensureDeviceAwake();
+const controls = discoverControls();
 const batteryBefore = readBattery();
 const deviceSlug = slug(`${metadata.manufacturer}-${metadata.model}`);
 const runId = `${fileStamp(startedAt)}-${deviceSlug}`;
@@ -664,7 +685,6 @@ writeFileSync(logPath, `# ${runId}\n# ${formatDateTime(startedAt)}\n\n`);
 
 const totalRuns = warmup + runs;
 const maxAttempts = totalRuns + Math.max(5, Math.ceil(totalRuns * 0.2));
-let controls: Controls | undefined;
 const samples: DurationSample[][] = [];
 let failedAttempts = 0;
 let consecutiveFailures = 0;
@@ -678,7 +698,6 @@ while (collected < totalRuns && attempts < maxAttempts) {
   attempts += 1;
   try {
     const result = executeRun(controls);
-    controls = result.controls;
     consecutiveFailures = 0;
     collected += 1;
     if (collected <= warmup) {
@@ -736,13 +755,13 @@ const markdown = `# Lulu 导航提交阶段测量记录（${label}）
 - 测量时间：${formatDateTime(startedAt)} ～ ${formatDateTime(endedAt)}
 - 设备：${label}（${metadata.manufacturer} ${metadata.model}，设备代号 ${metadata.device}）
 - 系统：Android ${metadata.androidVersion}（SDK ${metadata.sdk}）${metadata.miOsVersion ? `，${metadata.miOsVersion.startsWith("OS") ? `HyperOS ${metadata.miOsVersion}` : metadata.miOsVersion}` : ""}${metadata.miUiVersion ? `（${metadata.miUiVersion}）` : ""}，build ${metadata.incremental}
-- 屏幕：物理尺寸 ${metadata.physicalSize}，${metadata.density} dpi，应用横屏界面 ${controls?.screen.width}×${controls?.screen.height}
+- 屏幕：物理尺寸 ${metadata.physicalSize}，${metadata.density} dpi，应用横屏界面 ${controls.screen.width}×${controls.screen.height}
 - 安装包：\`${BUNDLE}\` ${metadata.packageInfo.versionName}（versionCode ${metadata.packageInfo.versionCode}），${metadata.packageInfo.primaryCpuAbi}，SHA-256 \`${metadata.packageInfo.apkSha256}\`
 - 源码：git \`${metadata.git.ref}\`${metadata.git.dirty === null ? `（工作区状态未知${metadata.git.note ? `：${metadata.git.note}` : ""}）` : metadata.git.dirty ? "（工作区有未提交改动）" : ""}
 - 环境条件：亮度 ${metadata.brightness}，动画缩放 ${metadata.animationScales.window}/${metadata.animationScales.transition}/${metadata.animationScales.animator}
 - 电量/温度：开始 ${batteryBefore.level}% / ${batteryBefore.temperatureC.toFixed(1)}°C${powerLabel(batteryBefore)}；结束 ${batteryAfter.level}% / ${batteryAfter.temperatureC.toFixed(1)}°C${powerLabel(batteryAfter)}
-- 样本：${runs} 轮有效运行（首次/再次路径每路径 ${runs} 个样本，返回首页每类 ${runs * 2} 个样本）；预热 ${warmup} 轮已丢弃；失败尝试 ${failedAttempts} 次；每次运行独立进程（force-stop 后冷启动）
-- 流程：每次启动等待 \`PERF ready\` 后静置 ${settleMs}ms，步骤间隔 ${stepMs}ms；首次成功尝试从 \`uiautomator dump\` 读取 \`connection-settings\` / \`live-voice\` 节点坐标并缓存复用于各轮
+- 样本：${runs} 轮有效运行（各路径 n 见结果表）；预热 ${warmup} 轮已丢弃；失败尝试 ${failedAttempts} 次；每次运行独立进程（force-stop 后冷启动）
+- 流程：每次启动等待 \`PERF ready\` 后静置 ${settleMs}ms，步骤间隔 ${stepMs}ms；测量开始前先冷启动一次探测进程，从首页 \`uiautomator dump\` 读取 \`connection-settings\` 坐标，点开管理空间后读取 \`nav-voice\` 坐标并缓存复用于各轮
 - 口径与统计方法：[性能测量记录](${readmeLink})
 
 ## 结果（ms）

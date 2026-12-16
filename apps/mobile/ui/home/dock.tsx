@@ -11,12 +11,12 @@ import { WakeBars } from "./stage-controls";
  * 底部通栏输入槽。
  *
  * 一条 76pt 高的横条承载全部日常入口，取代原来「右上三圆钮 + 底部居中胶囊」：
- * 左端是设置、中间是输入、右端是 LIVE（有任务时变成停止）。
- * 每个可点元素都撑到 44×44，圆钮画 34 但热区 44。
+ * 左端是设置、中间是输入、右端仅在 LIVE 会话进行中显示结束/打断控制（有任务时变成停止）。
+ * 待机不提供手动开启语音的入口。每个可点元素都撑到 44×44，圆钮画 34 但热区 44。
  */
-export function Dock({ compose, draft, runningTask, pending, live, hasVoice, token, labels, inset,
+export function Dock({ compose, draft, runningTask, pending, live, speaking, hasVoice, token, labels, inset,
   onToggleCompose, onDraft, onSend, onFollowUp, onCloseCompose, onVoice, onStop, canStop, onSettings }: {
-  compose: boolean; draft: string; runningTask?: string; pending: boolean; live: boolean; hasVoice: boolean;
+  compose: boolean; draft: string; runningTask?: string; pending: boolean; live: boolean; speaking: boolean; hasVoice: boolean;
   token: TokenResolver; labels: Labels; inset: number;
   onToggleCompose: () => void; onDraft: (value: string) => void; onSend: () => void; onFollowUp: () => void; onCloseCompose: () => void;
   onVoice: () => void; onStop: () => void; canStop: boolean; onSettings: () => void;
@@ -74,8 +74,9 @@ export function Dock({ compose, draft, runningTask, pending, live, hasVoice, tok
             onPress={onStop} style={[styles.dockAction, { backgroundColor: accent }]}>
             <Canvas style={styles.dockGlyph} pointerEvents="none"><Path path={stopPath} color={accentInk} strokeWidth={1.8} style="stroke" strokeCap="round" /></Canvas>
           </Pressable>
-        ) : hasVoice ? (
-          <Pressable testID="live-voice" accessibilityRole="button" accessibilityLabel={labels.startLiveVoice}
+        ) : hasVoice && live ? (
+          <Pressable testID="live-voice" accessibilityRole="button"
+            accessibilityLabel={speaking ? labels.interruptPlayback : labels.endLiveVoice}
             accessibilityState={{ selected: live }} onPress={onVoice}
             style={({ pressed }) => [styles.dockAction, { backgroundColor: accent, opacity: pressed ? 0.78 : 1 }]}>
             <Canvas style={styles.dockGlyph} pointerEvents="none"><Path path={micPath} color={accentInk} strokeWidth={1.8} style="stroke" strokeCap="round" strokeJoin="round" /></Canvas>

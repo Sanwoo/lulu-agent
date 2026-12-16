@@ -8,7 +8,7 @@ export type { VoiceConfigurationSnapshot } from "../../shared/protocol/voice.js"
 
 /**
  * Owns cross-session voice credential persistence, model-vault API key fallback,
- * speaker ID validation, and wake preference storage.
+ * and speaker ID validation.
  */
 export class VoiceCredentialStore {
   private apiKeys: Record<string, string> = {};
@@ -16,7 +16,6 @@ export class VoiceCredentialStore {
   private voiceIds: Record<string, string> = {};
   private endpoints: Record<string, string> = {};
   private selectedProvider = "";
-  private wake = true;
   readonly corruptOnLoad: boolean;
 
   constructor(private readonly vault: Vault) {
@@ -47,17 +46,12 @@ export class VoiceCredentialStore {
         if (typeof config.providerId === "string") {
           this.selectedProvider = config.providerId.trim();
         }
-        this.wake = config.wakeEnabled !== false;
       }
     } catch {
       // 不覆盖损坏数据；由上层显示可修复的配置错误，而不是静默重置凭据。
       corrupt = true;
     }
     this.corruptOnLoad = corrupt;
-  }
-
-  get wakeEnabled(): boolean {
-    return this.wake;
   }
 
   get selectedProviderId(): string {
@@ -198,11 +192,6 @@ export class VoiceCredentialStore {
     this.save(true);
   }
 
-  setWakeEnabled(enabled: boolean): void {
-    this.wake = enabled;
-    this.save();
-  }
-
   private save(requireVault = false): void {
     try {
       this.vault.set(
@@ -210,7 +199,6 @@ export class VoiceCredentialStore {
         JSON.stringify({
           ...(this.apiKeys.doubao ? { apiKey: this.apiKeys.doubao } : {}),
           apiKeys: this.apiKeys,
-          wakeEnabled: this.wake,
           ...(this.selectedVoiceId ? { voiceId: this.selectedVoiceId } : {}),
           ...(Object.keys(this.voiceIds).length > 0 ? { voiceIds: this.voiceIds } : {}),
           ...(Object.keys(this.endpoints).length > 0 ? { endpoints: this.endpoints } : {}),

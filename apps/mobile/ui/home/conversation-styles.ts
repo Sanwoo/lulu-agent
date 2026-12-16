@@ -75,7 +75,7 @@ export const styles = StyleSheet.create({
   lastTag: { fontSize: 12, letterSpacing: 0 },
   lastText: { flex: 1, fontSize: 15 },
   infoGuide: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, marginTop: "auto" },
-  infoGuideText: { flexShrink: 1, fontSize: 12 },
+  infoGuideText: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
 
   // ── 底部通栏输入槽 ──────────────────────────────────────────────
   dockIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

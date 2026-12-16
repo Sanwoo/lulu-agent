@@ -144,7 +144,7 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
           </Page> : null}
           {snapshot.voice && (spaceVisible("voice") || visited.voice) ? (
             <Page visible={spaceVisible("voice")}>
-              <VoiceSpace {...{ token, labels, translate, wide, client }} voice={snapshot.voice} />
+              <VoiceSpace {...{ token, labels, translate, wide, client }} voice={snapshot.voice} visible={spaceVisible("voice")} />
             </Page>
           ) : null}
           {spaceVisible("tasks") || visited.tasks ? (

@@ -117,7 +117,7 @@ function createVoiceHarness(nowRef: { value: Date }) {
 
   const slots = new Map<string, string>([
     ["model", JSON.stringify({ credentials: { openai: { type: "api_key", key: "openai-voice-key" } } })],
-    ["voice", JSON.stringify({ providerId: "openai", wakeEnabled: false })],
+    ["voice", JSON.stringify({ providerId: "openai" })],
   ]);
   const vault = {
     get: (key: string) => slots.get(key) ?? "",
@@ -169,6 +169,7 @@ function createVoiceHarness(nowRef: { value: Date }) {
   const voice = new VoiceRuntime({
     vault,
     audio,
+    canAutoStandby: () => false,
     protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),
     connect: async () => {
       const socket = new MockVoiceSocket();

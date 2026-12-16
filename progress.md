@@ -1,3 +1,19 @@
+# 唤醒词语音入口与麦克风权限
+
+- [x] KWS 关键词固定为 `Hey LULU` / `嘿露露`，清理“你好露露”模拟用例
+- [x] 协议、命令校验、控制器、运行时移除手动 `start` / `restart` / `wake` 与 `wakeEnabled` 持久化
+- [x] 有语音 Key 且位于桌宠主页/语音页时自动待机；会话结束、焦点恢复、配置保存与前台恢复自动重建待机
+- [x] `microphonePermission` 快照同步；语音页权限提示、授权与系统设置入口；主页引导按 Key/权限切换并进入语音页
+- [x] 移除语音页、主页 Dock 与插件舞台的手动 LIVE 开启入口，保留会话中结束/静音/打断与试听
+- [x] 下线语音页自定义 Speaker ID 输入，音色仅从内置预设选择；已保存的自定义 ID 仍按原值显示
+- [x] 更新 i18n、`DESIGN.md` 与 `NSMicrophoneUsageDescription`
+- [x] 取消授权后仅保留显式重试入口，不再自动重复弹窗；补齐 Controller 生命周期与主页引导/语音权限纯逻辑测试
+- [x] 试听已解除麦克风权限依赖；live start 权限等待自动恢复；权限请求进行中禁止重复弹窗
+- [x] 独立 review 修复：会话失败保留错误态、前台/空间切换不抢占 live 权限等待、离开待机刷新权限快照、语音页权限文案去重并补 Controller/纯逻辑测试
+- [x] 二轮 review 加固：权限等待保护只依赖代际、仅在空闲/权限态错误时自动重建待机、主页引导仅豁免权限文案、iOS 权限挂起标记复位、补网络错误保留测试
+- [x] `pnpm --filter @lulu/mobile typecheck`、`test:business`（248）、`test:ui`（9）、`cargo check --locked --manifest-path apps/mobile/host/Cargo.toml`、`node --import tsx packages/node-compat/test/verify-voice-runtime.ts`
+- [ ] 重新构建 iOS/Android 原生包并在真机验证 KWS 仅 `Hey LULU` / `嘿露露` 触发、权限拒绝→系统设置开启→返回恢复及权限说明文案生效
+
 # 全仓清理与重构
 
 ## Marketplace 安装链路去留

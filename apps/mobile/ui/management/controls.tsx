@@ -145,19 +145,20 @@ export function Field({ label, token, mono, onFocus, onBlur, style, ...input }: 
  */
 export type SelectOption<T extends string = string> = { id: T; label: string; testID?: string };
 
-export function SelectRow<T extends string>({ label, value, selectedId, options, onSelect, token, testID, visible = true }: {
+export function SelectRow<T extends string>({ label, value, selectedId, options, onSelect, token, testID, visible = true, disabled }: {
   label: string; value: string; selectedId: T;
   options: readonly SelectOption<T>[]; onSelect: (id: T) => void;
-  token: TokenResolver; testID?: string; visible?: boolean;
+  token: TokenResolver; testID?: string; visible?: boolean; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!visible) setOpen(false); }, [visible]);
   return (
     <>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label}
-        accessibilityValue={{ text: value }} accessibilityState={{ expanded: open }}
+      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
+        accessibilityValue={{ text: value }} accessibilityState={{ expanded: open, disabled }}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.selectRow, { borderColor: token("border") }, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.selectRow, { borderColor: token("border") },
+          { opacity: disabled ? 0.48 : pressed ? 0.74 : 1 }]}>
         <Text numberOfLines={1} style={[styles.selectLabel, { color: token("foreground") }]}>{label}</Text>
         <Text numberOfLines={1} style={[styles.selectValue, { color: token("muted-foreground") }]}>{value}</Text>
         <View style={[styles.chevron, { borderColor: token("muted-foreground") }]} />

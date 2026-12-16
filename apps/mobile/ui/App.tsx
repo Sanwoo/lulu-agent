@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -96,16 +96,22 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reportedStageFailure = useRef<string | undefined>(undefined);
-  const showNotice = (message: string) => {
+  const showNotice = useCallback((message: string) => {
     if (noticeTimer.current !== undefined) clearTimeout(noticeTimer.current);
     setNotice(message);
     noticeTimer.current = setTimeout(() => setNotice(""), 3200);
-  };
-  const { state, setState, activity } = useStartupConnection(attempt, showNotice, () => {
+  }, []);
+  const onCleanup = useCallback(() => {
     if (noticeTimer.current !== undefined) clearTimeout(noticeTimer.current);
-  });
+  }, []);
+  const { state, setState, activity } = useStartupConnection(attempt, showNotice, onCleanup);
   const navigationState = useRef({ manage, space });
-  navigationState.current = { manage, space };
+  // 导航状态与同步判定用的 ref 必须一起更新，避免事件回调读到过期的导航目标。
+  const applyNavigation = useCallback((next: { manage: boolean; space: ManagementSpace }) => {
+    navigationState.current = next;
+    setManage(next.manage);
+    setSpace(next.space);
+  }, []);
   const navigate = (
     kind: string,
     target: { manage: false } | { manage: true; space: ManagementSpace },
@@ -113,12 +119,14 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
   ) => {
     const current = navigationState.current;
     const unchanged = target.manage ? current.manage && current.space === target.space : !current.manage;
-    if (!unchanged) beginNavigation(kind, target);
-    update?.();
     if (!unchanged) {
-      setManage(target.manage);
-      if (target.manage) setSpace(target.space);
+      beginNavigation(kind, target);
+      applyNavigation({
+        manage: target.manage,
+        space: target.manage ? target.space : current.space,
+      });
     }
+    update?.();
   };
   const home = () => navigate("back_home", { manage: false });
   const selectSpace = (target: ManagementSpace) => navigate("switch_space", { manage: true, space: target });
@@ -179,8 +187,8 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
       .catch(error => showNotice(describeHostError(error)));
   };
   useEffect(() => {
-    if (readyStageOwner) setManage(false);
-  }, [readyStageOwner]);
+    if (readyStageOwner) applyNavigation({ manage: false, space: navigationState.current.space });
+  }, [applyNavigation, readyStageOwner]);
   useEffect(() => {
     if (!client || !failedStage) return;
     const { stage: failed, failure } = failedStage;
@@ -225,11 +233,10 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
     if (consumedScheduleEvent.current !== scheduleEvent) {
       consumedScheduleEvent.current = scheduleEvent;
       setFocusSchedule({ id: scheduleRuleId, event: scheduleEvent });
-      setSpace("schedules");
-      setManage(true);
+      applyNavigation({ manage: true, space: "schedules" });
     }
     void client.clearScheduleFocus(scheduleEvent).catch(error => console.error(describeHostError(error)));
-  }, [client, scheduleRuleId, scheduleEvent]);
+  }, [applyNavigation, client, scheduleRuleId, scheduleEvent]);
   useEffect(() => {
     if (!client) return;
     // App 在前台收到系统 deep link，桥接到 QuickJS 内等待中的 OAuth 回调。

@@ -12,7 +12,7 @@ mod mobile {
     const ENCODER: &str = "encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx";
     const DECODER: &str = "decoder-epoch-13-avg-2-chunk-16-left-64.onnx";
     const JOINER: &str = "joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx";
-    const KEYWORDS: &str = "HH EY1 L UW1 L UW1 @Hey_LULU :1.5 #0.25\nl ù l ù @嘿露露 :1.5 #0.25\nn ǐ h ǎo l ù l ù @你好露露 :1.5 #0.25\n";
+    const KEYWORDS: &str = "HH EY1 L UW1 L UW1 @Hey_LULU :1.5 #0.25\nl ù l ù @嘿露露 :1.5 #0.25\n";
     static MODEL_INSTALL: Mutex<()> = Mutex::new(());
 
     #[repr(C)]

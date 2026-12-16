@@ -1,12 +1,11 @@
 import type { AppLocale } from "../../shared/i18n/messages.js";
 import { randomUUID } from "node:crypto";
 import type { UserActionRef } from "@lulu/contracts";
-import previewInput from "../../assets/moss-preview-greeting.pcm";
 import type { MobileRuntime } from "../../business/application.js";
 import type { Vault } from "../../business/vault.js";
 import { VoiceRuntime, VoiceExpressionOverlay, VoiceTaskCoordinator } from "../../business/voice/index.js";
 import type { FaceExpression } from "@lulu/runtime/face";
-import type { VoiceAudioPort } from "../../business/voice/types.js";
+import type { VoiceAudioPort, VoiceSocket } from "../../business/voice/types.js";
 import type { VoiceControl, VoiceView } from "../../shared/protocol/index.js";
 import type { AppPreferences } from "../../shared/preferences.js";
 import type { ForegroundTasks } from "./tasks.js";
@@ -44,6 +43,8 @@ export class VoiceController {
     runtime: MobileRuntime; audio: VoiceAudioPort; vault: Vault; foregroundTask: ForegroundTasks;
     preferences: () => AppPreferences; publish: (view: VoiceView) => void;
     publishLevel: (level: number) => void; signingIn: () => boolean;
+    previewInput: () => Promise<Uint8Array>;
+    connect?: (url: string, options: { headers: Record<string, string>; signal?: AbortSignal }) => Promise<VoiceSocket>;
     onExpressionChange: (expression: FaceExpression | null) => void;
     report: (stage: string, error: unknown) => void;
   }) {
@@ -99,8 +100,8 @@ export class VoiceController {
     });
     this.expression = new VoiceExpressionOverlay(options.onExpressionChange);
     this.voice = new VoiceRuntime({
-      vault, audio, connect: connectWebSocket, tracer: runtime.tracer,
-      previewInput: async () => previewInput,
+      vault, audio, connect: options.connect ?? connectWebSocket, tracer: runtime.tracer,
+      previewInput: options.previewInput,
       defaultLanguage: () => this.language,
       conversationId: () => runtime.agent.voiceConversationId(),
       conversationStore: runtime.voiceConversations,
@@ -175,9 +176,7 @@ export class VoiceController {
       });
     }
     switch (input.type) {
-      case "start": await this.voice.start(); break;
-      case "restart": await this.voice.restartSession(); break;
-      case "retryWake": await this.voice.enterStandby(); break;
+      case "retryWake": await this.voice.retryWake(); break;
       case "end": this.voice.endSession(); break;
       case "interrupt": this.voice.interrupt(); break;
       case "preview": await this.voice.preview({ voiceId: input.voiceId }); break;
@@ -186,7 +185,6 @@ export class VoiceController {
       case "voiceId": this.voice.configureVoiceId(input.value); break;
       case "endpoint": this.voice.configureEndpoint(input.value); break;
       case "clear": this.voice.clearCredentials(); break;
-      case "wake": this.voice.setWakeEnabled(input.enabled); break;
       case "mute": this.voice.mute(input.enabled); break;
     }
     this.configuration = this.voice.configuration();
@@ -211,9 +209,17 @@ export class VoiceController {
     if (!this.foreground || signingIn || this.space === "other") {
       this.voice.stopStandby();
       if (this.voice.snapshot().phase !== "idle") this.voice.stop();
-    } else if (this.space === "face" && this.voice.snapshot().purpose === "preview") {
+      return;
+    }
+    if (this.space === "face" && this.voice.snapshot().purpose === "preview") {
       this.voice.endSession();
-    } else if (this.voice.snapshot().wakeEnabled && this.voice.snapshot().phase === "idle") {
+      return;
+    }
+    const current = this.voice.snapshot();
+    if (["standby", "connecting", "listening", "speaking"].includes(current.phase)) return;
+    this.voice.refreshMicrophonePermission();
+    // 只有空闲、已授权的权限等待或纯权限态错误才自动重建待机；真实失败保持可见等待显式重试。
+    if (this.voice.shouldAutoEnterStandby()) {
       void this.voice.enterStandby();
     }
   }

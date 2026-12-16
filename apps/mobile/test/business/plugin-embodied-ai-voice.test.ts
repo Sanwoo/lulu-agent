@@ -258,6 +258,7 @@ test("VoiceRuntime & createVoiceTools enforce Fail-Closed tool guards, plugin co
     vault,
     protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),
     audio,
+    canAutoStandby: () => false,
     connect: async () => socket,
     onState: () => {},
     initialPluginContext: () => "[Plugin:tabletop Persona]\nYou are the Tabletop Referee.",

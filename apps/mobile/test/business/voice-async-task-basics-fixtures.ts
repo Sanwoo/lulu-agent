@@ -23,8 +23,9 @@ export async function verifyReconnectedVoiceHistory() {
         protocol, tracer,
         conversationId: () => window.current(),
         onConversationActivity: () => window.touch(),
-        vault: { get: () => JSON.stringify({ apiKey: "test", apiKeys: { openai: "test" }, wakeEnabled: false }), set: () => {}, remove: () => {} },
+        vault: { get: () => JSON.stringify({ apiKey: "test", apiKeys: { openai: "test" } }), set: () => {}, remove: () => {} },
         audio: audio.port,
+        canAutoStandby: () => false,
         connect: async () => { const socket = new MockVoiceSocket(); sockets.push(socket); return socket; },
         onState: () => {},
       });

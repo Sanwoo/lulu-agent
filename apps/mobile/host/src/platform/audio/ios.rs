@@ -18,6 +18,7 @@ use std::{
 };
 
 static SESSION_RESTORE: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+static PERMISSION_REQUEST_PENDING: AtomicBool = AtomicBool::new(false);
 
 #[link(name = "AVFoundation", kind = "framework")]
 unsafe extern "C" {
@@ -55,17 +56,22 @@ fn audio_failure(stage: &str, error: Option<&AnyObject>) -> String {
 
 pub fn permission() -> String {
     let Ok(session) = session() else {
+        PERMISSION_REQUEST_PENDING.store(false, Ordering::Release);
         return "unavailable".into();
     };
     // AVAudioSessionRecordPermission values are four-character constants.
     let value: usize = unsafe { msg_send![&session, recordPermission] };
-    match value {
+    let permission = match value {
         0x67726e74 => "granted",
         0x64656e79 => "denied",
         0x756e6474 => "undetermined",
         _ => "unknown",
+    };
+    // 系统若提前改变权限而未回调 completion，权限查询结果已足以释放挂起标记。
+    if permission != "undetermined" {
+        PERMISSION_REQUEST_PENDING.store(false, Ordering::Release);
     }
-    .into()
+    permission.into()
 }
 
 pub fn request_permission() -> Result<String, String> {
@@ -82,7 +88,13 @@ pub fn request_permission() -> Result<String, String> {
         }
         let session = session()?;
         if permission() == "undetermined" {
-            let completion = RcBlock::new(move |_granted: objc2::runtime::Bool| {});
+            // 与 Android permissionPending 对齐：系统弹窗未返回前不重复提交授权请求。
+            if PERMISSION_REQUEST_PENDING.swap(true, Ordering::AcqRel) {
+                return Ok("undetermined".into());
+            }
+            let completion = RcBlock::new(move |_granted: objc2::runtime::Bool| {
+                PERMISSION_REQUEST_PENDING.store(false, Ordering::Release);
+            });
             let _: () = msg_send![&session, requestRecordPermission: &*completion];
         }
     }

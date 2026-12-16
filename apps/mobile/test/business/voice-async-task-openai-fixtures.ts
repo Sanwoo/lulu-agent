@@ -11,7 +11,7 @@ import { MockVoiceSocket, check, createMockAudio } from "../helpers/voice-async.
 export async function verifyOpenAiAsyncTasks() {
   // 3. OpenAI Realtime: acknowledgement, interaction notices, speech gating, and cancellation.
   const openAiSlots = new Map<string, string>([
-    ["voice", JSON.stringify({ apiKeys: { openai: "sk-test-openai" }, wakeEnabled: false })],
+    ["voice", JSON.stringify({ apiKeys: { openai: "sk-test-openai" } })],
   ]);
   const openAiVault = {
     get: (key: string) => openAiSlots.get(key) ?? "",
@@ -51,6 +51,7 @@ export async function verifyOpenAiAsyncTasks() {
   openAiVoice = new VoiceRuntime({
     vault: openAiVault,
     audio: openAiAudio.port,
+    canAutoStandby: () => false,
     protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),
     connect: async () => {
       const socket = new MockVoiceSocket();

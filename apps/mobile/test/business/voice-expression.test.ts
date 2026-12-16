@@ -23,7 +23,7 @@ function createAudio(): VoiceAudioPort {
 
 function createVault() {
   const slots = new Map<string, string>([
-    ["voice", JSON.stringify({ apiKeys: { openai: "key" }, providerId: "openai", wakeEnabled: false })],
+    ["voice", JSON.stringify({ apiKeys: { openai: "key" }, providerId: "openai" })],
   ]);
   return {
     slots,
@@ -112,7 +112,7 @@ test("realtime session registers the expression tool and clears overlays on stop
   const socket = new Socket();
   const voice = new VoiceRuntime({
     vault: createVault(), audio: createAudio(), protocol: createOpenAiRealtimeProtocol({}),
-    expression: overlay,
+    expression: overlay, canAutoStandby: () => false,
     connect: async () => socket, onState: () => {},
   });
   await voice.start();

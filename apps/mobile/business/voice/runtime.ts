@@ -18,10 +18,24 @@ import type {
   VoiceRuntimeOptions,
   VoiceState,
 } from "./types.js";
+import type { VoiceMicrophonePermission } from "../../shared/protocol/voice.js";
 import { formatMessage } from "../../shared/i18n/messages.js";
 
 const STANDBY_POLL_MS = 60;
 const PERMISSION_POLL_MS = 250;
+
+function normalizeMicrophonePermission(value: string): VoiceMicrophonePermission {
+  switch (value) {
+    case "granted":
+    case "denied":
+    case "undetermined":
+    case "cancelled":
+    case "unavailable":
+      return value;
+    default:
+      return "unknown";
+  }
+}
 
 /**
  * Foreground voice supervisor: coordinates microphone permission, local KWS
@@ -46,7 +60,10 @@ export class VoiceRuntime {
   // 每次启动/停止 standby 都递增；旧异步启动完成时据此自行失效。
   private standbyGeneration = 0;
   private standbyPreparing?: number;
+  // live start 等待麦克风授权时使用的代际；待机不得抢占这条等待。
+  private livePermissionWaitGeneration?: number;
   private suppressAutoStandbyPrompt = false;
+  private permissionRequestPending = false;
   private sessionOpenedForBroadcast = false;
   // 插件临时监听只对打开它的会话有效；旧监听结束时不能改动新会话状态。
   private pluginListening?: { session: LiveVoiceSession; deadlineMs: number };
@@ -64,7 +81,8 @@ export class VoiceRuntime {
     this.state = {
       phase: this.credentials.corruptOnLoad ? "error" : "idle",
       muted: false,
-      wakeEnabled: this.credentials.wakeEnabled,
+      microphonePermission: normalizeMicrophonePermission(options.audio.status().permission),
+      microphonePermissionPending: false,
       transcript: "",
       error: this.credentials.corruptOnLoad
         ? formatMessage("runtimeVoiceCredentialsUnavailableConfigureThemAgain")
@@ -88,6 +106,40 @@ export class VoiceRuntime {
       : base;
   }
 
+  /** Explicit retry from the UI: request microphone access, then restore local standby when configured. */
+  async retryWake(): Promise<void> {
+    this.suppressAutoStandbyPrompt = false;
+    if (!this.credentials.resolveApiKey(this.protocol.providerId)) {
+      this.promptMicrophonePermission();
+      return;
+    }
+    await this.enterStandby({ promptCancelled: true });
+  }
+
+  /** Re-reads the native permission for snapshots without disturbing standby polling. */
+  refreshMicrophonePermission(): VoiceMicrophonePermission {
+    const permission = this.readMicrophonePermission();
+    this.publishPermission(permission);
+    return permission;
+  }
+
+  /** Foreground/space reconciliation may only rebuild standby when no real failure would be hidden. */
+  shouldAutoEnterStandby(): boolean {
+    const { phase, microphonePermission, error } = this.state;
+    if (phase === "idle") return true;
+    if (phase === "permission") return microphonePermission === "granted";
+    if (phase !== "error" || microphonePermission !== "granted") return false;
+    return error === this.microphonePermissionError("cancelled") ||
+      error === this.microphonePermissionError("denied") ||
+      error === this.microphonePermissionError("unknown") ||
+      error === this.microphonePermissionError("unavailable");
+  }
+
+  private readMicrophonePermission(): VoiceMicrophonePermission {
+    if (this.closed) return this.state.microphonePermission;
+    return normalizeMicrophonePermission(this.options.audio.status().permission);
+  }
+
   selectProvider(providerId: string): VoiceConfigurationSnapshot {
     if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
     this.suppressAutoStandbyPrompt = false;
@@ -96,10 +148,8 @@ export class VoiceRuntime {
     this.publish({ wakeNeedsConfiguration: false });
     // 旧 protocol 的连接仍可能继续发声；切换后统一停止再按条件重建。
     this.stop();
-    if (
-      this.state.wakeEnabled &&
-      this.credentials.resolveApiKey(this.protocol.providerId)
-    ) {
+    this.refreshMicrophonePermission();
+    if (this.credentials.resolveApiKey(this.protocol.providerId)) {
       void this.enterStandby();
     }
     return this.configuration();
@@ -112,12 +162,12 @@ export class VoiceRuntime {
       this.stop();
     }
     const configuration = this.configuration();
+    this.refreshMicrophonePermission();
     if (!configuration.hasKey && !["idle", "error"].includes(this.state.phase)) {
       this.stop();
     } else if (
       autoStandby &&
       configuration.hasKey &&
-      this.state.wakeEnabled &&
       ["idle", "error"].includes(this.state.phase)
     ) {
       void this.enterStandby();
@@ -130,10 +180,11 @@ export class VoiceRuntime {
     this.suppressAutoStandbyPrompt = false;
     const next = this.credentials.setApiKey(this.protocol.providerId, value);
     this.publish({ wakeNeedsConfiguration: false });
-    // 现有连接仍持有旧 key；先断开，再按唤醒开关决定是否重新 standby。
+    // 现有连接仍持有旧 key；先断开，再按当前权限和服务商配置重新 standby。
     this.stop();
+    this.refreshMicrophonePermission();
     this.options.tracer?.registerSecret(next);
-    if (this.state.wakeEnabled) void this.enterStandby();
+    if (this.credentials.resolveApiKey(this.protocol.providerId)) void this.enterStandby();
   }
 
   clearCredentials(): void {
@@ -142,11 +193,13 @@ export class VoiceRuntime {
     this.credentials.clearApiKey(this.protocol.providerId);
     this.publish({ wakeNeedsConfiguration: false });
     this.stop();
+    this.refreshMicrophonePermission();
   }
 
   configureVoiceId(value: string): void {
     if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
     this.credentials.setVoiceId(this.protocol.providerId, value);
+    this.refreshMicrophonePermission();
     if (this.state.wakeNeedsConfiguration) {
       this.publish({ wakeNeedsConfiguration: false });
       void this.enterStandby();
@@ -161,29 +214,9 @@ export class VoiceRuntime {
     this.publish({ wakeNeedsConfiguration: false });
     this.protocol = this.buildProtocol(this.protocol.providerId);
     this.stop();
-    if (this.state.wakeEnabled && this.credentials.resolveApiKey(this.protocol.providerId)) {
+    this.refreshMicrophonePermission();
+    if (this.credentials.resolveApiKey(this.protocol.providerId)) {
       void this.enterStandby();
-    }
-  }
-
-  setWakeEnabled(enabled: boolean, options: { autoStandby?: boolean } = {}): void {
-    if (this.closed) return;
-    if (enabled) this.suppressAutoStandbyPrompt = false;
-    this.publish({ wakeEnabled: enabled });
-    this.credentials.setWakeEnabled(enabled);
-    if (
-      enabled &&
-      options.autoStandby !== false &&
-      this.credentials.resolveApiKey(this.protocol.providerId) &&
-      ["idle", "error", "permission"].includes(this.state.phase)
-    ) {
-      void this.enterStandby();
-    }
-    if (!enabled) {
-      this.stopStandby();
-      if (this.state.phase === "error" && !this.state.error) {
-        this.publish({ phase: "idle" });
-      }
     }
   }
 
@@ -402,13 +435,18 @@ export class VoiceRuntime {
     });
   }
 
-  async enterStandby(): Promise<void> {
+  async enterStandby(options: { promptCancelled?: boolean } = {}): Promise<void> {
     if (
       this.closed ||
       this.options.canAutoStandby?.() === false ||
       this.state.wakeNeedsConfiguration ||
-      !this.credentials.resolveApiKey(this.protocol.providerId) ||
-      !this.state.wakeEnabled
+      !this.credentials.resolveApiKey(this.protocol.providerId)
+    ) {
+      return;
+    }
+    if (
+      this.livePermissionWaitGeneration !== undefined &&
+      this.isStandbyGeneration(this.livePermissionWaitGeneration)
     ) {
       return;
     }
@@ -416,40 +454,57 @@ export class VoiceRuntime {
 
     const initial = this.options.audio.status();
     if (initial.errorCode === "AUDIOFOCUS_LOSS") {
+      this.publishPermission(normalizeMicrophonePermission(initial.permission));
       this.failWake("wake.focus", nativeAudioFailure(initial));
       return;
     }
-    const permission = initial.permission;
+    const permission = normalizeMicrophonePermission(initial.permission);
+    this.publishPermission(permission);
     if (permission !== "granted") {
       if (this.suppressAutoStandbyPrompt) {
         return;
       }
-      let result = permission;
+      let result: VoiceMicrophonePermission = permission;
       try {
-        if (["undetermined", "cancelled"].includes(permission) && this.state.phase !== "permission") {
-          result = this.options.audio.requestPermission();
+        // 首次授权（undetermined）可由自动待机发起并防止重复弹窗；用户取消过（cancelled）只能在显式重试时再次弹窗。
+        const shouldRequestPermission =
+          (permission === "undetermined" && this.state.phase !== "permission") ||
+          (permission === "cancelled" && options.promptCancelled === true);
+        if (shouldRequestPermission) {
+          result = this.requestMicrophonePermission();
+          if (result === "granted") this.publishPermission(result);
         }
       } catch (error) {
-        this.failWake("audio.permission", error);
+        this.permissionRequestPending = false;
+        this.failWake("audio.permission", error, false, {
+          microphonePermission: normalizeMicrophonePermission(this.options.audio.status().permission),
+          microphonePermissionPending: false,
+        });
         return;
       }
       if (result !== "granted") {
         if (result !== "undetermined") {
+          this.clearStandbyTimer();
           this.options.audio.stop();
+          this.permissionRequestPending = false;
           this.publish({
             phase: "error",
-            error:
-              result === "cancelled"
-                ? formatMessage("runtimeMicrophoneRequestCancelledEnableVoiceWakeupAgain")
-                : formatMessage("runtimeMicrophoneAccessUnavailableEnableItInSystemSettings"),
+            microphonePermission: result,
+            microphonePermissionPending: false,
+            error: this.microphonePermissionError(result),
           });
           return;
         }
-        this.publish({ phase: "permission", error: formatMessage("runtimeAllowMicrophoneAccess") });
+        this.publish({
+          phase: "permission",
+          microphonePermission: result,
+          microphonePermissionPending: this.permissionRequestPending,
+          error: formatMessage("runtimeAllowMicrophoneAccess"),
+        });
         const generation = ++this.standbyGeneration;
         this.clearStandbyTimer();
         this.standbyTimer = setTimeout(() => {
-          if (this.isStandbyGeneration(generation) && this.state.wakeEnabled) {
+          if (this.isStandbyGeneration(generation)) {
             void this.enterStandby();
           }
         }, PERMISSION_POLL_MS);
@@ -539,16 +594,50 @@ export class VoiceRuntime {
     if (!fromStandby) this.stop();
     this.sessionOpenedForBroadcast = broadcastHold;
 
-    if (this.options.audio.status().permission !== "granted") {
-      const permission = this.options.audio.requestPermission();
-      if (permission !== "granted") {
-        this.publish({
-          phase: "permission",
-          error: formatMessage("runtimeAllowMicrophoneAccessThenTapLiveAgainIf"),
+    const generation = this.standbyGeneration;
+    let permission = normalizeMicrophonePermission(this.options.audio.status().permission);
+    if (permission !== "granted") {
+      this.sessionOpenedForBroadcast = false;
+      let result: VoiceMicrophonePermission = permission;
+      try {
+        result = this.requestMicrophonePermission();
+      } catch (error) {
+        this.permissionRequestPending = false;
+        this.failWake("audio.permission", error, false, {
+          microphonePermission: normalizeMicrophonePermission(this.options.audio.status().permission),
+          microphonePermissionPending: false,
         });
         return;
       }
+      if (result !== "granted") {
+        this.options.audio.stop();
+        if (result === "undetermined") {
+          this.livePermissionWaitGeneration = generation;
+          this.publish({
+            phase: "permission",
+            microphonePermission: result,
+            microphonePermissionPending: this.permissionRequestPending,
+            error: formatMessage("runtimeAllowMicrophoneAccessThenRetry"),
+          });
+          this.scheduleLivePermissionPoll(generation, () => {
+            void this.start({ fromWakeWord: options.fromWakeWord, initialMuted: options.initialMuted });
+          });
+          return;
+        }
+        this.livePermissionWaitGeneration = undefined;
+        this.permissionRequestPending = false;
+        this.publish({
+          phase: "error",
+          microphonePermission: result,
+          microphonePermissionPending: false,
+          error: this.microphonePermissionError(result),
+        });
+        return;
+      }
+      permission = result;
     }
+    this.livePermissionWaitGeneration = undefined;
+    this.publishPermission(permission);
 
     const conversationId = this.options.conversationId?.() ?? this.conversationWindow.current();
     if (this.conversation?.id !== conversationId) {
@@ -692,12 +781,6 @@ export class VoiceRuntime {
     await session.open();
   }
 
-  async restartSession(): Promise<void> {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
-    this.stop();
-    await this.start();
-  }
-
   mute(value: boolean): void {
     if (this.sessionOpenedForBroadcast) {
       this.clearBroadcastHoldTimer();
@@ -713,6 +796,7 @@ export class VoiceRuntime {
 
   endSession(preserveError = ""): void {
     ++this.standbyGeneration;
+    this.livePermissionWaitGeneration = undefined;
     this.options.expression?.clear();
     this.clearStandbyTimer();
     this.clearBroadcastHoldTimer();
@@ -745,24 +829,40 @@ export class VoiceRuntime {
       this.options.onAudioLevel?.(0);
     }
     this.options.cancelTask?.();
+    const permission = this.readMicrophonePermission();
     const canResumeWake =
-      this.state.wakeEnabled &&
       !this.closed &&
       this.options.canAutoStandby?.() !== false &&
-      (!wasPreview || this.options.audio.status().permission === "granted");
-    if (canResumeWake) {
+      (!wasPreview || permission === "granted");
+    if (preserveError && canResumeWake && this.options.audio.status().wakeFocus === "waiting") {
+      // 临时失去音频焦点时先保留错误并等待焦点恢复；恢复后由待机重建清除错误。
       this.publish({
-        phase: preserveError ? "error" : "idle",
+        phase: "error",
+        microphonePermission: permission,
+        muted: false,
+        purpose: undefined,
+        activeVoiceId: undefined,
+        transcript: restoredTranscript ?? "",
+        userTranscript: "",
+        error: preserveError,
+      });
+      this.waitForAudioFocus();
+      return;
+    }
+    if (!preserveError && canResumeWake) {
+      this.publish({
+        phase: "idle",
+        microphonePermission: permission,
         muted: false,
         purpose: undefined,
         activeVoiceId: undefined,
         // 待机不展示上一轮对话；只有试听结束需要恢复试听前的助手字幕。
         transcript: restoredTranscript ?? "",
         userTranscript: "",
-        ...(preserveError ? { error: preserveError } : {}),
       });
       void this.enterStandby();
     } else {
+      // 带错误结束时保持错误态等待显式重试，不能让自动待机成功把失败原因清空。
       this.stop(restoredTranscript, preserveError);
     }
   }
@@ -777,6 +877,7 @@ export class VoiceRuntime {
 
   stop(restoredTranscriptOverride?: string, error = "", preparingPreview = false): void {
     ++this.standbyGeneration;
+    this.livePermissionWaitGeneration = undefined;
     this.options.expression?.clear();
     this.standbyPreparing = undefined;
     this.clearStandbyTimer();
@@ -805,8 +906,11 @@ export class VoiceRuntime {
     this.options.audio.stop();
     this.options.onAudioLevel?.(0);
     this.options.cancelTask?.();
+    this.permissionRequestPending = false;
     this.publish({
       phase: error ? "error" : preparingPreview ? "connecting" : "idle",
+      microphonePermission: this.readMicrophonePermission(),
+      microphonePermissionPending: false,
       muted: false,
       purpose: preparingPreview ? "preview" : undefined,
       activeVoiceId: undefined,
@@ -835,6 +939,7 @@ export class VoiceRuntime {
       return;
     }
     const status = this.options.audio.status();
+    this.publishPermission(normalizeMicrophonePermission(status.permission));
     if (status.state !== "running" || status.captureMode !== "kws" || !status.kwsReady) {
       if (status.errorCode === "ACTIVITY_PAUSED") {
         this.stop();
@@ -852,20 +957,88 @@ export class VoiceRuntime {
     this.standbyTimer = setTimeout(() => this.pollStandby(generation), STANDBY_POLL_MS);
   }
 
+  private promptMicrophonePermission(): void {
+    if (this.closed || this.options.canAutoStandby?.() === false || this.state.wakeNeedsConfiguration ||
+        this.permissionRequestPending) return;
+    const current = normalizeMicrophonePermission(this.options.audio.status().permission);
+    this.publishPermission(current);
+    if (current !== "undetermined" && current !== "cancelled") return;
+    let result: VoiceMicrophonePermission;
+    try {
+      result = this.requestMicrophonePermission();
+      this.publishPermission(result);
+    } catch (error) {
+      this.permissionRequestPending = false;
+      this.failWake("audio.permission", error, false, {
+        microphonePermission: normalizeMicrophonePermission(this.options.audio.status().permission),
+        microphonePermissionPending: false,
+      });
+      return;
+    }
+    if (result !== "undetermined") return;
+    const generation = ++this.standbyGeneration;
+    this.clearStandbyTimer();
+    this.pollPermissionOnly(generation);
+  }
+
+  private scheduleLivePermissionPoll(generation: number, retry: () => void): void {
+    this.standbyTimer = setTimeout(() => {
+      if (!this.isStandbyGeneration(generation)) return;
+      const permission = normalizeMicrophonePermission(this.options.audio.status().permission);
+      if (permission === "granted") {
+        this.standbyTimer = undefined;
+        this.livePermissionWaitGeneration = undefined;
+        retry();
+        return;
+      }
+      if (permission === "undetermined") {
+        this.publishPermission(permission);
+        this.scheduleLivePermissionPoll(generation, retry);
+        return;
+      }
+      this.standbyTimer = undefined;
+      this.livePermissionWaitGeneration = undefined;
+      this.permissionRequestPending = false;
+      this.options.audio.stop();
+      this.publish({
+        phase: "error",
+        microphonePermission: permission,
+        microphonePermissionPending: false,
+        error: this.microphonePermissionError(permission),
+      });
+    }, PERMISSION_POLL_MS);
+  }
+
+  private pollPermissionOnly(generation: number): void {
+    if (!this.isStandbyGeneration(generation)) return;
+    const permission = normalizeMicrophonePermission(this.options.audio.status().permission);
+    this.publishPermission(permission);
+    // 只有系统弹窗尚未给出结果（undetermined）时才值得继续轮询；cancelled 等终态必须停下，
+    // 否则无 Key 的授权入口会在用户取消后一直每 250ms 查询原生权限。
+    if (permission === "undetermined") {
+      this.standbyTimer = setTimeout(() => {
+        if (this.isStandbyGeneration(generation)) this.pollPermissionOnly(generation);
+      }, PERMISSION_POLL_MS);
+      return;
+    }
+    this.standbyTimer = undefined;
+  }
+
   private waitForAudioFocus(): void {
     const generation = ++this.standbyGeneration;
     this.clearStandbyTimer();
     this.standbyTimer = setTimeout(() => {
-      if (!this.isStandbyGeneration(generation) || !this.state.wakeEnabled ||
+      if (!this.isStandbyGeneration(generation) ||
           this.options.canAutoStandby?.() === false) return;
       const status = this.options.audio.status();
+      this.publishPermission(normalizeMicrophonePermission(status.permission));
       if (status.wakeFocus) void this.enterStandby();
       else if (status.errorCode === "ACTIVITY_PAUSED") this.stop();
       else this.failWake("wake.focus", nativeAudioFailure(status));
     }, PERMISSION_POLL_MS);
   }
 
-  private failWake(stage: string, error: unknown, recovering = false): void {
+  private failWake(stage: string, error: unknown, recovering = false, patch: Partial<VoiceState> = {}): void {
     const secret = this.credentials.resolveApiKey(this.protocol.providerId);
     // 保留原生 stage/code 进入 telemetry 与 UI，避免把不同底层失败折叠成通用错误。
     const failure = describeVoiceFailure(stage, error, secret);
@@ -877,11 +1050,12 @@ export class VoiceRuntime {
     });
     const message = formatMessage("runtimeWakeStageFailed", { stage, detail: failure.message });
     if (!recovering) this.options.audio.stop();
-    this.publish({ phase: "error", muted: false, error: message });
+    this.publish({ ...patch, phase: "error", muted: false, error: message });
   }
 
   private fail(message: string, failure?: VoiceSessionFailure): void {
     const status = this.options.audio.status();
+    const permission = normalizeMicrophonePermission(status.permission);
     const code = failure?.code;
     const audioCode = status.errorCode || (failure?.stage.startsWith("audio.") ? code : undefined);
     if (audioCode === "ACTIVITY_PAUSED") {
@@ -896,7 +1070,7 @@ export class VoiceRuntime {
       this.publish({ wakeNeedsConfiguration: true });
     }
     if (audioCode === "AUDIOFOCUS_LOSS" || configurationRejected ||
-        (status.permission !== "granted" && !status.wakeFocus)) {
+        (permission !== "granted" && !status.wakeFocus)) {
       this.stop(undefined, message);
       return;
     }
@@ -932,6 +1106,41 @@ export class VoiceRuntime {
   private clearStandbyTimer(): void {
     if (this.standbyTimer) clearTimeout(this.standbyTimer);
     this.standbyTimer = undefined;
+  }
+
+  private microphonePermissionError(permission: VoiceMicrophonePermission): string {
+    switch (permission) {
+      case "cancelled":
+        return formatMessage("runtimeMicrophoneRequestCancelled");
+      case "denied":
+        return formatMessage("runtimeMicrophonePermissionDenied");
+      case "unknown":
+        return formatMessage("runtimeMicrophonePermissionUnknown");
+      default:
+        return formatMessage("runtimeMicrophoneAccessUnavailable");
+    }
+  }
+
+  private requestMicrophonePermission(): VoiceMicrophonePermission {
+    if (this.permissionRequestPending) return "undetermined";
+    this.setPermissionRequestPending(true);
+    return normalizeMicrophonePermission(this.options.audio.requestPermission());
+  }
+
+  private setPermissionRequestPending(pending: boolean): void {
+    if (pending === this.permissionRequestPending) return;
+    this.permissionRequestPending = pending;
+    this.publish({ microphonePermissionPending: pending });
+  }
+
+  private publishPermission(permission: VoiceMicrophonePermission): void {
+    const patch: Partial<VoiceState> = {};
+    if (permission !== this.state.microphonePermission) patch.microphonePermission = permission;
+    if (permission !== "undetermined" && this.permissionRequestPending) {
+      this.permissionRequestPending = false;
+      patch.microphonePermissionPending = false;
+    }
+    if (Object.keys(patch).length > 0) this.publish(patch);
   }
 
   private publish(patch: Partial<VoiceState>): void {

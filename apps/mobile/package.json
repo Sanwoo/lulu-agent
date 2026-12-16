@@ -12,14 +12,14 @@
     "test:face": "node --test --import tsx test/face-runtime.test.ts",
     "test:plugins": "node --test --import tsx test/plugin-lifecycle.test.ts test/stage-presentation.test.ts",
     "test:business": "node --import tsx --test test/business/*.test.ts",
-    "test:ui": "node --test --import tsx test/qr-matrix.test.ts",
+    "test:ui": "node --test --import tsx test/qr-matrix.test.ts test/ui-voice-branches.test.ts",
     "dev:ios:simulator": "node --import tsx scripts/ios.mts --target simulator",
     "dev:ios:device": "node --import tsx scripts/ios.mts --target device",
     "dev:android:emulator": "node --import tsx scripts/android.mts --target emulator",
     "dev:android:device": "node --import tsx scripts/android.mts --target device",
     "measure:android": "node --import tsx scripts/measure-android-perf.mts",
     "test:host": "pnpm build:runtime --test-network && cargo test --locked --manifest-path host/Cargo.toml",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.quickjs-host.json && tsc -p tsconfig.test.json && tsc -p tsconfig.scripts.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.quickjs-host.json && tsc -p tsconfig.test.json && tsc -p scripts/tsconfig.json",
     "start": "expo start --dev-client"
   },
   "dependencies": {

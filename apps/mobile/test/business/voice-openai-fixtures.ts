@@ -26,7 +26,7 @@ class Socket implements VoiceSocket {
 }
 
 export async function verifyOpenAiVoiceRuntime() {
-  const slots = new Map<string, string>([["voice", JSON.stringify({ apiKey: "doubao-old", wakeEnabled: false })]]);
+  const slots = new Map<string, string>([["voice", JSON.stringify({ apiKey: "doubao-old" })]]);
   const vault = { get: (key: string) => slots.get(key) ?? "", set: (key: string, value: string) => { slots.set(key, value); }, remove: (key: string) => { slots.delete(key); } };
   let queuedPlaybackMs = 0, playbackClears = 0, starts = 0, mode = "idle";
   const audio: VoiceAudioPort = {
@@ -42,6 +42,7 @@ export async function verifyOpenAiVoiceRuntime() {
   await home.configure({ mode: "simulation" });
   const voice = new VoiceRuntime({
     vault, audio, protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),
+    canAutoStandby: () => false,
     connect: async (url, options) => { check(url.endsWith("?model=gpt-realtime"), "OpenAI model missing from URL"); headers.push(options.headers); const socket = new Socket(); sockets.push(socket); return socket; },
     onState: (state) => { if (state.phase === "speaking") audioStarted++; },
     requestTask: async () => "任务完成", cancelTask: () => {},
@@ -101,7 +102,8 @@ export async function verifyOpenAiVoiceRuntime() {
   const power = light?.controls.find((control: { kind: string; controllable: boolean }) => control.kind === "toggle" && control.controllable);
   check(listed?.simulation && light?.simulation && power && !("entity_id" in light), "voice home lookup did not return a simulated capability");
   voice.refreshPluginVoiceTools();
-  await voice.restartSession();
+  voice.stop();
+  await voice.start();
   const restarted = sockets[1];
   check(restarted.writes[0]?.session?.instructions?.includes(JSON.stringify({
     applianceId: light.applianceId, name: light.name, room: light.room, source: light.source,
@@ -124,8 +126,6 @@ export async function verifyOpenAiVoiceRuntime() {
   voice.configure("openai-own");
   const saved = JSON.parse(slots.get("voice")!);
   check(saved.apiKey === "doubao-old" && saved.apiKeys.openai === "openai-own" && saved.apiKeys.doubao === "doubao-old", "provider keys overwrote each other");
-  voice.setWakeEnabled(true);
-  check(JSON.parse(slots.get("voice")!).apiKeys.openai === "openai-own", "wake toggle erased provider key");
   voice.close();
   home.close();
 }
@@ -144,6 +144,7 @@ export async function verifyVoiceTraceFinalization() {
       vault: { get: () => JSON.stringify({ apiKey: "doubao-key" }), set: () => {}, remove: () => {} },
       audio: { beginWake: () => 0, startWake: async () => true, requestPermission: () => "granted", start: () => {}, stop: () => {}, enqueue: () => {}, clearPlayback: () => {}, setMuted: () => {},
         setCaptureMode: () => {}, playReadyCue: () => {}, drainCapture: () => [], status: () => ({ state: "running", permission: "granted", error: "", queuedPlaybackMs: 0, captureMode: "conversation", wakeWord: "", kwsReady: true }) },
+      canAutoStandby: () => false,
       connect: async () => raw, onState: () => {}, requestTask: async () => "", cancelTask: () => {}, tracer,
     });
     await voice.start();

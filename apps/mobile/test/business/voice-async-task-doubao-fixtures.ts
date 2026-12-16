@@ -17,7 +17,7 @@ import {
 export async function verifyDoubaoAsyncTasks() {
   // 2. Doubao Duplex V3: immediate acknowledgement, WHEN_IDLE delivery, and connection survival.
   const vault = createMemoryVault({
-    voice: JSON.stringify({ apiKey: "test-doubao-key", wakeEnabled: true }),
+    voice: JSON.stringify({ apiKey: "test-doubao-key" }),
   });
   const audio = createMockAudio();
   const sockets: MockVoiceSocket[] = [];

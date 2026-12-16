@@ -14,6 +14,7 @@ import { voiceIsLive, voiceStatus } from "../voice-status";
 import { CONTENT_INSET, INFO_START_X_RATIO } from "../stage/window-layout";
 import { formatMessage } from "../../shared/i18n/messages";
 import { chatPath, exitPath, gearPath } from "./conversation-paths";
+import { liveVoiceControlType, resolveHomeVoiceGuide, shouldWakeGuideOpenVoice, wakeGuideText } from "./home-voice-guide";
 import { headerButtonSize, stageActionsGap, styles } from "./conversation-styles";
 import { Dock } from "./dock";
 import { InfoPanel, formatClock, formatDate } from "./info-panel";
@@ -65,12 +66,14 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
     ? viewportHeight - insets.top < 150 : viewportHeight - insets.top - insets.bottom < 210);
   const compactReply = compactCompose && Platform.OS === "ios";
   const pill = { borderColor: border, backgroundColor: token("stage-pill-bg") };
-  const live = Boolean(voice && voiceIsLive(voice.state));
-  const voiceReply = voice?.state.error ? translate(voice.state.error) : live ? voice?.state.transcript : "";
-  const response = error || voiceReply || (task.failure ? translate(task.failure.reason) : task.reply);
+  const taskResponse = task.failure ? translate(task.failure.reason) : task.reply;
+  const { live, guideWillRender, voiceReply } = resolveHomeVoiceGuide({
+    voice, wakeGuideDismissed, compose, hideDock, error, taskResponse, translate,
+  });
+  const response = error || voiceReply || taskResponse;
   const runningRequest = task.pending ? task.requestId : undefined;
   const runningTask = task.pending ? task.taskId : undefined;
-  const otherControlCount = 2 + Number(Boolean(voice)) + Number(Boolean(runningRequest));
+  const otherControlCount = 2 + Number(live) + Number(Boolean(runningRequest));
   const exitWidth = stageControlsWidth === undefined ? undefined : stageControlsWidth - otherControlCount * (headerButtonSize + stageActionsGap);
   const showExitLabel = exitWidth === undefined || exitWidth >= 96;
   const scheduled = scheduledInteractions[0];
@@ -150,13 +153,18 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
     submitting.current = false;
   }
 
-  function toggleVoice() {
+  function controlLiveVoice() {
+    const type = liveVoiceControlType(voice);
+    if (!type) return;
+    setError("");
+    void client.voice({ type }).catch(failure => setError(describeHostError(failure)));
+  }
+
+  function pressWakeGuide() {
     if (!voice) return;
     setError("");
     dismissWakeGuide();
-    if (!voice.configuration.hasKey) { openVoice(); return; }
-    const type = voice.state.phase === "speaking" ? "interrupt" : live ? "end" : "start";
-    void client.voice({ type }).catch(failure => setError(describeHostError(failure)));
+    if (shouldWakeGuideOpenVoice(voice)) openVoice();
   }
 
   const statusText = voice && voiceIsLive(voice.state)
@@ -167,6 +175,9 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
       ? labels.windowJustSayIt
       : `${voice.state.muted ? labels.windowMicrophoneOff : labels.windowMicrophoneOn} · ${labels.windowWaitingForYou}`
     : task.pending ? labels.windowThinking : labels.windowJustSayIt;
+  const wakeGuide = voice && guideWillRender
+    ? { label: wakeGuideText(voice, translate), onPress: pressWakeGuide }
+    : undefined;
 
   const replyCapsule = response && !hideDock && (!compactCompose || compactReply) ? (
     <Pressable ref={replyOpener} testID="subtitle-capsule" accessibilityRole="button" accessibilityLabel={labels.viewFullReply}
@@ -201,10 +212,9 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
                 {showExitLabel ? <Text numberOfLines={1} style={[styles.exitLabel, { color: foreground }]}>{translate(formatMessage("pluginExitStage"))}</Text>
                   : <Canvas style={styles.icon} pointerEvents="none"><Path path={exitPath} color={foreground} strokeWidth={1.6} style="stroke" strokeCap="round" /></Canvas>}
               </Pressable> : null}
-              {voice ? <LiveVoiceButton voice={voice} motion={motion} token={token}
-                label={voice.state.phase === "speaking" ? labels.interruptPlayback : live ? labels.endLiveVoice
-                  : translate(formatMessage("startProviderVoice", { provider: translate(voice.configuration.providerLabel) }))}
-                action={toggleVoice} /> : null}
+              {voice && live ? <LiveVoiceButton voice={voice} motion={motion} token={token}
+                label={voice.state.phase === "speaking" ? labels.interruptPlayback : labels.endLiveVoice}
+                action={controlLiveVoice} /> : null}
               {runningRequest ? (
                 <Pressable testID="stop-task" accessibilityRole="button" accessibilityLabel={labels.stopTheCurrentTask}
                   onPress={() => void client.stop(runningRequest).catch(failure => setError(describeHostError(failure)))} style={[styles.button, pill]}>
@@ -229,14 +239,13 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
 
           <View pointerEvents="box-none" style={windowHome ? styles.windowBody : styles.stageDock}>
             {!windowHome ? replyCapsule : null}
-            {!windowHome && voice && !response && !hideDock && !compose && !live && !wakeGuideDismissed ? (
-              <Pressable testID="wake-guide" accessibilityRole="button" onPress={toggleVoice}
+            {!windowHome && wakeGuide ? (
+              <Pressable testID="wake-guide" accessibilityRole="button" onPress={wakeGuide.onPress}
                 style={({ pressed }) => [styles.wakeGuide, pressed && styles.pressed]}
-                accessibilityLabel={voice.state.phase === "standby" ? labels.sayHeyLuluToWakeMeOr : labels.tapToStartALiveVoiceConversation}>
+                accessibilityLabel={wakeGuide.label}>
                 {width >= 440 ? <WakeWave color={token("eye-core")} /> : null}
                 <View style={[styles.guideLabel, { borderColor: border }]}>
-                  <Text style={{ color: muted, fontSize: width >= 440 ? 15 : 14, textAlign: "center" }}>{voice.state.phase === "standby"
-                    ? `${translate(formatMessage("wakeGuideActive"))} · ${labels.tapToStartLive}` : labels.tapToStartALiveVoiceConversation}</Text>
+                  <Text style={{ color: muted, fontSize: width >= 440 ? 15 : 14, textAlign: "center" }}>{wakeGuide.label}</Text>
                 </View>
                 {width >= 440 ? <WakeWave color={token("eye-core")} /> : null}
               </Pressable>
@@ -271,11 +280,11 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
                       status={statusText} detail={statusDetail}
                       last={lastTask ? translate(lastTask.prompt) : undefined}
                       labels={labels}
-                      wakeGuide={!wakeGuideDismissed && Boolean(voice) && !compose && !live && !response && !hideDock ? {
+                      wakeGuide={wakeGuide ? {
                         testID: "wake-guide",
-                        onPress: toggleVoice,
-                        label: voice?.state.phase === "standby" ? labels.sayHeyLuluToWakeMeOr : labels.tapToStartALiveVoiceConversation,
-                        text: labels.tapToStartLive,
+                        onPress: wakeGuide.onPress,
+                        label: wakeGuide.label,
+                        text: wakeGuide.label,
                       } : undefined} />
                   </View> : null}
                 </View>
@@ -285,11 +294,11 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
                   {replyCapsule ? <View style={{ paddingHorizontal: CONTENT_INSET }}>{replyCapsule}</View> : null}
                   <Dock
                     compose={compose} draft={draft} runningTask={runningTask} pending={task.pending}
-                    live={live} hasVoice={Boolean(voice)} token={token} labels={labels}
+                    live={live} speaking={voice?.state.phase === "speaking"} hasVoice={Boolean(voice)} token={token} labels={labels}
                     inset={CONTENT_INSET}
                     onToggleCompose={() => setCompose(value => !value)} onDraft={setDraft}
                     onSend={() => void send()} onFollowUp={() => void send("followUp")} onCloseCompose={() => { Keyboard.dismiss(); setCompose(false); setError(""); }}
-                    onVoice={toggleVoice}
+                    onVoice={controlLiveVoice}
                     onStop={() => runningRequest && void client.stop(runningRequest).catch(failure => setError(describeHostError(failure)))}
                     canStop={Boolean(runningRequest)} onSettings={openSettings} />
                 </View>

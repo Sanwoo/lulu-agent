@@ -22,7 +22,7 @@
         "CFBundleLocalizations": ["en", "zh-CN"],
         "UIStatusBarHidden": true,
         "CADisableMinimumFrameDurationOnPhone": true,
-        "NSMicrophoneUsageDescription": "The app listens to the microphone while you dictate.",
+        "NSMicrophoneUsageDescription": "LULU uses the microphone to listen for “Hey LULU” and “嘿露露” wake words and for live voice conversations.",
         "NSSpeechRecognitionUsageDescription": "The app turns what you say into text.",
         "NSLocalNetworkUsageDescription": "连接同一网络中的米家摄像头，用于实时预览和按需查看画面。",
         "NSCameraUsageDescription": "授权 LULU 调用手机前／后置摄像头，为已启用的视觉与桌面交互插件提供本地实时感知。"

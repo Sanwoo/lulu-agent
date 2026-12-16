@@ -1,5 +1,5 @@
 {
-  "extends": "./tsconfig.quickjs-host.json",
+  "extends": "../tsconfig.quickjs-host.json",
   "compilerOptions": {
     "allowJs": true,
     "allowImportingTsExtensions": true,
@@ -7,8 +7,8 @@
     "types": ["node"]
   },
   "include": [
-    "scripts/**/*.mts",
-    "scripts/**/*.mjs",
-    "../../packages/node-compat/src/native-modules.d.ts"
+    "**/*.mts",
+    "**/*.mjs",
+    "../../../packages/node-compat/src/native-modules.d.ts"
   ]
 }

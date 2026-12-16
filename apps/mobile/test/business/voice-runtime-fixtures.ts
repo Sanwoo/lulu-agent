@@ -105,6 +105,7 @@ export async function verifyVoiceRuntime() {
     defaultLanguage: () => defaultLanguage,
     vault,
     audio,
+    canAutoStandby: () => false,
     connect: async (url, options) => {
       check(
         url.startsWith("wss://openspeech.bytedance.com/"),
@@ -125,7 +126,7 @@ export async function verifyVoiceRuntime() {
     },
     cancelTask: () => {},
   });
-  check(voice.snapshot().wakeEnabled === true, "wake-up did not default to enabled");
+  check(voice.snapshot().microphonePermission === "granted", "microphone permission did not default to the native status");
   let rejected = false;
   try {
     await voice.start();
@@ -133,7 +134,6 @@ export async function verifyVoiceRuntime() {
     rejected = true;
   }
   check(rejected && starts === 0, "missing key opened microphone");
-  voice.setWakeEnabled(false);
   voice.configure("TEST_ONLY_VOICE");
   voice.configureVoiceId("S_LuluWarm");
   check(
@@ -146,8 +146,10 @@ export async function verifyVoiceRuntime() {
   permission = "denied";
   await voice.start();
   check(
-    requests === 1 && starts === 0 && voice.snapshot().phase === "permission",
-    "permission denial started audio",
+    requests === 1 && starts === 0 && voice.snapshot().phase === "error" &&
+      voice.snapshot().microphonePermission === "denied" &&
+      !voice.snapshot().microphonePermissionPending,
+    "permission denial started audio or lost its explicit permission error",
   );
   permission = "granted";
   defaultLanguage = "en-US";
@@ -303,6 +305,7 @@ export async function verifyVoiceRuntime() {
   const switching = new VoiceRuntime({
     vault,
     audio,
+    canAutoStandby: () => false,
     connect: () => new Promise((resolve) => { resolveVoiceConnect = resolve; }),
     onState: () => {},
     requestTask: async () => "",
@@ -329,6 +332,7 @@ export async function verifyVoiceRuntime() {
   const late = new VoiceRuntime({
     vault,
     audio,
+    canAutoStandby: () => false,
     connect: () =>
       new Promise((resolve) => {
         finishConnect = resolve;
@@ -358,6 +362,7 @@ export async function verifyVoiceRuntime() {
   const corrupt = new VoiceRuntime({
     vault: { ...vault, get: () => "broken" },
     audio,
+    canAutoStandby: () => false,
     connect: async () => socket,
     onState: () => {},
     requestTask: async () => "",
@@ -367,7 +372,6 @@ export async function verifyVoiceRuntime() {
     !corrupt.configuration().hasKey && corrupt.snapshot().phase === "error",
     "corrupt voice config did not remain repairable",
   );
-  corrupt.setWakeEnabled(false);
   corrupt.configure("TEST_ONLY_VOICE");
   corrupt.close();
 
@@ -377,6 +381,7 @@ export async function verifyVoiceRuntime() {
     const reconnect = new VoiceRuntime({
       vault,
       audio,
+      canAutoStandby: () => false,
       onState: () => {},
       requestTask: async () => "",
       cancelTask: () => {},
@@ -450,6 +455,7 @@ export async function verifyVoiceRuntime() {
   const previewRuntime = new VoiceRuntime({
     vault,
     audio,
+    canAutoStandby: () => false,
     onState: (snapshot) => { previewStates.push(snapshot); },
     connect: async () => ({
       read: () =>
@@ -470,7 +476,6 @@ export async function verifyVoiceRuntime() {
       },
     }),
   });
-  previewRuntime.setWakeEnabled(true, { autoStandby: false });
   previewRuntime.stop("上一轮回答");
   check(
     previewRuntime.snapshot().transcript === "上一轮回答",
