@@ -1,10 +1,10 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Canvas, Path } from "@shopify/react-native-skia";
 import { PLUGIN_CATEGORIES, type PluginCategory, type PluginDependencyStatus, type PluginSnapshot } from "../../../shared/plugin-api";
 import type { PluginOutput, PluginOutputBuffer } from "../../../shared/plugin-output";
 import { describeHostError, type BusinessClient } from "../../client";
-import { Action, PageHeader, type SpaceTheme } from "../controls";
+import { Action, PageHeader, SelectRow, type SelectOption, type SpaceTheme } from "../controls";
 import { CodexSettings } from "./CodexSettings";
 import type { PluginUiAction } from "./types";
 import { VisionSettings } from "./VisionSettings";
@@ -19,6 +19,8 @@ const categoryLabels: Record<PluginCategory, MessageKey> = {
   persona_expression: "pluginCategoryPersonaExpression", smart_space: "pluginCategorySmartSpace", utilities: "pluginCategoryUtilities",
 };
 
+type CategoryFilter = PluginCategory | "all";
+
 export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, client, wide, visible, language, nestedBackRef, focusPlugin }: SpaceTheme & {
   plugins: PluginSnapshot[]; client: BusinessClient; wide: boolean; visible: boolean; language: AppLocale;
   pluginOutput: Record<string, PluginOutputBuffer>;
@@ -26,14 +28,26 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
   focusPlugin?: { id: string };
 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<PluginCategory>();
+  const [filter, setFilter] = useState<CategoryFilter>("all");
   const [id, setId] = useState<string>();
   const selected = plugins.find(plugin => plugin.id === id);
   const back = () => setId(undefined);
   const t = createTranslator(translate);
   const match = query.trim().toLocaleLowerCase();
-  const cards = plugins.filter(plugin => (!filter || filter === plugin.category) && [plugin.id, plugin.manifest.name[language],
+  const categories = useMemo(
+    () => PLUGIN_CATEGORIES.filter(category => plugins.some(plugin => plugin.category === category)),
+    [plugins],
+  );
+  const filterOptions: SelectOption<CategoryFilter>[] = [
+    { id: "all", label: t("pluginCategoryAll"), testID: "plugin-filter-all" },
+    ...categories.map(category => ({ id: category, label: t(categoryLabels[category]), testID: `plugin-filter-${category}` })),
+  ];
+  const cards = plugins.filter(plugin => (filter === "all" || filter === plugin.category) && [plugin.id, plugin.manifest.name[language],
     plugin.manifest.summary[language], t(categoryLabels[plugin.category])].some(value => value.toLocaleLowerCase().includes(match)));
+
+  useEffect(() => {
+    if (filter !== "all" && !categories.includes(filter)) setFilter("all");
+  }, [categories, filter]);
 
   useEffect(() => { if (focusPlugin) setId(focusPlugin.id); }, [focusPlugin]);
 
@@ -67,10 +81,10 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
           <Text style={{ color: token("muted-foreground"), fontSize: 12, fontWeight: "500" }}>{t("pluginClearSearch")}</Text>
         </Pressable> : null}
       </View>
-      <View style={styles.filters}>
-        <Action token={token} testID="plugin-filter-all" label={t("pluginCategoryAll")} selected={!filter} onPress={() => setFilter(undefined)} />
-        {PLUGIN_CATEGORIES.map(category => <Action key={category} token={token} label={t(categoryLabels[category])}
-          testID={`plugin-filter-${category}`} selected={filter === category} onPress={() => setFilter(category)} />)}
+      <View style={wide && styles.searchWide}>
+        <SelectRow token={token} testID="plugin-filter" label={t("pluginCategoryFilter")}
+          value={filter === "all" ? t("pluginCategoryAll") : t(categoryLabels[filter])}
+          selectedId={filter} options={filterOptions} onSelect={setFilter} visible={visible} />
       </View>
     </View>
     {!cards.length ? <Text style={{ color: token("muted-foreground") }}>{t("pluginNoMatch")}</Text> : null}
@@ -193,7 +207,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, gap: 12 }, catalogScroll: { flex: 1 },
   catalog: { gap: 12, paddingBottom: 12 },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
-  filters: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   searchWide: { maxWidth: 760 },
   searchStack: { gap: 12 },
   search: { minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 0, flexDirection: "row", alignItems: "center", gap: 8 },

@@ -456,15 +456,24 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertTrue(vision.waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertTrue(undercover.waitForExistence(timeout: 8), app.debugDescription)
 
-        element(app, "plugin-filter-games_social").tap()
+        func chooseFilter(_ id: String) {
+            let row = element(app, "plugin-filter")
+            XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+            row.tap()
+            let option = element(app, id)
+            XCTAssertTrue(option.waitForExistence(timeout: 5), app.debugDescription)
+            option.tap()
+            XCTAssertTrue(waitForElementToDisappear(option, app: app), app.debugDescription)
+        }
+        chooseFilter("plugin-filter-games_social")
         XCTAssertTrue(undercover.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(codex.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertFalse(vision.waitForExistence(timeout: 2), app.debugDescription)
-        element(app, "plugin-filter-productivity").tap()
+        chooseFilter("plugin-filter-productivity")
         XCTAssertTrue(codex.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(undercover.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertFalse(vision.waitForExistence(timeout: 2), app.debugDescription)
-        element(app, "plugin-filter-all").tap()
+        chooseFilter("plugin-filter-all")
 
         let search = element(app, "plugin-search")
         XCTAssertTrue(search.waitForExistence(timeout: 5), app.debugDescription)
