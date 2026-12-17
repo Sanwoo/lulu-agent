@@ -8,7 +8,7 @@ import {
   type UndercoverPublicState,
   type UndercoverRulesConfig,
 } from "../../../shared/plugin-public/undercover";
-import { Action, SpacePanels, Toggle } from "../controls";
+import { Action, Toggle } from "../controls";
 import type { PluginSettingsProps } from "./types";
 
 export type UndercoverUi = {
@@ -36,7 +36,7 @@ export function clampCamp(
   return { playerCount: players, undercoverCount, blankCount };
 }
 
-export function UndercoverSettings({ plugin, run, busy, token, language, wide }: PluginSettingsProps) {
+export function UndercoverSettings({ plugin, run, busy, token, language }: PluginSettingsProps) {
   const state = plugin.state as unknown as Partial<UndercoverPublicState>;
   const local = (zh: string, en: string) => language === "zh-CN" ? zh : en;
   const send = (command: UndercoverCommand) => run({
@@ -62,23 +62,23 @@ export function UndercoverSettings({ plugin, run, busy, token, language, wide }:
     }
   }
 
-  return <>
-    <SpacePanels {...{ wide, token }}>
-      <>
-        <Text testID="plugin-slot-settings" style={[styles.title, { color: token("foreground") }]}>
-          {phase ? UNDERCOVER_PHASE_LABELS[phase][language] : local("对局", "Match")}
-        </Text>
-        <View style={styles.actions}>
-          <Action testID="undercover-open-lobby" token={token} label={local("进入大厅", "Open lobby")} primary
-            disabled={busy || !plugin.enabled} onPress={openLobby} />
-          {inMatch && state.hostPaused ? <Action token={token} label={local("继续主持", "Resume hosting")}
-            disabled={busy || !plugin.enabled} onPress={() => void run({ type: "resumeStage" })} /> : null}
-        </View>
-        {state.rules ? <UndercoverBoard rules={state.rules} {...{ token, language, send }} busy={busy || !canConfigure || !plugin.enabled} /> : null}
-      </>
-      {state.rules ? <UndercoverRules rules={state.rules} {...{ token, language, send }} busy={busy || !canConfigure || !plugin.enabled} /> : null}
-    </SpacePanels>
-  </>;
+  return <View style={styles.sections}>
+    <View style={styles.group}>
+      <Text testID="plugin-slot-settings" style={[styles.title, { color: token("foreground") }]}>
+        {phase ? UNDERCOVER_PHASE_LABELS[phase][language] : local("对局", "Match")}
+      </Text>
+      <View style={styles.actions}>
+        <Action testID="undercover-open-lobby" token={token} label={local("进入大厅", "Open lobby")} primary
+          disabled={busy || !plugin.enabled} onPress={openLobby} />
+        {inMatch && state.hostPaused ? <Action token={token} label={local("继续主持", "Resume hosting")}
+          disabled={busy || !plugin.enabled} onPress={() => void run({ type: "resumeStage" })} /> : null}
+      </View>
+      {state.rules ? <UndercoverBoard rules={state.rules} {...{ token, language, send }} busy={busy || !canConfigure || !plugin.enabled} /> : null}
+    </View>
+    {state.rules ? <View style={[styles.group, styles.divider, { borderColor: token("border") }]}>
+      <UndercoverRules rules={state.rules} {...{ token, language, send }} busy={busy || !canConfigure || !plugin.enabled} />
+    </View> : null}
+  </View>;
 }
 
 export function UndercoverBoard({ rules, token, language, busy, send }: UndercoverUi & { rules: UndercoverRulesConfig }) {
@@ -146,6 +146,9 @@ export function UndercoverRules({ rules, token, language, busy, send }: Undercov
 }
 
 const styles = StyleSheet.create({
+  sections: { gap: 12 },
+  group: { gap: 8 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   title: { ...TEXT.sectionTitle }, fill: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

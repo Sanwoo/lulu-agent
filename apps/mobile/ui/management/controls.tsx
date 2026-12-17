@@ -1,11 +1,11 @@
 import { LANDSCAPE } from "../orientation";
-import { useEffect, useRef, useState, type ElementRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ElementRef, type ReactNode } from "react";
 import {
   Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps,
 } from "react-native";
 import type { Labels } from "../../shared/i18n/catalog";
 import type { TokenResolver } from "../face/face-drawing";
-import { MONO_FONT, TABULAR_NUMBERS } from "../font";
+import { MONO_FONT, TABULAR_NUMBERS, TEXT } from "../font";
 import { RADIUS } from "../radius";
 
 export interface SpaceTheme {
@@ -71,6 +71,134 @@ export function SpacePanels({ children, token, wide, scrollKey }: {
         contentContainerStyle={[styles.panelContent, !single && (section.index === 0 ? styles.leftContent : styles.rightContent)]} {...content}>{section.child}</ScrollView>)}
     </View>
   );
+}
+
+/**
+ * 管理页统一工作台：横屏为「索引栏 264pt + 内容栏 ≤560pt」，窄屏折叠为单栏钻取。
+ *
+ * 索引栏放集合、分区导航或状态；内容栏只放当前选中项的表单与详情。
+ * 两栏各自独立滚动，总宽上限 860pt 并居中；所有选择行与表单单据都收在 560pt 上限内。
+ */
+export function Workbench({ wide, token, index, detail, active = false, onBack, backLabel, backTestID, drillTitle,
+  hideDrillHeader = false, scrollKey, indexTestID, detailTestID, detailRef, onDetailLayout, onDetailScroll }: {
+  wide: boolean; token: TokenResolver; index: ReactNode; detail: ReactNode | null;
+  active?: boolean; onBack?: () => void; backLabel?: string; backTestID?: string; drillTitle?: string;
+  hideDrillHeader?: boolean; scrollKey?: string; indexTestID?: string; detailTestID?: string;
+  detailRef?: { current: ElementRef<typeof ScrollView> | null };
+  onDetailLayout?: (height: number) => void;
+  onDetailScroll?: (y: number) => void;
+}) {
+  const indexScroll = useRef<ElementRef<typeof ScrollView>>(null);
+  const detailScroll = useRef<ElementRef<typeof ScrollView>>(null);
+  const indexOffsets = useRef(new Map<string, number>());
+  const detailOffsets = useRef(new Map<string, number>());
+  const key = scrollKey ?? "";
+  const contentProps = { keyboardShouldPersistTaps: "handled" as const, automaticallyAdjustKeyboardInsets: true };
+
+  useEffect(() => {
+    if (wide || !scrollKey) return;
+    const frame = requestAnimationFrame(() => {
+      indexScroll.current?.scrollTo({ y: indexOffsets.current.get(key) ?? 0, animated: false });
+      detailScroll.current?.scrollTo({ y: detailOffsets.current.get(key) ?? 0, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [key, scrollKey, wide]);
+
+  const assignDetail = useCallback((node: ElementRef<typeof ScrollView> | null) => {
+    detailScroll.current = node;
+    if (detailRef) detailRef.current = node;
+  }, [detailRef]);
+
+  const detailHandlers = {
+    onLayout: (event: { nativeEvent: { layout: { height: number } } }) => onDetailLayout?.(event.nativeEvent.layout.height),
+    onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+      const y = event.nativeEvent.contentOffset.y;
+      if (!wide && scrollKey) detailOffsets.current.set(key, y);
+      onDetailScroll?.(y);
+    },
+    scrollEventThrottle: 16,
+  };
+  const indexScrollHandler = {
+    onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+      if (!wide && scrollKey) indexOffsets.current.set(key, event.nativeEvent.contentOffset.y);
+    },
+    scrollEventThrottle: 16,
+  };
+
+  if (wide) return (
+    <View style={styles.workbench}>
+      <View style={styles.workbenchFrame}>
+        <ScrollView ref={indexScroll} testID={indexTestID} style={styles.indexPane}
+          contentContainerStyle={styles.indexContent} {...contentProps} {...indexScrollHandler}>
+          {index}
+        </ScrollView>
+        <ScrollView ref={assignDetail} testID={detailTestID} style={[styles.detailPane, { borderColor: token("border") }]}
+          contentContainerStyle={styles.detailContent} {...contentProps} {...detailHandlers}>
+          <View style={styles.measure}>{detail}</View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.workbench}>
+      <View style={[styles.fill, active && styles.hidden]}>
+        <ScrollView ref={indexScroll} testID={indexTestID} style={styles.fill}
+          contentContainerStyle={styles.narrowContent} {...contentProps} {...indexScrollHandler}>
+          <View style={styles.measure}>{index}</View>
+        </ScrollView>
+      </View>
+      <View style={[styles.fill, !active && styles.hidden]}>
+        {!hideDrillHeader && (drillTitle || (onBack && backLabel)) ? (
+          <View style={[styles.drillHeaderRow, { borderColor: token("border") }]}>
+            <View style={[styles.measure, styles.drillHeader]}>
+              {onBack && backLabel ? <Action token={token} testID={backTestID} label={`← ${backLabel}`} onPress={onBack} /> : null}
+              {drillTitle ? <Text numberOfLines={1} accessibilityRole="header"
+                style={[styles.drillTitle, { color: token("foreground") }]}>{drillTitle}</Text> : null}
+            </View>
+          </View>
+        ) : null}
+        <ScrollView ref={assignDetail} testID={detailTestID} style={styles.fill}
+          contentContainerStyle={styles.narrowContent} {...contentProps} {...detailHandlers}>
+          <View style={styles.measure}>{detail}</View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+/** 索引栏里的导航 / 集合行：标题 + 次要说明，选中态为 secondary 填充 + muted-foreground 描边。 */
+export function NavRow({ token, title, meta, selected = false, disabled = false, onPress, testID, accessibilityLabel, nested = false }: {
+  token: TokenResolver; title: string; meta?: string; selected?: boolean; disabled?: boolean; onPress: () => void;
+  testID?: string; accessibilityLabel?: string; nested?: boolean;
+}) {
+  return <Pressable testID={testID} accessibilityRole="button" disabled={disabled}
+    accessibilityState={{ selected, disabled }} accessibilityLabel={accessibilityLabel ?? (meta ? `${title} · ${meta}` : title)} onPress={onPress}
+    style={({ pressed }) => [styles.navRow, nested && styles.navRowNested, selected && [styles.navRowSelected, { borderColor: token("muted-foreground") }],
+      { borderColor: selected ? token("muted-foreground") : token("border"),
+        backgroundColor: selected ? token("secondary") : "transparent", opacity: disabled ? 0.48 : pressed ? 0.74 : 1 }]}>
+    <Text numberOfLines={1} style={[styles.navRowTitle, nested && styles.navRowTitleNested, { color: token("foreground") }]}>{title}</Text>
+    {meta ? <Text numberOfLines={1} style={[styles.navRowMeta, { color: token("muted-foreground") }]}>{meta}</Text> : null}
+  </Pressable>;
+}
+
+/** 内容栏内的设置区块：标题 / 说明 / 右侧动作；区块之间用 hairline 断开。 */
+export function Section({ title, description, right, children, token, divider = false }: {
+  title?: string; description?: string; right?: ReactNode; children?: ReactNode; token: TokenResolver; divider?: boolean;
+}) {
+  return <View style={[styles.sectionBlock, divider && [styles.sectionBlockDivider, { borderColor: token("border") }]]}>
+    {title || right ? <View style={styles.sectionHeaderRow}>
+      {title ? <Text accessibilityRole="header" style={[styles.sectionTitle, { color: token("foreground") }]}>{title}</Text> : null}
+      {right ? <View style={styles.sectionRight}>{right}</View> : null}
+    </View> : null}
+    {description ? <Text style={[styles.sectionDescription, { color: token("muted-foreground") }]}>{description}</Text> : null}
+    {children}
+  </View>;
+}
+
+/** 索引栏顶部的小标题（如「服务商」「任务历史」「房间」）。 */
+export function IndexCaption({ token, children }: { token: TokenResolver; children: ReactNode }) {
+  return <Text style={[styles.indexCaption, { color: token("muted-foreground") }]}>{children}</Text>;
 }
 
 /**
@@ -205,6 +333,33 @@ const styles = StyleSheet.create({
   leftContent: { paddingRight: 20 },
   rightContent: { paddingLeft: 20 },
   paneDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
+
+  workbench: { flex: 1, minHeight: 0, minWidth: 0 },
+  workbenchFrame: { flex: 1, minHeight: 0, flexDirection: "row", width: "100%", maxWidth: 860, alignSelf: "center" },
+  indexPane: { width: 264, flexGrow: 0, flexShrink: 0 },
+  indexContent: { paddingRight: 20, paddingBottom: 12, gap: 8 },
+  detailPane: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
+  detailContent: { paddingLeft: 20, paddingBottom: 12, alignItems: "flex-start" },
+  measure: { width: "100%", maxWidth: 560, gap: 12 },
+  fill: { flex: 1, minHeight: 0, minWidth: 0 },
+  hidden: { display: "none" },
+  narrowContent: { alignItems: "center", paddingBottom: 12 },
+  drillHeaderRow: { alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 12, paddingBottom: 8 },
+  drillHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
+  drillTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: "500" },
+  indexCaption: { fontSize: 12, marginLeft: 2 },
+  navRow: { minHeight: 48, paddingHorizontal: 10, paddingVertical: 6, gap: 2, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth },
+  navRowSelected: { borderWidth: 1, borderRadius: RADIUS.control },
+  navRowNested: { marginLeft: 12, minHeight: 40, paddingVertical: 4 },
+  navRowTitle: { fontSize: 15, fontWeight: "500", lineHeight: 20 },
+  navRowTitleNested: { fontSize: 14 },
+  navRowMeta: { fontSize: 12, lineHeight: 16 },
+  sectionBlock: { gap: 8 },
+  sectionBlockDivider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  sectionHeaderRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  sectionRight: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
+  sectionTitle: { ...TEXT.sectionTitle, flexShrink: 1 },
+  sectionDescription: { fontSize: 13, lineHeight: 18 },
 
   action: { alignSelf: "flex-start", minHeight: 44, borderRadius: RADIUS.control, borderWidth: 1, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
   compactAction: { paddingHorizontal: 4, minWidth: 44 },

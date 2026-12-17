@@ -1,10 +1,10 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Canvas, Path } from "@shopify/react-native-skia";
 import { PLUGIN_CATEGORIES, type PluginCategory, type PluginDependencyStatus, type PluginSnapshot } from "../../../shared/plugin-api";
 import type { PluginOutput, PluginOutputBuffer } from "../../../shared/plugin-output";
 import { describeHostError, type BusinessClient } from "../../client";
-import { Action, PageHeader, SelectRow, type SelectOption, type SpaceTheme } from "../controls";
+import { Action, NavRow, PageHeader, SelectRow, Workbench, type SelectOption, type SpaceTheme } from "../controls";
 import { CodexSettings } from "./CodexSettings";
 import type { PluginUiAction } from "./types";
 import { VisionSettings } from "./VisionSettings";
@@ -30,8 +30,6 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [id, setId] = useState<string>();
-  const selected = plugins.find(plugin => plugin.id === id);
-  const back = () => setId(undefined);
   const t = createTranslator(translate);
   const match = query.trim().toLocaleLowerCase();
   const categories = useMemo(
@@ -44,6 +42,9 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
   ];
   const cards = plugins.filter(plugin => (filter === "all" || filter === plugin.category) && [plugin.id, plugin.manifest.name[language],
     plugin.manifest.summary[language], t(categoryLabels[plugin.category])].some(value => value.toLocaleLowerCase().includes(match)));
+  const selected = cards.find(plugin => plugin.id === id) ?? (wide ? cards[0] : undefined);
+  const back = () => setId(undefined);
+  const narrowDetail = !wide && Boolean(selected);
 
   useEffect(() => {
     if (filter !== "all" && !categories.includes(filter)) setFilter("all");
@@ -52,57 +53,54 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
   useEffect(() => { if (focusPlugin) setId(focusPlugin.id); }, [focusPlugin]);
 
   useEffect(() => {
-    if (!visible || !selected) return;
+    if (!visible || wide || !selected) return;
     nestedBackRef.current = back;
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
-  }, [back, nestedBackRef, selected?.id, visible]);
+  }, [back, nestedBackRef, selected?.id, visible, wide]);
 
-  if (selected) {
-    const buffer = pluginOutput[selected.id];
-    const output = buffer ? Object.values(buffer.inFlight).at(-1) ?? buffer.last : undefined;
-    return <PluginDetail key={selected.id} {...{ token, labels, translate, client, wide, language, back, visible, output }} plugin={selected} onInspect={setId} />;
-  }
-
-  return <View style={styles.page}>
-    <PageHeader title={translate(formatMessage("plugins"))} meta="Plugins" token={token} />
-    <ScrollView testID="plugin-catalog" style={styles.catalogScroll} contentContainerStyle={styles.catalog} keyboardShouldPersistTaps="handled">
-    <View style={styles.searchStack}>
-      <View style={[styles.search, wide && styles.searchWide, { borderColor: token("border") }]}>
-        <Canvas style={styles.searchIcon} pointerEvents="none">
-          <Path path={SEARCH_ICON} color={token("muted-foreground")} strokeWidth={1.8}
-            style="stroke" strokeCap="round" strokeJoin="round" />
-        </Canvas>
-        <TextInput testID="plugin-search" accessibilityLabel={t("pluginSearchPlaceholder")}
-          placeholder={t("pluginSearchPlaceholder")} placeholderTextColor={token("muted-foreground")}
-          value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} disableFullscreenUI maxLength={256}
-          style={[styles.searchInput, { color: token("foreground") }]} />
-        {query.trim() ? <Pressable testID="plugin-search-clear" accessibilityRole="button" accessibilityLabel={t("pluginClearSearch")}
-          onPress={() => setQuery("")} hitSlop={6} style={({ pressed }) => [styles.clearSearch, { backgroundColor: token("muted"), opacity: pressed ? 0.72 : 1 }]}>
-          <Text style={{ color: token("muted-foreground"), fontSize: 12, fontWeight: "500" }}>{t("pluginClearSearch")}</Text>
-        </Pressable> : null}
-      </View>
-      <View style={wide && styles.searchWide}>
-        <SelectRow token={token} testID="plugin-filter" label={t("pluginCategoryFilter")}
-          value={filter === "all" ? t("pluginCategoryAll") : t(categoryLabels[filter])}
-          selectedId={filter} options={filterOptions} onSelect={setFilter} visible={visible} />
-      </View>
+  const index = <>
+    <View style={[styles.search, { borderColor: token("border") }]}>
+      <Canvas style={styles.searchIcon} pointerEvents="none">
+        <Path path={SEARCH_ICON} color={token("muted-foreground")} strokeWidth={1.8}
+          style="stroke" strokeCap="round" strokeJoin="round" />
+      </Canvas>
+      <TextInput testID="plugin-search" accessibilityLabel={t("pluginSearchPlaceholder")}
+        placeholder={t("pluginSearchPlaceholder")} placeholderTextColor={token("muted-foreground")}
+        value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} disableFullscreenUI maxLength={256}
+        style={[styles.searchInput, { color: token("foreground") }]} />
+      {query.trim() ? <Pressable testID="plugin-search-clear" accessibilityRole="button" accessibilityLabel={t("pluginClearSearch")}
+        onPress={() => setQuery("")} hitSlop={6} style={({ pressed }) => [styles.clearSearch, { backgroundColor: token("muted"), opacity: pressed ? 0.72 : 1 }]}>
+        <Text numberOfLines={1} style={{ color: token("muted-foreground"), fontSize: 12, fontWeight: "500" }}>{t("pluginClearSearch")}</Text>
+      </Pressable> : null}
     </View>
-    {!cards.length ? <Text style={{ color: token("muted-foreground") }}>{t("pluginNoMatch")}</Text> : null}
-    <View style={styles.cards}>{cards.map(plugin => {
+    <SelectRow token={token} testID="plugin-filter" label={t("pluginCategoryFilter")}
+      value={filter === "all" ? t("pluginCategoryAll") : t(categoryLabels[filter])}
+      selectedId={filter} options={filterOptions} onSelect={setFilter} visible={visible && (wide || !selected)} />
+    {cards.length ? <View style={styles.nav}>{cards.map(plugin => {
       const name = plugin.manifest.name[language];
       const status = t(pluginStatus(plugin));
-      return <Pressable key={plugin.id} testID={`plugin-${plugin.id}`} accessibilityRole="button"
-        accessibilityLabel={`${name} · ${status}`} accessibilityHint={labels.viewDetails} onPress={() => setId(plugin.id)}
-        style={({ pressed }) => [styles.card, { borderColor: token("border"), backgroundColor: token(pressed ? "secondary" : "transparent") }]}>
-        <View style={styles.cardText}>
-          <Text style={[styles.title, { color: token("foreground") }]}>{name}</Text>
-          <Text numberOfLines={2} style={{ color: token("muted-foreground") }}>{plugin.manifest.summary[language]}</Text>
-        </View>
-        <Text numberOfLines={1} style={[styles.status, { color: token("muted-foreground") }]}>{status}</Text>
-      </Pressable>;
-    })}</View>
-    </ScrollView>
+      return <NavRow key={plugin.id} token={token} testID={`plugin-${plugin.id}`} title={name}
+        meta={`${t(categoryLabels[plugin.category])} · ${status}`} accessibilityLabel={`${name} · ${status}`}
+        selected={selected?.id === plugin.id} onPress={() => setId(plugin.id)} />;
+    })}</View> : <Text style={{ color: token("muted-foreground"), fontSize: 13 }}>{t("pluginNoMatch")}</Text>}
+  </>;
+
+  return <View style={styles.page}>
+    {narrowDetail ? null : <PageHeader title={translate(formatMessage("plugins"))} meta="Plugins" token={token} />}
+    <Workbench wide={wide} token={token} active={narrowDetail} indexTestID="plugin-catalog"
+      scrollKey={`plugins:${filter}:${query}`}
+      onBack={() => { back(); }}
+      backLabel={t("plugins")} drillTitle={selected?.manifest.name[language]}
+      index={index}
+      detail={selected ? <PluginDetail key={selected.id}
+        {...{ token, labels, translate, client, wide, language, visible, onInspect: setId }}
+        plugin={selected} output={outputOf(pluginOutput, selected.id)} /> : null} />
   </View>;
+}
+
+function outputOf(outputs: Record<string, PluginOutputBuffer>, id: string): PluginOutput | undefined {
+  const buffer = outputs[id];
+  return buffer ? Object.values(buffer.inFlight).at(-1) ?? buffer.last : undefined;
 }
 
 function pluginStatus(plugin: PluginSnapshot): MessageKey {
@@ -126,8 +124,8 @@ function dependencyLabel(dependency: PluginDependencyStatus, language: AppLocale
   return t("pluginDependencyMissingProvider");
 }
 
-function PluginDetail({ token, labels, translate, client, plugin, output, back, wide, language, visible, onInspect }: SpaceTheme & {
-  client: BusinessClient; plugin: PluginSnapshot; output?: PluginOutput; back: () => void; wide: boolean; language: AppLocale; visible: boolean;
+function PluginDetail({ token, labels, translate, client, plugin, output, wide, language, visible, onInspect }: SpaceTheme & {
+  client: BusinessClient; plugin: PluginSnapshot; output?: PluginOutput; wide: boolean; language: AppLocale; visible: boolean;
   onInspect: (id: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -160,14 +158,16 @@ function PluginDetail({ token, labels, translate, client, plugin, output, back, 
   const failure = plugin.lastError;
   const settings = { token, labels, translate, plugin, output, client, run, busy, wide, language };
 
-  return <View style={styles.page}>
-    <View style={styles.actions}>
-      <Action token={token} label={t("pluginBackToList")} onPress={back} />
-      <View style={styles.description}>
-        <Text accessibilityRole="header" style={[styles.detailTitle, { color: token("foreground") }]}>{plugin.manifest.name[language]}</Text>
+  return <>
+    <View style={styles.detailHead}>
+      <View style={styles.detailHeadText}>
+        {wide ? <Text accessibilityRole="header" style={[styles.detailTitle, { color: token("foreground") }]}>
+          {plugin.manifest.name[language]}
+        </Text> : null}
         <Text style={{ color: token("muted-foreground"), fontSize: 13 }}>{`${t(pluginStatus(plugin))} · ${plugin.version}`}</Text>
+        <Text style={{ color: token("muted-foreground"), fontSize: 13, lineHeight: 18 }}>{plugin.manifest.summary[language]}</Text>
       </View>
-      {plugin.manifest.builtinCore ? <Text style={{ color: token("muted-foreground") }}>{t("pluginBuiltinCoreBadge")}</Text> :
+      {plugin.manifest.builtinCore ? <Text style={{ color: token("muted-foreground"), fontSize: 12 }}>{t("pluginBuiltinCoreBadge")}</Text> :
         <Action token={token} testID="plugin-toggle" role="switch" checked={plugin.enabled} label={t(plugin.enabled ? "pluginEnabled" : "pluginDisabled")}
           disabled={busy} onPress={() => void run({ type: "enable", enabled: !plugin.enabled })} />}
     </View>
@@ -186,7 +186,7 @@ function PluginDetail({ token, labels, translate, client, plugin, output, back, 
       {id === "codex" ? <CodexSettings {...settings} /> : id === "vision-person-tracker" ? <VisionSettings {...settings} />
         : id === "undercover" ? <UndercoverSettings {...settings} /> : null}
     </PluginErrorBoundary> : null}
-  </View>;
+  </>;
 }
 
 class PluginErrorBoundary extends Component<{ token: SpaceTheme["token"]; label: string; retry: string; children: ReactNode }, { failure: Error | null }> {
@@ -195,8 +195,8 @@ class PluginErrorBoundary extends Component<{ token: SpaceTheme["token"]; label:
   render() {
     const { token, label, retry, children } = this.props;
     const { failure } = this.state;
-    return failure ? <View style={styles.catalog}>
-      <Text style={[styles.title, { color: token("foreground") }]}>{label}</Text>
+    return failure ? <View style={styles.crash}>
+      <Text style={[styles.detailTitle, { color: token("foreground") }]}>{label}</Text>
       <Text selectable style={{ color: token("muted-foreground") }}>{String(failure)}</Text>
       <Action token={token} label={retry} onPress={() => this.setState({ failure: null })} />
     </View> : children;
@@ -204,19 +204,15 @@ class PluginErrorBoundary extends Component<{ token: SpaceTheme["token"]; label:
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, gap: 12 }, catalogScroll: { flex: 1 },
-  catalog: { gap: 12, paddingBottom: 12 },
+  page: { flex: 1, gap: 12 },
+  nav: { gap: 2 },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
-  searchWide: { maxWidth: 760 },
-  searchStack: { gap: 12 },
   search: { minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 0, flexDirection: "row", alignItems: "center", gap: 8 },
-  searchIcon: { width: 16, height: 16 },
+  searchIcon: { width: 16, height: 16, flexShrink: 0 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 0, fontSize: 15 },
-  clearSearch: { minHeight: 44, borderRadius: RADIUS.pill, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
-  cards: { maxWidth: 760 },
-  card: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4, paddingVertical: 12 },
-  cardText: { flex: 1, gap: 4 },
-  title: { fontSize: 15, fontWeight: "500" },
-  detailTitle: { fontSize: 28, fontWeight: "500", letterSpacing: 0 },
-  status: { fontSize: 12, maxWidth: 140, textAlign: "right" }, description: { flex: 1, gap: 4 },
+  clearSearch: { minHeight: 36, borderRadius: RADIUS.pill, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  detailHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
+  detailHeadText: { flex: 1, minWidth: 0, gap: 4 },
+  detailTitle: { fontSize: 19, fontWeight: "500", letterSpacing: 0 },
+  crash: { gap: 12 },
 });

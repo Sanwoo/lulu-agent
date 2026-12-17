@@ -139,12 +139,12 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "android" ? "padding" : undefined}>
         <View style={styles.content}>
           {spaceVisible("models") || visited.models ? <Page visible={spaceVisible("models")}>
-            <ModelsSpace {...{ token, labels, translate, wide, client, notice }} visible={spaceVisible("models")}
+            <ModelsSpace {...{ token, labels, translate, wide, client, notice, nestedBackRef }} visible={spaceVisible("models")}
               catalog={snapshot.models} authorization={snapshot.modelAuthorization} />
           </Page> : null}
           {snapshot.voice && (spaceVisible("voice") || visited.voice) ? (
             <Page visible={spaceVisible("voice")}>
-              <VoiceSpace {...{ token, labels, translate, wide, client }} voice={snapshot.voice} visible={spaceVisible("voice")} />
+              <VoiceSpace {...{ token, labels, translate, wide, client, nestedBackRef }} voice={snapshot.voice} visible={spaceVisible("voice")} />
             </Page>
           ) : null}
           {spaceVisible("tasks") || visited.tasks ? (
@@ -158,7 +158,7 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
               view={snapshot.schedule} focus={focusSchedule} onFormOpenChange={setSchedulesFormOpen} />
           </Page> : null}
           {spaceVisible("settings") || visited.settings ? <Page visible={spaceVisible("settings")}>
-            <SettingsSpace {...{ token, labels, translate, wide, client, language }} preferences={snapshot.preferences} visible={spaceVisible("settings")} />
+            <SettingsSpace {...{ token, labels, translate, wide, client, language, nestedBackRef }} preferences={snapshot.preferences} visible={spaceVisible("settings")} />
           </Page> : null}
           {spaceVisible("home") || visited.home ? <Page visible={spaceVisible("home")}>
             <HomeSpace {...{ token, labels, translate, wide, client, active, language, nestedBackRef, notice }} visible={spaceVisible("home")} view={snapshot.home} />

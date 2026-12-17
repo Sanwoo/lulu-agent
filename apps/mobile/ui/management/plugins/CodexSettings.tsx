@@ -1,13 +1,12 @@
-import { TEXT } from "../../font";
 import { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import type { CodexPluginCommand, CodexPluginState } from "../../../shared/plugin-public/codex";
 import { describeHostError } from "../../client";
-import { Action, Field, SpacePanels } from "../controls";
+import { Action, Field, Section } from "../controls";
 import type { PluginSettingsProps } from "./types";
 import { createTranslator } from "../../../shared/i18n/messages";
 
-export function CodexSettings({ token, translate, plugin, output, client, run, busy, wide, language }: PluginSettingsProps) {
+export function CodexSettings({ token, translate, plugin, output, client, run, busy, language }: PluginSettingsProps) {
   const state = plugin.state as unknown as CodexPluginState;
   const auth = plugin.auth;
   const authorizing = auth?.state === "authorizing";
@@ -48,9 +47,8 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
   }
 
   const receipt = output?.receipt ?? plugin.lastExecution;
-  return <SpacePanels {...{ wide, token }}>
-    <>
-      <Text accessibilityRole="header" style={[styles.title, { color }]}>{t("pluginAccountSection")}</Text>
+  return <View style={styles.sections}>
+    <Section token={token} title={t("pluginAccountSection")}>
       <Text style={{ color }}>{`${t("pluginChatGptAccount")} · ${t(accountStatus)}${auth?.accountLabel ? ` · ${auth.accountLabel}` : ""}`}</Text>
       {authorizing ? <>
         <Text style={{ color: muted }}>{t("pluginContinueInBrowser")}</Text>
@@ -65,7 +63,8 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
         <Action token={token} testID="codex-refresh" label={t("pluginRefresh")} disabled={!plugin.enabled || busy} onPress={() => void run({ type: "refresh" })} />
       </View>}
       {openError ? <Text selectable style={{ color }}>{openError}</Text> : null}
-      <Text accessibilityRole="header" style={[styles.title, { color }]}>{t("pluginAgentTools")}</Text>
+    </Section>
+    <Section token={token} divider title={t("pluginAgentTools")}>
       <Text style={{ color }}>{`${t("pluginExecTitle")} · ${t("pluginExecDescription")}`}</Text>
       <Text style={{ color }}>{`${t("pluginCloudTitle")} · ${t("pluginCloudDescription")}`}</Text>
       <Action token={token} label={t("pluginExecutionDetails")} selected={details} onPress={() => setDetails(value => !value)} />
@@ -78,9 +77,8 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
           void client.copyText(`${receipt.outputFiles?.stdout}\n${receipt.outputFiles?.stderr}`).catch(error => setOpenError(describeHostError(error)));
         }} /> : null}
       </> : null}
-    </>
-    <>
-      <Text accessibilityRole="header" style={[styles.title, { color }]}>Codex CLI{state.cliVersion ? ` ${state.cliVersion}` : ""}</Text>
+    </Section>
+    <Section token={token} divider title={`Codex CLI${state.cliVersion ? ` ${state.cliVersion}` : ""}`}>
       <Text style={{ color: muted }}>{t(state.installState === "checking" ? "pluginCliChecking"
         : state.installState === "installing" ? "pluginCliInstalling"
         : state.installState === "installed" ? "pluginCliInstalled" : "pluginCliAbsent")}</Text>
@@ -102,7 +100,8 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
             }} />
         )}
       </View>
-      <Text accessibilityRole="header" style={[styles.title, { color }]}>{t("pluginCloudDefaults")}</Text>
+    </Section>
+    <Section token={token} divider title={t("pluginCloudDefaults")}>
       {signedIn ? <>
         <Action token={token} label={t("pluginCloudRefresh")} disabled={busy} onPress={() => void command({ type: "load_cloud_environments" })} />
         <View style={styles.actions}>
@@ -126,11 +125,11 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
         });
       }} /> : null}
       {confirmation ? <Text accessibilityLiveRegion="polite" style={{ color }}>{confirmation}</Text> : null}
-    </>
-  </SpacePanels>;
+    </Section>
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  title: { ...TEXT.sectionTitle },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  sections: { gap: 12 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
 });

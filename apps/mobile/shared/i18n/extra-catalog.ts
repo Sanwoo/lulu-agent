@@ -240,6 +240,14 @@ export const extraZh = {
   githubPatVerifying: "校验中…",
   githubPatClear: "清除",
   githubPatVerifyOk: "校验通过 · 配额剩余 {{remaining}} / {{limit}}",
+  settingsSections: "偏好设置",
+  taskHistory: "任务历史",
+  homeRooms: "房间",
+  scheduleSource: "来源",
+  quietSystemSettings: "通知与 GitHub 令牌",
+  modelConfigured: "已配置",
+  modelNotConfigured: "未配置",
+  modelCurrent: "当前使用",
 } as const;
 export const extraEn: Record<keyof typeof extraZh, string> = {
   voiceRecommendedPresets: "Recommended voices",
@@ -483,4 +491,12 @@ export const extraEn: Record<keyof typeof extraZh, string> = {
   githubPatVerifying: "Verifying…",
   githubPatClear: "Clear",
   githubPatVerifyOk: "Verified · Rate limit {{remaining}} / {{limit}}",
+  settingsSections: "Preferences",
+  taskHistory: "Task history",
+  homeRooms: "Rooms",
+  scheduleSource: "Source",
+  quietSystemSettings: "Notifications & GitHub token",
+  modelConfigured: "Configured",
+  modelNotConfigured: "Not configured",
+  modelCurrent: "In use",
 };

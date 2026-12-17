@@ -1,10 +1,9 @@
-import { TEXT } from "../../font";
 import { requireNativeViewManager } from "expo-modules-core";
 import { useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, Text, View, type ViewProps } from "react-native";
 import type { VisionPersonTrackerCommand, VisionPersonTrackerState } from "../../../shared/plugin-public/vision";
 import { describeHostError } from "../../client";
-import { Action, SpacePanels , Toggle } from "../controls";
+import { Action, Section, Toggle } from "../controls";
 import type { PluginSettingsProps } from "./types";
 import { RADIUS } from "../../radius";
 
@@ -13,7 +12,7 @@ export const DeviceCameraPreview = requireNativeViewManager<ViewProps & { sessio
   "LuluDeviceCameraPreview",
 );
 
-export function VisionSettings({ token, translate, plugin, client, run, busy, wide, language }: PluginSettingsProps) {
+export function VisionSettings({ token, translate, plugin, client, run, busy, language }: PluginSettingsProps) {
   const state = plugin.state as unknown as Partial<VisionPersonTrackerState>;
   const opensPreview = useRef(false);
   const [viewState, setViewState] = useState<PreviewState>();
@@ -39,9 +38,8 @@ export function VisionSettings({ token, translate, plugin, client, run, busy, wi
     : state.permission === "unavailable" ? languageText("不可用", "Unavailable") : languageText("未授权", "Not granted");
   const tracking = state.primaryTarget;
   const thumb = state.lastPortrait;
-  return <SpacePanels {...{ token, wide }}>
-    <>
-      <Text accessibilityRole="header" style={[styles.title, { color }]}>{languageText("前置摄像头校准", "Front camera calibration")}</Text>
+  return <View style={styles.sections}>
+    <Section token={token} title={languageText("前置摄像头校准", "Front camera calibration")}>
       <Text style={{ color: muted }}>{`${permissionLabel} · ${languageText("订阅者", "Subscribers")} ${state.activeSubscribers ?? 0}`}</Text>
       <View style={[styles.preview, { backgroundColor: token("background"), borderColor: token("border") }]}>
         {sessionId ? <DeviceCameraPreview style={StyleSheet.absoluteFill} testID="vision-preview" sessionId={sessionId}
@@ -67,13 +65,11 @@ export function VisionSettings({ token, translate, plugin, client, run, busy, wi
       {calibrationError || displayed?.failure || state.lastError ? <Text selectable style={{ color }}>{translate(calibrationError || displayed?.failure || state.lastError || "")}</Text> : null}
       {displayed?.width ? <Text style={{ color: muted }}>{`${displayed.width} × ${displayed.height}`}</Text> : null}
       {thumb ? <Image source={{ uri: thumb.dataUri }} style={styles.portrait} resizeMode="contain" accessibilityLabel={languageText("临时头像", "Temporary portrait")} /> : null}
-    </>
-    <>
-      <View style={styles.row}>
-        <Text accessibilityRole="header" style={[styles.title, { color }]}>{languageText("陪伴跟随", "Companion follow")}</Text>
-        <Toggle token={token} testID="vision-companion-follow" accessibilityLabel={languageText("陪伴跟随", "Companion follow")} value={Boolean(state.companionFollowEnabled)}
-          disabled={disabled} onValueChange={enabled => void command({ type: "set_companion_follow", enabled })} />
-      </View>
+    </Section>
+    <Section token={token} divider title={languageText("陪伴跟随", "Companion follow")}
+      right={<Toggle token={token} testID="vision-companion-follow" accessibilityLabel={languageText("陪伴跟随", "Companion follow")}
+        value={Boolean(state.companionFollowEnabled)} disabled={disabled}
+        onValueChange={enabled => void command({ type: "set_companion_follow", enabled })} />}>
       <Text style={{ color: muted }}>{state.trackingStatus ?? "idle"}</Text>
       <Text style={{ color: muted }}>{`${languageText("检测", "Detected")} ${state.faceCount ?? 0} · ${tracking ? `${tracking.offsetX.toFixed(2)} / ${tracking.offsetY.toFixed(2)}` : "—"}`}</Text>
       <Text style={{ color }}>{languageText("EMA 平滑", "EMA smoothing")}</Text>
@@ -84,13 +80,13 @@ export function VisionSettings({ token, translate, plugin, client, run, busy, wi
       <View style={styles.actions}>{[4, 6, 10].map(maxFps => <Action token={token} key={maxFps}
         label={`${maxFps} FPS`} selected={maxFps === state.maxFps} disabled={disabled}
         onPress={() => void command({ type: "update_settings", maxFps })} />)}</View>
-    </>
-  </SpacePanels>;
+    </Section>
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  title: { ...TEXT.sectionTitle }, actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  sections: { gap: 12 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   preview: { borderWidth: 1, borderRadius: RADIUS.surface, height: 162, overflow: "hidden", justifyContent: "center", alignItems: "center" },
   portrait: { height: 82, width: 82, borderRadius: RADIUS.control },
   crosshair: { position: "absolute", alignItems: "center", justifyContent: "center", width: 28, height: 28 },
