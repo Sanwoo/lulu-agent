@@ -13,7 +13,7 @@ final class LooiAcceptance: XCTestCase {
         let settings = element(app, "connection-settings")
         XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run below the 600 pt wide-layout threshold")
+        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run in single-column layout")
         settings.tap()
 
         revealNavigation("tasks", in: app)
@@ -71,7 +71,7 @@ final class LooiAcceptance: XCTestCase {
         let settings = element(app, "connection-settings")
         XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run below the 600 pt wide-layout threshold")
+        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run in single-column layout")
         settings.tap()
 
         let spaces = [
@@ -106,7 +106,7 @@ final class LooiAcceptance: XCTestCase {
         let settings = element(app, "connection-settings")
         XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run below the 600 pt wide-layout threshold")
+        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run in single-column layout")
         settings.tap()
 
         revealNavigation("models", in: app)

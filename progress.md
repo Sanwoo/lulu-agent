@@ -7,8 +7,11 @@
 - [x] 平铺筛选/地区/来源/服务商按钮收进 `SelectRow` 或索引栏；插件分类仍只列当前存在的分类
 - [x] 更新 `DESIGN.md` §4/§6/§9 与 iOS 验收脚本（`model-index` 入口、定时返回后切标签、插件返回标签、语音窄屏服务配置入口）
 - [x] `pnpm --filter @lulu/mobile typecheck`、`test:ui`（16）、`test:plugins`（16）、`test:business`（248）、`check:boundaries` 通过
-- [ ] iOS 模拟器/窄屏包横屏实跑七个空间与子页（宽屏双栏、窄屏钻取、Select 宽度、滚动恢复、Android 键盘避让）
+- [x] 断点改为内容区宽度：`ManagementShell` 按扣除 52pt 图标轨与 40pt 内容内边距后的可用宽度判断（窗宽 ≥ 692pt 才双栏），667×375 与 568×320 均走单栏钻取
+- [x] iOS 模拟器宽屏（956×440，iPhone 18 Pro Max）实跑：临时探针逐页访问七个空间并截图核对（设置审批、插件 Undercover、模型 Qwen 多通道展开、语音、任务、定时规则/勿扰、家居房间与服务绑定）；`testPluginCatalogSearchFilterEnableDisableAndPermissionStates` 与 `testVoiceEndpointOverridePersistsAndClears` 通过
+- [x] iOS 模拟器紧凑（568×320，iPhone SE + Display Zoom）实跑：`testCompactSevenManagementSpaces`、`testCompactModelAndScheduleCore` 通过；临时探针覆盖设置/插件/模型/语音/定时/家居窄屏索引与钻取详情并核对截图，修复家居网格窄屏标题重复
 - [ ] Android 真机横屏复验（模型服务商/通道列表、家居布局编辑与设备控制钻取、勿扰系统设置表单）
+- [ ] iOS `testCompactActualTaskAndPluginSubpages`（依赖已有任务历史，当前模拟器任务为空未跑）与其余未覆盖的 XCUITest 写操作
 
 # 模型页选择器与键盘避让
 

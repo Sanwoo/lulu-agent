@@ -2,8 +2,9 @@
 
 ## 管理界面统一布局验收
 
-- [ ] 重建 iOS/Android 包并实跑横屏验收：宽屏双栏与窄屏钻取、`SelectRow` 560pt 上限、`model-index` / `schedule-back` / `voice-config` / 插件返回标签更新后的验收脚本。
+- [x] iOS 模拟器横屏验收：宽屏 956×440 探针逐页核对七个空间并截图；窄屏 568×320 `testCompactSevenManagementSpaces`、`testCompactModelAndScheduleCore` 通过；宽屏 `testPluginCatalogSearchFilterEnableDisableAndPermissionStates`、`testVoiceEndpointOverridePersistsAndClears` 通过（2026-12-17）。
 - [ ] Android 真机补验：模型页服务商列表（多通道展开子行）、家居房间 / 设备控制钻取与布局编辑、勿扰列表与通知/GitHub 令牌表单。
+- [ ] iOS 紧凑子页验收 `testCompactActualTaskAndPluginSubpages`：需先准备任务历史（当前模拟器 tasks 为空）；其余写操作类 XCUITest 可按需补跑。
 
 ## 语音唤醒固定与麦克风权限
 

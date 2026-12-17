@@ -96,7 +96,6 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   const selectedQuietId = selectedQuiet?.id;
   const localizeDate = (value: string) => new Date(value).toLocaleString(language);
   const compactEditor = Platform.OS === "android" && viewportHeight < 110;
-  const rulesEmpty = tab === "rules" && !view.rules.length && !editRule;
   const narrowDetail = !wide && Boolean(editRule || editQuiet || selected || quietSystem || selectedQuiet);
   const panelKey = `${tab}:${editRule ? `rule-edit:${editRule.id ?? "new"}:${formSerial}` : editQuiet ? `quiet-edit:${editQuiet.id ?? "new"}:${formSerial}`
     : tab === "rules" ? selectedId ?? "list" : quietSystem ? "system" : selectedQuietId ?? "list"}`;
@@ -265,15 +264,15 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
     {view.rules.length ? <SelectRow token={token} testID="schedule-source-filter" label={t("scheduleSource")}
       value={filterLabel(filter)} selectedId={filter} options={sourceOptions} onSelect={setFilter}
       visible={visible && (wide || !narrowDetail)} /> : null}
-    {rulesEmpty ? <View testID="schedule-empty" style={styles.emptyBlock}>
-      <Text style={{ color: muted }}>{t("scheduleEmptyDesc")}</Text>
-      {autoFollow}
-    </View> : filtered.length ? <View style={styles.nav}>
+    {filtered.length ? <View style={styles.nav}>
       {filtered.map(rule => <NavRow key={rule.id} token={token} testID={`schedule-rule-${rule.id}`}
         title={rule.title || t("scheduleUntitledRule")} meta={t(ruleStates[rule.state])}
         selected={selectedId === rule.id} onPress={() => { setError(""); setSelection(rule.id); setEditRule(undefined); }} />)}
-    </View> : <Text style={{ color: muted }}>{t("scheduleFilteredEmptyDesc")}</Text>}
-    {!rulesEmpty ? autoFollow : null}
+    </View> : <View testID={view.rules.length ? undefined : "schedule-empty"} style={styles.emptyBlock}>
+      <Text style={{ color: muted }}>{t(view.rules.length ? "scheduleFilteredEmptyDesc" : "scheduleEmptyDesc")}</Text>
+      {view.rules.length ? null : autoFollow}
+    </View>}
+    {view.rules.length ? autoFollow : null}
   </>;
 
   const quietIndex = <>

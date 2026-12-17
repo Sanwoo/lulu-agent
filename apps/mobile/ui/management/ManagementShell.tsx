@@ -51,7 +51,9 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
   const navigationWasVisible = useRef(visible);
   const navigationWasHidden = useRef(false);
   const spaceVisible = (target: ManagementSpace) => visible && space === target;
-  const wide = width - insets.left - insets.right >= 600;
+  // 索引栏 264pt + 内容栏需要足够宽度：按扣除 52pt 图标轨与 40pt 内容内边距后的
+  // 可用内容区判断，低于 600pt 时折叠为单栏钻取，避免窄横屏出现被挤压的双栏。
+  const wide = width - insets.left - insets.right - 52 - 40 >= 600;
   const compactAndroid = Platform.OS === "android" && !wide;
   const hideCompactNavigation = compactAndroid && spaceVisible("schedules") && (compactSchedulesKeyboardOpen || schedulesFormOpen);
   useLayoutEffect(() => {

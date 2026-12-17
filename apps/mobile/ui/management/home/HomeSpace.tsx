@@ -313,7 +313,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   </>;
 
   const grid = <>
-    <View style={styles.headingRow}>{heading(view.dashboard?.homeName || labels.myDevices)}
+    <View style={styles.headingRow}>{narrowDetail ? null : heading(view.dashboard?.homeName || labels.myDevices)}
       <Action testID="home-edit-layout" token={token} label={editing ? labels.doneLayout : labels.editLayout} selected={editing} disabled={!appliances.length} onPress={() => {
         const targetRoom = room?.id ?? rooms[0]?.id;
         if (!editing && !room) selectRoom(targetRoom);
@@ -415,8 +415,8 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     : editingRoom ? labels.editLayout
     : room?.name ?? view.dashboard?.homeName ?? labels.myDevices;
   const drillBackLabel = tab === "services" ? labels.serviceBinding : editingRoom || inspectId ? labels.myDevices : translate(formatMessage("home"));
-  const paneKey = tab === "services" ? `${drill ? "detail" : "index"}:${section}`
-    : `${drill ? (inspectId && !editing ? `device:${inspectId}` : "grid") : "index"}:${roomId ?? "all"}:${editingRoom ? "edit" : ""}`;
+  const detailKey = tab === "services" ? `service:${section}`
+    : inspectId && !editing ? `device:${inspectId}` : editingRoom ? `edit:${editingRoom}` : `grid:${roomId ?? "all"}`;
 
   return <View style={styles.page}>
     {narrowDetail ? null : <PageHeader title={translate(formatMessage("home"))} meta="Home" token={token} right={
@@ -425,7 +425,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     } />}
     {feedback ? <Text testID="home-error" selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{feedback}</Text> : null}
     <Workbench wide={wide} token={token} active={narrowDetail}
-      indexScrollKey={`home-index:${tab}`} detailScrollKey={paneKey}
+      indexScrollKey={`home-index:${tab}`} detailScrollKey={detailKey}
       onBack={closeDetail} backLabel={drillBackLabel} drillTitle={drillTitle}
       index={index}
       detail={tab === "services"
