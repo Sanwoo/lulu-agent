@@ -782,7 +782,7 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertFalse(message.contains("ERR_PLUGIN_STAGE_CRASH"), message)
         XCTAssertFalse(message.contains("acceptance.plugin-slot"), message)
         XCTAssertFalse(message.contains(".StageCanvas"), message)
-        XCTAssertTrue(message.contains("ERR_JUDGE_SPEECH_INTERRUPTED"), message)
+        XCTAssertTrue(message.contains("ERR_UNDERCOVER_SPEECH_INTERRUPTED"), message)
         XCTAssertTrue(message.contains("voice_provider_unconfigured"), message)
         print("Clean five-slot stage diagnostic: \(message)")
 

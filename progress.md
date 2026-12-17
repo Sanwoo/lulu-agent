@@ -10,8 +10,14 @@
 - [x] 断点改为内容区宽度：`ManagementShell` 按扣除 52pt 图标轨与 40pt 内容内边距后的可用宽度判断（窗宽 ≥ 692pt 才双栏），667×375 与 568×320 均走单栏钻取
 - [x] iOS 模拟器宽屏（956×440，iPhone 18 Pro Max）实跑：临时探针逐页访问七个空间并截图核对（设置审批、插件 Undercover、模型 Qwen 多通道展开、语音、任务、定时规则/勿扰、家居房间与服务绑定）；`testPluginCatalogSearchFilterEnableDisableAndPermissionStates` 与 `testVoiceEndpointOverridePersistsAndClears` 通过
 - [x] iOS 模拟器紧凑（568×320，iPhone SE + Display Zoom）实跑：`testCompactSevenManagementSpaces`、`testCompactModelAndScheduleCore` 通过；临时探针覆盖设置/插件/模型/语音/定时/家居窄屏索引与钻取详情并核对截图，修复家居网格窄屏标题重复
-- [ ] Android 真机横屏复验（模型服务商/通道列表、家居布局编辑与设备控制钻取、勿扰系统设置表单）
-- [ ] iOS `testCompactActualTaskAndPluginSubpages`（依赖已有任务历史，当前模拟器任务为空未跑）与其余未覆盖的 XCUITest 写操作
+- [x] Android 真机横屏（24129PN74C / Android 17 / arm64，serial `931024f`，重建并保留 app data 安装 Release APK）：
+  - [x] `adb + uiautomator` 等价的 smoke 覆盖七个空间首屏标志；Maestro CLI 的 driver APK 仍被 MIUI 以 `INSTALL_FAILED_USER_RESTRICTED` 拒绝安装，未用 Maestro 跑通（同既有记录）
+  - [x] 模型：服务商列表、Qwen 三条通道子行展开与切换（详情更新为百炼按量 API）、自定义兼容端点（`+ 兼容 API · 当前使用`）与兼容协议 Select 三选项打开/关闭
+  - [x] 家居：离线演示设备开启 → 房间列表与 Bento 网格、调整布局进入/退出（未保存变更）、书房设备卡片 → 设备控制详情 → 返回网格、服务绑定五分区、地区 Select 打开/关闭、关闭家居恢复 disabled（刷新按钮重新禁用、空态恢复）
+  - [x] 定时：规则/勿扰标签、勿扰开关与状态、系统通知权限/精确闹钟/GitHub 只读令牌表单、添加时段与新建规则表单打开/取消（未落盘）；当前规则/勿扰时段为空故来源筛选与时段行未呈现
+  - [x] 插件分类 Select 与 Undercover 详情、语音服务商 Select 弹层开关、设置分区与任务审批单选、任务历史与执行过程标签
+- [x] iOS 紧凑任务/插件子页：在 lulu-compact（568×320）通过应用流程临时配置无效 DeepSeek Key 并提交真实任务，数据库产生 9 条 `runtime_tasks`（含 1 条由遗留定时规则触发）；随后清除临时凭证恢复未配置；`testCompactActualTaskAndPluginSubpages` 通过
+- [x] 其余相关 XCUITest：宽屏（956×440）`testHomeInputErrorSubtitleAndLifecycle`、`testUndercoverFiveSlotsAndStageExit` 通过；修正验收脚本过期错误码断言 `ERR_JUDGE_SPEECH_INTERRUPTED` → `ERR_UNDERCOVER_SPEECH_INTERRUPTED`
 
 # 模型页选择器与键盘避让
 

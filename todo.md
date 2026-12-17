@@ -1,11 +1,5 @@
 # 当前待办
 
-## 管理界面统一布局验收
-
-- [x] iOS 模拟器横屏验收：宽屏 956×440 探针逐页核对七个空间并截图；窄屏 568×320 `testCompactSevenManagementSpaces`、`testCompactModelAndScheduleCore` 通过；宽屏 `testPluginCatalogSearchFilterEnableDisableAndPermissionStates`、`testVoiceEndpointOverridePersistsAndClears` 通过（2026-12-17）。
-- [ ] Android 真机补验：模型页服务商列表（多通道展开子行）、家居房间 / 设备控制钻取与布局编辑、勿扰列表与通知/GitHub 令牌表单。
-- [ ] iOS 紧凑子页验收 `testCompactActualTaskAndPluginSubpages`：需先准备任务历史（当前模拟器 tasks 为空）；其余写操作类 XCUITest 可按需补跑。
-
 ## 语音唤醒固定与麦克风权限
 
 - [ ] 重新构建 iOS/Android 原生包并在真机验证：仅 `Hey LULU` / `嘿露露` 触发本地唤醒；麦克风权限拒绝 → 系统设置开启 → 返回自动恢复本地待机；iOS 麦克风权限说明文案生效。
@@ -41,7 +35,7 @@
 - [ ] 复验 iOS Pi 连接失败的原生证书原因。Android 已核对首页、任务回执和冷重开的归档，Pi 原重试判据保持。
 - [ ] 用双端横屏包复验模型配置的独立手动选择入口；Android 真机已通过（2026-12-17），iOS 待验。
 - [x] 修正 iOS `compact-actual-task-plugin` 验收驱动的视口定位和插件返回按钮歧义；`18822eb` 当前包 1 项 Success、0 失败，实际任务行滚动打开、三 tab 和三插件详情返回通过。
-- [ ] 为任务详情补失败、取消、Unicode stdout/stderr、工具回执、产物内容和语音回放关联。当前两台 iOS 模拟器的 `runtime_tasks` 均为 0，`testCompactActualTaskAndPluginSubpages` 在任务行断言处失败；需要先产生真实任务记录，不能用空表通过。
+- [ ] 为任务详情补失败、取消、Unicode stdout/stderr、工具回执、产物内容和语音回放关联。lulu-compact 现有 9 条真实 `runtime_tasks`（2026-12-17 生成）且 `testCompactActualTaskAndPluginSubpages` 已通过；宽屏模拟器任务库仍为空，其余关联证据待补。
 - [ ] 为插件详情补启停、搜索、依赖排序、认证、配置与权限状态的剩余实包检查。共享宿主和 RN 适配器的依赖启停、迁移、双通道 AI、资源清理与错误隔离已通过，见 `M4-R5-PLUGIN-LIFECYCLE-HOST-20261130`；R9 已通过双端实际 UI 的渲染错误隔离。
 
 ## MOSS-Live
