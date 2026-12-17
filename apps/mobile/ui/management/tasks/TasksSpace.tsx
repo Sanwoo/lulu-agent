@@ -1,13 +1,13 @@
 import type { AppLocale } from "../../../shared/i18n/messages";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ForegroundTaskView, StartupSnapshot, TaskDetails } from "../../../shared/protocol";
 import { describeHostError, type BusinessClient } from "../../client";
 import { MarkdownReply } from "../../home/MarkdownReply";
-import { Action, PageHeader, type SpaceTheme } from "../controls";
+import { Action, IndexCaption, NavRow, PageHeader, Workbench, type SpaceTheme } from "../controls";
 import { TABULAR_NUMBERS, TEXT } from "../../font";
 import { TaskActivity, TaskReceipts, TaskValue, taskTitle } from "./TaskActivity";
-import { formatMessage } from "../../../shared/i18n/messages";
+import { createTranslator, formatMessage } from "../../../shared/i18n/messages";
 
 export function TasksSpace({ client, initial, live, visible, wide, token, labels, translate, language, change, onNewConversation, nestedBackRef, focusTask }: SpaceTheme & {
   client: BusinessClient;
@@ -31,7 +31,7 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   const [refresh, setRefresh] = useState(0);
   const foreground = token("foreground");
   const muted = token("muted-foreground");
-  const border = token("border");
+  const t = createTranslator(translate);
   const target = selected ?? (wide ? page.items[0]?.id : undefined);
   useEffect(() => {
     if (focusTask) { setSelected(focusTask.id); setTab("overview"); setError(""); }
@@ -64,13 +64,9 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   const shell = shellBase && sameShellTask && !shellAlreadyRecorded ? shellBase : undefined;
   const theme = { token, labels, translate };
   const detailsVisible = !!target;
+  const narrowDetail = !wide && detailsVisible;
   const empty = !page.items.length;
-  const section = [styles.section, !wide && styles.compactSection];
-  const detailTitle = detail ? (
-    <Text selectable accessibilityRole="header" numberOfLines={1} style={[styles.header, !wide && styles.compactTitle, { color: foreground }]}>
-      {taskTitle(detail, theme)}
-    </Text>
-  ) : null;
+  const titleText = detail ? taskTitle(detail, theme) : labels.tasks;
 
   useEffect(() => {
     if (!visible || wide || !detailsVisible) return;
@@ -91,76 +87,79 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
     setOffset(next);
   }
 
+  const header = narrowDetail ? null : <PageHeader title={labels.tasks} meta="Tasks" token={token} right={<>
+    {empty ? null : <Action token={token} label={labels.newConversation} primary disabled={live.pending} onPress={newConversation} />}
+    <Action token={token} label={labels.refresh} onPress={() => { setError(""); setRefresh(value => value + 1); }} />
+  </>} />;
+
+  if (empty) return (
+    <View style={styles.space}>
+      {header}
+      {error ? <Text selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{error}</Text> : null}
+      <ScrollView testID="task-list" style={styles.emptyList} contentContainerStyle={styles.emptyState}>
+        <Text style={[styles.emptyTitle, { color: muted }]}>{labels.noTaskHistoryYet}</Text>
+        <View style={styles.emptyAction}>
+          <Action token={token} label={labels.newConversation} primary disabled={live.pending} onPress={newConversation} />
+        </View>
+        {offset > 0 ? <View style={styles.emptyAction}>
+          <Action token={token} label={labels.previous} onPress={() => turnPage(Math.max(0, offset - 10))} />
+        </View> : null}
+      </ScrollView>
+    </View>
+  );
+
+  const index = <>
+    <IndexCaption token={token}>{t("taskHistory")}</IndexCaption>
+    <View style={styles.nav}>
+      {page.items.map(item => (
+        <NavRow key={item.id} token={token} testID={`task-record-${item.id}`} title={taskTitle(item, theme)}
+          meta={`${stateLabel(item.state, labels)} · ${new Date(item.updatedAt).toLocaleString(language)}`}
+          selected={target === item.id}
+          onPress={() => { setSelected(item.id); setTab("overview"); setError(""); }} />
+      ))}
+    </View>
+    {page.total > 10 ? <View style={styles.actions}>
+      <Action token={token} testID="task-previous-page" label={labels.previous} disabled={offset === 0} onPress={() => turnPage(Math.max(0, offset - 10))} />
+      <Action token={token} testID="task-next-page" label={labels.next} disabled={offset + 10 >= page.total} onPress={() => turnPage(offset + 10)} />
+    </View> : null}
+  </>;
+
+  const detailContent = detail ? <>
+    {wide ? <Text selectable accessibilityRole="header" numberOfLines={2} style={[styles.header, { color: foreground }]}>{titleText}</Text> : null}
+    <View style={styles.actions}>
+      <Action token={token} testID="task-tab-overview" label={labels.taskOverview} selected={tab === "overview"} onPress={() => setTab("overview")} />
+      <Action token={token} testID="task-tab-activity" label={labels.taskExecution} selected={tab === "execution"} onPress={() => setTab("execution")} />
+      <Action token={token} testID="task-tab-receipts" label={labels.taskReceipts} selected={tab === "receipts"} onPress={() => setTab("receipts")} />
+    </View>
+    <View testID="task-overview-content" key={`overview-${detail.id}`} style={[styles.section, tab !== "overview" && styles.hidden]}>
+      <Text style={{ color: muted }}>{stateLabel(detail.state, labels)}</Text>
+      {detail.error ? <TaskValue token={token} title={labels.traceError} value={translate(detail.error)} /> : null}
+      {result?.answer ? <View style={styles.answer}>
+        <Text accessibilityRole="header" style={{ color: foreground, fontWeight: "500" }}>{labels.taskAnswer}</Text>
+        <MarkdownReply token={token} reply={result.answer} onError={failure => setError(describeHostError(failure, translate))} />
+      </View> :
+        !detail.error && !directTool ? <Text style={{ color: muted }}>{labels.taskNoAnswer}</Text> : null}
+      <TaskValue token={token} title={directTool ? labels.traceInput : labels.taskRequest} value={directTool ? directTool.input : detail.prompt} />
+      <Text selectable style={[{ color: muted }, TABULAR_NUMBERS]}>{translate(formatMessage("taskUpdatedAt", { time: new Date(detail.updatedAt).toLocaleString(language) }))}</Text>
+      <Text selectable style={{ color: muted }}>{translate(formatMessage("taskIdentifier", { id: detail.id }))}</Text>
+    </View>
+    <View testID="task-activity-content" key={`execution-${detail.id}`} style={[styles.section, tab !== "execution" && styles.hidden]}>
+      <TaskActivity {...theme} detail={detail} shell={tab === "execution" ? shell : undefined} language={language} />
+    </View>
+    <View testID="task-receipts-content" key={`receipts-${detail.id}`} style={[styles.section, tab !== "receipts" && styles.hidden]}>
+      <TaskReceipts {...theme} detail={detail} />
+    </View>
+  </> : <Text style={{ color: muted }}>{labels.selectATaskToInspectItsSteps}</Text>;
+
   return (
     <View style={styles.space}>
-      <PageHeader title={labels.tasks} meta="Tasks" token={token} right={<>
-        {empty ? null : <Action token={token} label={labels.newConversation} primary disabled={live.pending} onPress={newConversation} />}
-        <Action token={token} label={labels.refresh} onPress={() => { setError(""); setRefresh(value => value + 1); }} />
-      </>} />
+      {header}
       {error ? <Text selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{error}</Text> : null}
-      {empty ? (
-        <ScrollView testID="task-list" style={styles.emptyList} contentContainerStyle={styles.emptyState}>
-          <Text style={[styles.emptyTitle, { color: muted }]}>{labels.noTaskHistoryYet}</Text>
-          <View style={styles.emptyAction}>
-            <Action token={token} label={labels.newConversation} primary disabled={live.pending} onPress={newConversation} />
-          </View>
-          {offset > 0 ? <View style={styles.emptyAction}>
-            <Action token={token} label={labels.previous} onPress={() => turnPage(Math.max(0, offset - 10))} />
-          </View> : null}
-        </ScrollView>
-      ) : <View style={styles.columns}>
-        <ScrollView testID="task-list" style={[styles.list, wide && [styles.listDivider, { borderColor: border }], !wide && detailsVisible && styles.hidden]} contentContainerStyle={styles.content}>
-          {page.items.map(item => (
-            <Pressable key={item.id} testID={`task-record-${item.id}`} accessibilityRole="button" accessibilityState={{ selected: target === item.id }}
-              onPress={() => { setSelected(item.id); setTab("overview"); setError(""); }}
-              style={[styles.record, { borderColor: target === item.id ? token("accent-warm") : border, backgroundColor: token(target === item.id ? "secondary" : "transparent") }]}>
-              <Text numberOfLines={2} style={{ color: foreground, fontWeight: "500" }}>{taskTitle(item, theme)}</Text>
-              <Text style={[{ color: muted }, TABULAR_NUMBERS]}>{stateLabel(item.state, labels)} · {new Date(item.updatedAt).toLocaleString(language)}</Text>
-            </Pressable>
-          ))}
-          {page.total > 10 ? <View style={styles.actions}>
-            <Action token={token} testID="task-previous-page" label={labels.previous} disabled={offset === 0} onPress={() => turnPage(Math.max(0, offset - 10))} />
-            <Action token={token} testID="task-next-page" label={labels.next} disabled={offset + 10 >= page.total} onPress={() => turnPage(offset + 10)} />
-          </View> : null}
-        </ScrollView>
-        {wide || detailsVisible ? (
-          <View style={[styles.inspector, wide && [styles.inspectorDivider, { borderColor: border }], !wide && styles.compactInspector]}>
-            {wide ? detailTitle : (
-              <View style={styles.compactHeader}>
-                <Action token={token} testID="task-back-list" label={labels.backToTaskList} onPress={() => setSelected(undefined)} />
-                {detailTitle}
-              </View>
-            )}
-            {detail ? (
-              <>
-                <View style={[styles.actions, !wide && styles.compactTabs]}>
-                  <Action token={token} testID="task-tab-overview" label={labels.taskOverview} selected={tab === "overview"} onPress={() => setTab("overview")} />
-                  <Action token={token} testID="task-tab-activity" label={labels.taskExecution} selected={tab === "execution"} onPress={() => setTab("execution")} />
-                  <Action token={token} testID="task-tab-receipts" label={labels.taskReceipts} selected={tab === "receipts"} onPress={() => setTab("receipts")} />
-                </View>
-                <ScrollView testID="task-overview-content" key={`overview-${detail.id}`} style={[styles.tab, tab !== "overview" && styles.hidden]} contentContainerStyle={section}>
-                  <Text style={{ color: muted }}>{stateLabel(detail.state, labels)}</Text>
-                  {detail.error ? <TaskValue token={token} title={labels.traceError} value={translate(detail.error)} /> : null}
-                  {result?.answer ? <View style={styles.answer}>
-                    <Text accessibilityRole="header" style={{ color: foreground, fontWeight: "500" }}>{labels.taskAnswer}</Text>
-                    <MarkdownReply token={token} reply={result.answer} onError={failure => setError(describeHostError(failure, translate))} />
-                  </View> :
-                    !detail.error && !directTool ? <Text style={{ color: muted }}>{labels.taskNoAnswer}</Text> : null}
-                  <TaskValue token={token} title={directTool ? labels.traceInput : labels.taskRequest} value={directTool ? directTool.input : detail.prompt} />
-                  <Text selectable style={[{ color: muted }, TABULAR_NUMBERS]}>{translate(formatMessage("taskUpdatedAt", { time: new Date(detail.updatedAt).toLocaleString(language) }))}</Text>
-                  <Text selectable style={{ color: muted }}>{translate(formatMessage("taskIdentifier", { id: detail.id }))}</Text>
-                </ScrollView>
-                <ScrollView testID="task-activity-content" key={`execution-${detail.id}`} style={[styles.tab, tab !== "execution" && styles.hidden]} contentContainerStyle={section}>
-                  <TaskActivity {...theme} detail={detail} shell={tab === "execution" ? shell : undefined} language={language} />
-                </ScrollView>
-                <ScrollView testID="task-receipts-content" key={`receipts-${detail.id}`} style={[styles.tab, tab !== "receipts" && styles.hidden]} contentContainerStyle={section}>
-                  <TaskReceipts {...theme} detail={detail} />
-                </ScrollView>
-              </>
-            ) : <Text style={{ color: muted }}>{labels.selectATaskToInspectItsSteps}</Text>}
-          </View>
-        ) : null}
-      </View>}
+      <Workbench wide={wide} token={token} active={narrowDetail}
+        indexTestID="task-list" indexScrollKey={`tasks-list:${offset}`} detailScrollKey={target ?? "tasks-none"}
+        index={index} detail={detailContent}
+        onBack={() => setSelected(undefined)} backLabel={labels.tasks} backTestID="task-back-list"
+        drillTitle={titleText} />
     </View>
   );
 }
@@ -183,26 +182,14 @@ function stateLabel(state: string, labels: SpaceTheme["labels"]): string {
 
 const styles = StyleSheet.create({
   space: { flex: 1, gap: 12 },
+  nav: { gap: 2 },
   header: { ...TEXT.sectionTitle, flexShrink: 1 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  columns: { flex: 1, flexDirection: "row" },
-  list: { flexBasis: 0, flexGrow: 4, minWidth: 0 },
-  listDivider: { borderRightWidth: StyleSheet.hairlineWidth, paddingRight: 20 },
-  content: { gap: 8, paddingBottom: 12 },
   emptyList: { flex: 1 },
   emptyState: { flexGrow: 1, justifyContent: "center", alignItems: "center", gap: 12, paddingBottom: 24 },
   emptyAction: { alignSelf: "center" },
   emptyTitle: { ...TEXT.body, textAlign: "center" },
-  inspector: { flex: 8, minWidth: 0, gap: 12 },
-  inspectorDivider: { paddingLeft: 20 },
-  compactInspector: { gap: 0, padding: 0 },
-  compactHeader: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12 },
-  compactTitle: { flex: 1 },
-  compactTabs: { paddingHorizontal: 12 },
-  tab: { flex: 1 },
   section: { gap: 12, paddingBottom: 8 },
-  compactSection: { padding: 12 },
   answer: { gap: 8 },
   hidden: { display: "none" },
-  record: { minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
 });

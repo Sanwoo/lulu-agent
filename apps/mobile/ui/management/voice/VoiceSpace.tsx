@@ -178,6 +178,7 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
     <View style={styles.page}>
       {narrowDetail ? null : <PageHeader title={labels.voice} meta="Voice" token={token} />}
       <Workbench wide={wide} token={token} active={narrowDetail}
+        indexScrollKey="voice-index" detailScrollKey="voice-detail"
         onBack={() => { setError(""); setDrill(false); }}
         backLabel={labels.voice} drillTitle={t("voiceServiceConfiguration")}
         index={index} detail={detail} />

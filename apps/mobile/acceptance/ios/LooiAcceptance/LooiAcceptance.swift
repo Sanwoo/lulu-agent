@@ -75,7 +75,7 @@ final class LooiAcceptance: XCTestCase {
         settings.tap()
 
         let spaces = [
-            ("models", "custom-extra-model-input"),
+            ("models", "model-index"),
             ("voice", "voice-status"),
             ("home", "home-tab-devices"),
             ("tasks", "task-list"),
@@ -110,6 +110,9 @@ final class LooiAcceptance: XCTestCase {
         settings.tap()
 
         revealNavigation("models", in: app)
+        let modelProvider = element(app, "model-provider-openai")
+        XCTAssertTrue(modelProvider.waitForExistence(timeout: 12), app.debugDescription)
+        modelProvider.tap()
         let modelInput = element(app, "custom-extra-model-input")
         XCTAssertTrue(modelInput.waitForExistence(timeout: 12), app.debugDescription)
         revealInBestScrollView(modelInput, app: app)
@@ -183,6 +186,7 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, app.debugDescription)
         XCTAssertTrue(triggerDescription.exists, app.debugDescription)
 
+        element(app, "schedule-back").tap()
         element(app, "schedule-tab-quiet").tap()
         let addQuiet = element(app, "schedule-add-quiet")
         XCTAssertTrue(addQuiet.waitForExistence(timeout: 8), app.debugDescription)
@@ -349,6 +353,11 @@ final class LooiAcceptance: XCTestCase {
 
         revealNavigation("voice", in: app)
         XCTAssertTrue(element(app, "voice-status").waitForExistence(timeout: 12), app.debugDescription)
+        let configRow = element(app, "voice-config")
+        if configRow.waitForExistence(timeout: 3) {
+            revealInBestScrollView(configRow, app: app)
+            configRow.tap()
+        }
 
         let provider = element(app, "voice-provider")
         XCTAssertTrue(provider.waitForExistence(timeout: 8), app.debugDescription)
@@ -415,6 +424,11 @@ final class LooiAcceptance: XCTestCase {
         app.launch()
         enterManagement(app)
         revealNavigation("voice", in: app)
+        let reopenedConfig = element(app, "voice-config")
+        if reopenedConfig.waitForExistence(timeout: 3) {
+            revealInBestScrollView(reopenedConfig, app: app)
+            reopenedConfig.tap()
+        }
         let reopened = element(app, "voice-endpoint")
         XCTAssertTrue(reopened.waitForExistence(timeout: 12), app.debugDescription)
         revealInBestScrollView(reopened, app: app)
@@ -853,7 +867,9 @@ final class LooiAcceptance: XCTestCase {
     }
 
     private func backToPluginCatalog(catalog: XCUIElement, app: XCUIApplication) {
-        let backLabels = ["Plugins", "Back to plugin list", "插件列表", "返回插件列表"]
+        let search = element(app, "plugin-search")
+        if search.exists && search.isHittable { return }
+        let backLabels = ["← Plugins", "← 插件", "← 插件列表", "Plugins", "Back to plugin list", "插件列表", "返回插件列表"]
         let back = app.buttons.matching(NSPredicate(
             format: "label IN %@ AND identifier != %@", backLabels, "nav-plugins"))
             .allElementsBoundByIndex.first { $0.isHittable }

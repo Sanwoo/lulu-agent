@@ -122,6 +122,7 @@ export function SettingsSpace({ token, translate, client, preferences, language,
     {narrowDetail ? null : <PageHeader title={translate(formatMessage("settings"))} meta="Settings" token={token} />}
     {error ? <Text selectable testID="preference-error" accessibilityLiveRegion="polite" style={{ color: foreground }}>{error}</Text> : null}
     <Workbench wide={wide} token={token} active={narrowDetail}
+      indexScrollKey="settings-index" detailScrollKey={section}
       onBack={() => { setError(""); setDrill(false); }}
       backLabel={t("settings")} drillTitle={sectionTitles[section]}
       index={index} detail={section === "appearance" ? appearanceContent : section === "language" ? languageContent : approvalContent} />

@@ -177,7 +177,7 @@ export function ModelsSpace({ catalog: source, authorization, client, visible, w
     <View style={styles.space} onLayout={event => setAvailableHeight(event.nativeEvent.layout.height)}>
       {compactKeyboard || narrowDetail ? null : <PageHeader title={labels.models} meta="Model" token={token} />}
       <Workbench wide={wide} token={token} active={narrowDetail} hideDrillHeader={compactKeyboard}
-        indexTestID="model-index"
+        indexTestID="model-index" indexScrollKey="model-index" detailScrollKey={`${brand.brandId}:${channel.providerId}`}
         onBack={() => setDrill(false)} backLabel={labels.models} drillTitle={brand.label}
         index={index} detailRef={detailScroll} onDetailLayout={handleDetailLayout} onDetailScroll={handleDetailScroll}
         detail={<ProviderSettings key={channel.providerId} {...{ catalog, authorization, client, visible, wide, token, labels, translate, notice }}

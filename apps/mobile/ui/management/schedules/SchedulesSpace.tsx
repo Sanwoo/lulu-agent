@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 import type { QuietHoursWindow, ScheduleRule, ScheduleTrigger } from "@lulu/runtime/schedule";
 import type { ScheduleControl, ScheduleView } from "../../../shared/protocol";
 import { describeHostError, type BusinessClient } from "../../client";
-import { Action, Field, PageHeader, SpacePanels, type SpaceTheme, Toggle } from "../controls";
+import { Action, Field, NavRow, PageHeader, Section, SelectRow, type SelectOption, type SpaceTheme, Toggle, Workbench } from "../controls";
 import { createTranslator, type MessageKey, type Translator, type AppLocale, formatMessage } from "../../../shared/i18n/messages";
-import { RADIUS } from "../../radius";
 import { TABULAR_NUMBERS, TEXT } from "../../font";
 
 type RuleDraft = { title: string; prompt: string; kind: "once" | "interval" | "daily" | "cron"; timing: string; policy: ScheduleRule["executionPolicy"]; id?: string };
 type QuietDraft = { label: string; start: string; end: string; days: number[]; enabled: boolean; id?: string };
+type ScheduleFilter = "all" | ScheduleRule["origin"];
 const ruleStates = { active: "scheduleStateActive", running: "scheduleStateRunning", paused: "scheduleStatePaused",
   completed: "scheduleStateCompleted", expired: "scheduleStateExpired", cancelled: "scheduleStateCancelled",
   unconfirmed: "scheduleStateUnconfirmed" } as const;
@@ -69,7 +69,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   onFormOpenChange: (open: boolean) => void; nestedBackRef: RefObject<(() => void) | undefined>;
 }) {
   const [tab, setTab] = useState<"rules" | "quiet">("rules");
-  const [filter, setFilter] = useState<"all" | ScheduleRule["origin"]>("all");
+  const [filter, setFilter] = useState<ScheduleFilter>("all");
   const [selection, setSelection] = useState<string>();
   const [editRule, setEditRule] = useState<RuleDraft>();
   const [editQuiet, setEditQuiet] = useState<QuietDraft>();
@@ -87,16 +87,26 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   const foreground = token("foreground");
   const muted = token("muted-foreground");
   const filtered = useMemo(() => view.rules.filter(rule => filter === "all" || rule.origin === filter), [filter, view.rules]);
-  const selected = filtered.find(rule => rule.id === selection) ?? (wide ? filtered[0] : undefined);
+  const selected = tab === "rules" ? filtered.find(rule => rule.id === selection) ?? (wide ? filtered[0] : undefined) : undefined;
   const selectedId = selected?.id;
-  const listKey = tab === "rules" ? selectedId ?? "list" : "list";
-  const panelKey = `${tab}:${editRule ? `rule-edit:${editRule.id ?? "new"}:${formSerial}` : editQuiet ? `quiet-edit:${editQuiet.id ?? "new"}:${formSerial}` : listKey}`;
+  const quietSystem = tab === "quiet" && selection === "system";
+  const selectedQuiet = tab === "quiet" && !editQuiet
+    ? view.settings.quietHours.find(window => window.id === selection) ?? (wide && !quietSystem ? view.settings.quietHours[0] : undefined)
+    : undefined;
+  const selectedQuietId = selectedQuiet?.id;
   const localizeDate = (value: string) => new Date(value).toLocaleString(language);
-  const showRules = wide || (!selected && !editRule);
-  const showRuleDetail = wide || Boolean(selected || editRule);
   const compactEditor = Platform.OS === "android" && viewportHeight < 110;
-  // 短横屏表单让出页头和标签，把纵向空间留给输入框；Android 的紧凑编辑器另有 viewport 阈值。
-  const compactForm = !wide && Boolean(editRule || editQuiet);
+  const rulesEmpty = tab === "rules" && !view.rules.length && !editRule;
+  const narrowDetail = !wide && Boolean(editRule || editQuiet || selected || quietSystem || selectedQuiet);
+  const panelKey = `${tab}:${editRule ? `rule-edit:${editRule.id ?? "new"}:${formSerial}` : editQuiet ? `quiet-edit:${editQuiet.id ?? "new"}:${formSerial}`
+    : tab === "rules" ? selectedId ?? "list" : quietSystem ? "system" : selectedQuietId ?? "list"}`;
+  const compactFormTitle = editRule ? t(editRule.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")
+    : editQuiet ? t(editQuiet.id ? "quietEditDialogTitle" : "quietAddDialogTitle") : "";
+  const drillTitle = editRule ? t(editRule.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")
+    : editQuiet ? t(editQuiet.id ? "quietEditDialogTitle" : "quietAddDialogTitle")
+    : tab === "rules" ? (selected?.title || t("scheduleUntitledRule"))
+    : quietSystem ? t("quietSystemSettings")
+    : selectedQuiet ? (selectedQuiet.label || t("quietWindowsHeader")) : "";
 
   useEffect(() => {
     onFormOpenChange(visible && Boolean(editRule || editQuiet));
@@ -106,15 +116,15 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
     if (!visible) return;
     const back = editRule ? () => { setError(""); setEditRule(undefined); }
       : editQuiet ? () => { setError(""); setEditQuiet(undefined); }
+      : !wide && selection ? () => { setError(""); setSelection(undefined); }
       : !wide && tab === "quiet" ? () => { setError(""); setSelection(undefined); setTab("rules"); }
-      : !wide && selectedId ? () => { setError(""); setSelection(undefined); }
       : undefined;
     nestedBackRef.current = back;
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
-  }, [editQuiet, editRule, nestedBackRef, selectedId, tab, visible, wide]);
+  }, [editQuiet, editRule, nestedBackRef, selection, tab, visible, wide]);
 
   useEffect(() => {
-    if (focus) { setError(""); setTab("rules"); setFilter("all"); setSelection(focus.id); setEditRule(undefined); }
+    if (focus) { setError(""); setTab("rules"); setFilter("all"); setSelection(focus.id); setEditRule(undefined); setEditQuiet(undefined); }
   }, [focus]);
   useEffect(() => {
     if (!visible || !selectedId) return;
@@ -203,7 +213,6 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
     if (saved) setEditQuiet(undefined);
   }
 
-  function heading(key: MessageKey) { return <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{t(key)}</Text>; }
   function label(text: string) { return <Text selectable style={{ color: muted }}>{text}</Text>; }
   function triggerSummary(rule: ScheduleRule) {
     const { trigger } = rule;
@@ -224,165 +233,177 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
       onValueChange={autoFollowUpEnabled => void perform({ type: "settings", patch: { autoFollowUpEnabled } })} />
   </View>;
 
-  const compactFormTitle = editRule ? t(editRule.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")
-    : editQuiet ? t(editQuiet.id ? "quietEditDialogTitle" : "quietAddDialogTitle") : "";
-  return <View style={styles.space} onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}>
-    {compactForm ? <View style={[styles.compactBar, { borderColor: token("border") }]}>
-      <Action token={token} compact label={t("back")} onPress={() => {
-        setError("");
-        if (editRule) setEditRule(undefined); else setEditQuiet(undefined);
-      }} />
-      <Text numberOfLines={1} accessibilityRole="header" style={[styles.compactTitle, { color: foreground }]}>{compactFormTitle}</Text>
-      <Action token={token} compact primary label={t(editRule ? "scheduleSaveRule" : "quietSaveWindow")} disabled={saving}
-        onPress={() => { if (editRule) void saveRule(editRule); else if (editQuiet) void saveQuiet(editQuiet); }} />
-    </View> : null}
-    {!compactEditor && !compactForm ? <>
-      <PageHeader title={translate(formatMessage("schedules"))} meta="Schedule" token={token} right={
-        <Action testID={tab === "rules" ? "schedule-add-rule" : "schedule-add-quiet"} token={token} primary
-          label={t(tab === "rules" ? "scheduleNewRule" : "scheduleAddQuietWindow")}
-          onPress={() => tab === "rules" ? openRuleForm() : openQuietForm()} />
-      } />
+  const sourceOptions: SelectOption<ScheduleFilter>[] = [
+    { id: "all", label: t("scheduleFilterAll"), testID: "schedule-filter-all" },
+    { id: "user", label: t("scheduleFilterUser"), testID: "schedule-filter-user" },
+    { id: "agent_inferred", label: t("scheduleFilterInferred"), testID: "schedule-filter-agent_inferred" },
+  ];
+  const filterLabel = (id: ScheduleFilter) => t(id === "all" ? "scheduleFilterAll" : id === "user" ? "scheduleFilterUser" : "scheduleFilterInferred");
+
+  function switchTab(next: "rules" | "quiet") {
+    setError("");
+    setTab(next);
+    setSelection(undefined);
+    setEditRule(undefined);
+    setEditQuiet(undefined);
+  }
+
+  const tabs = <View style={styles.tabs}>
+    <Action testID="schedule-tab-rules" token={token} tabular label={t("schedulesTabRules", { count: view.rules.length })}
+      selected={tab === "rules"} onPress={() => { if (tab !== "rules") switchTab("rules"); }} />
+    <Action testID="schedule-tab-quiet" token={token} label={t("schedulesTabQuiet")}
+      selected={tab === "quiet"} onPress={() => { if (tab !== "quiet") switchTab("quiet"); }} />
+  </View>;
+
+  const quietWindowMeta = (window: QuietHoursWindow) => {
+    const range = t(window.startMinute > window.endMinute ? "quietNextDayTime" : "quietSameDayTime",
+      { start: clock(window.startMinute), end: clock(window.endMinute) });
+    return `${range} · ${window.daysOfWeek?.length ? window.daysOfWeek.map(day => t(dayKeys[day])).join(" · ") : t("quietEveryDay")}`;
+  };
+
+  const rulesIndex = <>
+    {view.rules.length ? <SelectRow token={token} testID="schedule-source-filter" label={t("scheduleSource")}
+      value={filterLabel(filter)} selectedId={filter} options={sourceOptions} onSelect={setFilter}
+      visible={visible && (wide || !narrowDetail)} /> : null}
+    {rulesEmpty ? <View testID="schedule-empty" style={styles.emptyBlock}>
+      <Text style={{ color: muted }}>{t("scheduleEmptyDesc")}</Text>
+      {autoFollow}
+    </View> : filtered.length ? <View style={styles.nav}>
+      {filtered.map(rule => <NavRow key={rule.id} token={token} testID={`schedule-rule-${rule.id}`}
+        title={rule.title || t("scheduleUntitledRule")} meta={t(ruleStates[rule.state])}
+        selected={selectedId === rule.id} onPress={() => { setError(""); setSelection(rule.id); setEditRule(undefined); }} />)}
+    </View> : <Text style={{ color: muted }}>{t("scheduleFilteredEmptyDesc")}</Text>}
+    {!rulesEmpty ? autoFollow : null}
+  </>;
+
+  const quietIndex = <>
+    <View style={styles.row}>
+      <Text style={{ color: foreground }}>{t("quietHoursMasterLabel")}</Text>
+      <Toggle token={token} testID="schedule-quiet-toggle" value={view.settings.quietHoursEnabled} accessibilityLabel={t("quietHoursMasterLabel")}
+        onValueChange={enabled => void perform({ type: "quiet.toggle", enabled })} />
+    </View>
+    {label(t(quietNow ? "quietHoursActiveNow" : "quietHoursInactiveNow"))}
+    {view.settings.quietHours.length ? <View style={styles.nav}>
+      {view.settings.quietHours.map(window => <NavRow key={window.id} token={token}
+        title={window.label || t("quietWindowsHeader")} meta={quietWindowMeta(window)}
+        selected={selectedQuietId === window.id}
+        onPress={() => { setError(""); setEditQuiet(undefined); setSelection(window.id); }} />)}
+    </View> : label(t("quietWindowsEmpty"))}
+    {!wide ? <NavRow token={token} testID="quiet-system-row" title={t("scheduleNotificationPermission")} meta={t("githubPatTitle")}
+      selected={quietSystem} onPress={() => { setError(""); setEditQuiet(undefined); setSelection("system"); }} /> : null}
+  </>;
+
+  const rulesDetail = editRule ? (
+    <RuleForm key={editRule.id ?? "create"} draft={editRule} change={setEditRule} save={draft => void saveRule(draft)} cancel={() => setEditRule(undefined)}
+      policyLocked={view.rules.some(rule => rule.id === editRule.id && rule.origin === "agent_inferred")}
+      previewSchedule={client.previewSchedule} language={language} showTitle={wide} {...{ token, t, saving }} />
+  ) : selected ? <>
+    {wide ? <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{selected.title}</Text> : null}
+    {label(selected.prompt)}
+    <Text testID="schedule-trigger-description" selectable style={[{ color: muted }, TABULAR_NUMBERS]}>{triggerSummary(selected)}</Text>
+    {selected.nextRunAt ? <Text selectable style={[{ color: muted }, TABULAR_NUMBERS]}>{t("scheduleNextRunPrefix", { time: localizeDate(selected.nextRunAt) })}</Text> : label(t("scheduleNoNextRun"))}
+    {label(t(selected.executionPolicy === "check_only" ? "schedulePolicyCheckOnly" : "schedulePolicyAuthorizedAction"))}
+    <View style={styles.row}><Text style={{ color: foreground }}>{t(ruleStates[selected.state])}</Text>
+      <Toggle token={token} accessibilityLabel={t("scheduleStateActive")} value={selected.enabled} disabled={selected.state !== "active" && selected.state !== "paused"}
+        onValueChange={enabled => void perform({ type: "enable", id: selected.id, enabled })} />
+    </View>
+    <View style={styles.actions}>
+      <Action token={token} label={t(running === selected.id || selected.state === "running" ? "scheduleRunningNow" : "scheduleRunNow")}
+        disabled={running === selected.id || selected.state === "running"}
+        onPress={() => { setRunning(selected.id); void perform({ type: "run", id: selected.id }).finally(() => setRunning(undefined)); }} />
+      <Action token={token} label={t("editEllipsis")} onPress={() => openRuleForm(selected)} />
+      <Action token={token} label={t("delete")} onPress={() => Alert.alert(t("scheduleDeleteRuleConfirmTitle", { title: selected.title }),
+        t("scheduleDeleteRuleConfirmDesc"), [{ text: labels.cancel, style: "cancel" }, { text: t("delete"), style: "destructive",
+          onPress: () => void perform({ type: "delete", id: selected.id }) }])} />
+    </View>
+    {selected.state === "unconfirmed" ? label(t("scheduleUnconfirmedBanner")) : null}
+    <Section token={token} divider title={t("scheduleHistorySection")}>
+      {runs.filter(run => run.ruleId === selected.id).map(run => <View key={run.id} style={styles.group}>
+        <Text style={[{ color: foreground, fontWeight: "500" }, TABULAR_NUMBERS]}>{`${t(runStates[run.status])} · ${localizeDate(run.startedAt)}`}</Text>
+        {run.summary ? label(run.summary) : null}
+        {run.error ? label(`${run.error.stage}${run.error.code ? ` (${run.error.code})` : ""} · ${run.error.reason}`) : null}
+        {run.toolFailures?.map(tool => <Text selectable key={tool.callId} style={{ color: muted }}>{`${tool.toolName} · ${tool.stage} · ${tool.code ?? ""} · ${tool.reason}`}</Text>)}
+        {run.taskId ? <Action token={token} label={t("scheduleViewTask")} onPress={() => onTask(run.taskId!)} /> : null}
+        {run.sessionId ? <Action token={token} label={t("scheduleContinueSession")} onPress={() => {
+          void client.adoptConversation(run.sessionId!).then(onContinue, failure => setError(describeHostError(failure)));
+        }} /> : null}
+      </View>)}
+      {!runs.some(run => run.ruleId === selected.id) ? label(t("scheduleNoRunsYet")) : null}
+    </Section>
+  </> : label(t("scheduleSelectRuleHint"));
+
+  const systemSections = <>
+    <Section token={token} divider={Boolean(selectedQuiet)} title={t("scheduleNotificationPermission")}>
+      {label(t(permissionKey))}
+      {view.notification !== "granted" ? <Action token={token} label={t("scheduleRequestPermission")} onPress={() => void perform({ type: "permission" })} /> : null}
+      {view.alarm?.degraded && view.alarm.canOpenSettings ? <>
+        {label(t("scheduleExactAlarmDegradedDesc", { reason: view.alarm.reason }))}
+        <Action token={token} label={t("scheduleOpenSystemSettings")} onPress={() => void perform({ type: "exactAlarm" })} />
+      </> : null}
+    </Section>
+    <Section token={token} divider title={t("githubPatTitle")}>
+      {label(view.github.configured ? t("githubPatConfigured", { hint: view.github.tokenHint ?? "" }) : t("githubPatUnconfigured"))}
+      <Field testID="schedule-github-token" token={token} label={t("githubPatTitle")} placeholder={t("githubPatPlaceholder")}
+        secureTextEntry value={tokenDraft} onChangeText={setTokenDraft} />
       <View style={styles.actions}>
-      <Action testID="schedule-tab-rules" token={token} tabular label={t("schedulesTabRules", { count: view.rules.length })} selected={tab === "rules"} onPress={() => { setError(""); setTab("rules"); }} />
-      <Action testID="schedule-tab-quiet" token={token} label={t("schedulesTabQuiet")} selected={tab === "quiet"} onPress={() => { setError(""); setTab("quiet"); }} />
+        <Action token={token} disabled={!tokenDraft.trim()} label={t("githubPatSave")}
+          onPress={() => void perform({ type: "github.save", value: tokenDraft }).then(done => { if (done) setTokenDraft(""); })} />
+        <Action token={token} disabled={!view.github.configured} label={t("githubPatVerify")} onPress={() => {
+          setVerification(t("githubPatVerifying"));
+          void client.verifyGitHubCredential().then(receipt => {
+            if (receipt.failure) {
+              const { stage, code, reason } = receipt.failure;
+              setVerification(`${stage}${code === undefined ? "" : ` (${code})`} · ${reason}`);
+            } else if (receipt.valid) {
+              setVerification(t("githubPatVerifyOk", { remaining: receipt.rateLimit?.remaining ?? "—", limit: receipt.rateLimit?.limit ?? "—" }));
+            }
+          }, failure => setVerification(describeHostError(failure)));
+        }} />
+        {view.github.configured ? <Action token={token} label={t("githubPatClear")} onPress={() => void perform({ type: "github.clear" })} /> : null}
       </View>
-    </> : null}
-    {error ? <ScrollView testID="schedule-error" style={[styles.error, { backgroundColor: token("card"), borderColor: token("destructive") }]}>
-      <Text accessibilityLiveRegion="polite" selectable style={{ color: token("destructive") }}>{error}</Text>
-    </ScrollView> : null}
-    {tab === "rules" && !view.rules.length && !editRule ? (
-      <ScrollView testID="schedule-empty" style={styles.emptyScroll} contentContainerStyle={styles.emptyState}>
-        <Text style={[styles.emptyText, { color: muted }]}>{t("scheduleEmptyDesc")}</Text>
-        <View style={styles.emptyAutoFollow}>{autoFollow}</View>
-      </ScrollView>
-    ) : tab === "rules" ? <SpacePanels {...{ wide, token }} scrollKey={wide ? "wide" : panelKey}>
-      {showRules ? <>
-        {view.rules.length ? <View style={styles.actions}>
-          {([ ["all", "scheduleFilterAll"], ["user", "scheduleFilterUser"], ["agent_inferred", "scheduleFilterInferred"] ] as const).map(([key, name]) => (
-            <Action key={key} token={token} label={t(name)} selected={filter === key} onPress={() => setFilter(key)} />
-          ))}
-        </View> : null}
-        {filtered.length ? filtered.map(rule => <RuleRow key={rule.id} testID={`schedule-rule-${rule.id}`} token={token}
-          title={rule.title || t("scheduleUntitledRule")} state={t(ruleStates[rule.state])} selected={selectedId === rule.id}
-          onPress={() => { setError(""); setSelection(rule.id); setEditRule(undefined); }} />)
-          : label(t(view.rules.length ? "scheduleFilteredEmptyDesc" : "scheduleEmptyDesc"))}
-        {autoFollow}
-      </> : null}
-      {showRuleDetail ? <>
-        {!wide && !compactForm && !compactEditor ? <Action token={token} label={t("scheduleShowAllRules")} onPress={() => { setError(""); setSelection(undefined); setEditRule(undefined); }} /> : null}
-        {editRule ? <RuleForm key={editRule.id ?? "create"} draft={editRule} change={setEditRule} save={draft => void saveRule(draft)} cancel={() => setEditRule(undefined)}
-          policyLocked={view.rules.some(rule => rule.id === editRule.id && rule.origin === "agent_inferred")}
-          previewSchedule={client.previewSchedule} language={language} {...{ token, t, saving }} />
-          : selected ? <>
-            <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{selected.title}</Text>
-            {label(selected.prompt)}
-            <Text testID="schedule-trigger-description" selectable style={[{ color: muted }, TABULAR_NUMBERS]}>{triggerSummary(selected)}</Text>
-            {selected.nextRunAt ? <Text selectable style={[{ color: muted }, TABULAR_NUMBERS]}>{t("scheduleNextRunPrefix", { time: localizeDate(selected.nextRunAt) })}</Text> : label(t("scheduleNoNextRun"))}
-            {label(t(selected.executionPolicy === "check_only" ? "schedulePolicyCheckOnly" : "schedulePolicyAuthorizedAction"))}
-            <View style={styles.row}><Text style={{ color: foreground }}>{t(ruleStates[selected.state])}</Text>
-              <Toggle token={token} accessibilityLabel={t("scheduleStateActive")} value={selected.enabled} disabled={selected.state !== "active" && selected.state !== "paused"}
-                onValueChange={enabled => void perform({ type: "enable", id: selected.id, enabled })} />
-            </View>
-            <View style={styles.actions}>
-              <Action token={token} label={t(running === selected.id || selected.state === "running" ? "scheduleRunningNow" : "scheduleRunNow")}
-                disabled={running === selected.id || selected.state === "running"}
-                onPress={() => { setRunning(selected.id); void perform({ type: "run", id: selected.id }).finally(() => setRunning(undefined)); }} />
-              <Action token={token} label={t("editEllipsis")} onPress={() => openRuleForm(selected)} />
-              <Action token={token} label={t("delete")} onPress={() => Alert.alert(t("scheduleDeleteRuleConfirmTitle", { title: selected.title }),
-                t("scheduleDeleteRuleConfirmDesc"), [{ text: labels.cancel, style: "cancel" }, { text: t("delete"), style: "destructive",
-                  onPress: () => void perform({ type: "delete", id: selected.id }) }])} />
-            </View>
-            {selected.state === "unconfirmed" ? label(t("scheduleUnconfirmedBanner")) : null}
-            {heading("scheduleHistorySection")}
-            {runs.filter(run => run.ruleId === selected.id).map(run => <View key={run.id} style={styles.group}>
-              <Text style={[{ color: foreground, fontWeight: "500" }, TABULAR_NUMBERS]}>{`${t(runStates[run.status])} · ${localizeDate(run.startedAt)}`}</Text>
-              {run.summary ? label(run.summary) : null}
-              {run.error ? label(`${run.error.stage}${run.error.code ? ` (${run.error.code})` : ""} · ${run.error.reason}`) : null}
-              {run.toolFailures?.map(tool => <Text selectable key={tool.callId} style={{ color: muted }}>{`${tool.toolName} · ${tool.stage} · ${tool.code ?? ""} · ${tool.reason}`}</Text>)}
-              {run.taskId ? <Action token={token} label={t("scheduleViewTask")} onPress={() => onTask(run.taskId!)} /> : null}
-              {run.sessionId ? <Action token={token} label={t("scheduleContinueSession")} onPress={() => {
-                void client.adoptConversation(run.sessionId!).then(onContinue, failure => setError(describeHostError(failure)));
-              }} /> : null}
-            </View>)}
-            {!runs.some(run => run.ruleId === selected.id) ? label(t("scheduleNoRunsYet")) : null}
-          </> : label(t("scheduleSelectRuleHint"))}
-      </> : null}
-    </SpacePanels> : <SpacePanels {...{ wide, token }} scrollKey={wide ? "wide" : panelKey}>
-      <>
-        <View style={styles.row}>{heading("quietHoursMasterLabel")}
-          <Toggle token={token} testID="schedule-quiet-toggle" value={view.settings.quietHoursEnabled} accessibilityLabel={t("quietHoursMasterLabel")}
-            onValueChange={enabled => void perform({ type: "quiet.toggle", enabled })} />
-        </View>
-        {label(t(quietNow ? "quietHoursActiveNow" : "quietHoursInactiveNow"))}
-        {heading("quietWindowsHeader")}
-        {view.settings.quietHours.map(window => <View key={window.id} style={styles.group}>
-          <Text style={{ color: foreground }}>{window.label || t("quietWindowsHeader")}</Text>
-          {label(t(window.startMinute > window.endMinute ? "quietNextDayTime" : "quietSameDayTime",
-            { start: clock(window.startMinute), end: clock(window.endMinute) }))}
-          {label(window.daysOfWeek?.length ? window.daysOfWeek.map(day => t(dayKeys[day])).join(" · ") : t("quietEveryDay"))}
-          <View style={styles.actions}>
-            <Toggle token={token} accessibilityLabel={window.label || t("quietWindowsHeader")} value={window.enabled}
-              onValueChange={enabled => void perform({ type: "quiet.update", id: window.id, patch: { enabled } })} />
-            <Action token={token} label={t("editEllipsis")} onPress={() => openQuietForm(window)} />
-            <Action token={token} label={t("delete")} onPress={() => void perform({ type: "quiet.remove", id: window.id })} />
-          </View>
-        </View>)}
-        {!view.settings.quietHours.length ? label(t("quietWindowsEmpty")) : null}
-      </>
-      <>
-        {editQuiet ? <QuietForm draft={editQuiet} change={setEditQuiet} save={draft => void saveQuiet(draft)} cancel={() => setEditQuiet(undefined)} {...{ token, t, saving }} /> : <>
-          {heading("scheduleNotificationPermission")}
-          {label(t(permissionKey))}
-          {view.notification !== "granted" ? <Action token={token} label={t("scheduleRequestPermission")} onPress={() => void perform({ type: "permission" })} /> : null}
-          {view.alarm?.degraded && view.alarm.canOpenSettings ? <>
-            {label(t("scheduleExactAlarmDegradedDesc", { reason: view.alarm.reason }))}
-            <Action token={token} label={t("scheduleOpenSystemSettings")} onPress={() => void perform({ type: "exactAlarm" })} />
-          </> : null}
-          {heading("githubPatTitle")}
-          {label(view.github.configured ? t("githubPatConfigured", { hint: view.github.tokenHint ?? "" }) : t("githubPatUnconfigured"))}
-          <Field testID="schedule-github-token" token={token} label={t("githubPatTitle")} placeholder={t("githubPatPlaceholder")}
-            secureTextEntry value={tokenDraft} onChangeText={setTokenDraft} />
-          <View style={styles.actions}>
-            <Action token={token} disabled={!tokenDraft.trim()} label={t("githubPatSave")}
-              onPress={() => void perform({ type: "github.save", value: tokenDraft }).then(done => { if (done) setTokenDraft(""); })} />
-            <Action token={token} disabled={!view.github.configured} label={t("githubPatVerify")} onPress={() => {
-              setVerification(t("githubPatVerifying"));
-              void client.verifyGitHubCredential().then(receipt => {
-                if (receipt.failure) {
-                  const { stage, code, reason } = receipt.failure;
-                  setVerification(`${stage}${code === undefined ? "" : ` (${code})`} · ${reason}`);
-                } else if (receipt.valid) {
-                  setVerification(t("githubPatVerifyOk", { remaining: receipt.rateLimit?.remaining ?? "—", limit: receipt.rateLimit?.limit ?? "—" }));
-                }
-              }, failure => setVerification(describeHostError(failure)));
-            }} />
-            {view.github.configured ? <Action token={token} label={t("githubPatClear")} onPress={() => void perform({ type: "github.clear" })} /> : null}
-          </View>
-          {verification ? label(verification) : null}
-        </>}
-      </>
-    </SpacePanels>}
+      {verification ? label(verification) : null}
+    </Section>
+  </>;
+
+  const quietDetail = editQuiet ? (
+    <QuietForm key={editQuiet.id ?? "create"} draft={editQuiet} change={setEditQuiet} save={draft => void saveQuiet(draft)} cancel={() => setEditQuiet(undefined)}
+      showTitle={wide} {...{ token, t, saving }} />
+  ) : selectedQuiet ? <>
+    {wide ? <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{selectedQuiet.label || t("quietWindowsHeader")}</Text> : null}
+    {label(quietWindowMeta(selectedQuiet))}
+    <View style={styles.actions}>
+      <Toggle token={token} accessibilityLabel={selectedQuiet.label || t("quietWindowsHeader")} value={selectedQuiet.enabled}
+        onValueChange={enabled => void perform({ type: "quiet.update", id: selectedQuiet.id, patch: { enabled } })} />
+      <Action token={token} label={t("editEllipsis")} onPress={() => openQuietForm(selectedQuiet)} />
+      <Action token={token} label={t("delete")} onPress={() => void perform({ type: "quiet.remove", id: selectedQuiet.id })} />
+    </View>
+    {systemSections}
+  </> : systemSections;
+
+  return <View style={styles.space} onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}>
+    {compactEditor || narrowDetail ? null : <PageHeader title={translate(formatMessage("schedules"))} meta="Schedule" token={token} right={
+      <Action testID={tab === "rules" ? "schedule-add-rule" : "schedule-add-quiet"} token={token} primary
+        label={t(tab === "rules" ? "scheduleNewRule" : "scheduleAddQuietWindow")}
+        onPress={() => tab === "rules" ? openRuleForm() : openQuietForm()} />
+    } />}
+    {error ? <Text testID="schedule-error" selectable accessibilityLiveRegion="polite" style={{ color: token("destructive") }}>{error}</Text> : null}
+    <Workbench wide={wide} token={token} active={narrowDetail} hideDrillHeader={compactEditor}
+      indexScrollKey={`schedules:${tab}:${filter}`} detailScrollKey={panelKey}
+      onBack={() => {
+        setError("");
+        if (editRule) setEditRule(undefined);
+        else if (editQuiet) setEditQuiet(undefined);
+        else setSelection(undefined);
+      }}
+      backLabel={translate(formatMessage("schedules"))} backTestID="schedule-back" drillTitle={drillTitle}
+      index={<>{tabs}{tab === "rules" ? rulesIndex : quietIndex}</>}
+      detail={tab === "rules" ? rulesDetail : quietDetail} />
   </View>;
 }
 
-function RuleRow({ token, title, state, selected, onPress, testID }: {
-  token: SpaceTheme["token"]; title: string; state: string; selected: boolean; onPress: () => void; testID: string;
-}) {
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected }}
-    accessibilityLabel={`${title} · ${state}`} onPress={onPress}
-    style={({ pressed }) => [styles.ruleRow, {
-      borderColor: selected ? token("accent-warm") : token("border"),
-      backgroundColor: token(selected ? "secondary" : "transparent"),
-      opacity: pressed ? 0.72 : 1,
-    }]}>
-    <Text numberOfLines={1} style={[styles.ruleTitle, { color: token("foreground") }]}>{title}</Text>
-    <Text numberOfLines={1} style={[styles.ruleState, { color: token("muted-foreground") }]}>{state}</Text>
-  </Pressable>;
-}
+type FormTheme = { token: SpaceTheme["token"]; t: Translator; saving: boolean; showTitle: boolean };
 
-type FormTheme = { token: SpaceTheme["token"]; t: Translator; saving: boolean };
-
-function RuleForm({ token, t, draft, change, save, cancel, previewSchedule, language, policyLocked, saving }: FormTheme & {
+function RuleForm({ token, t, draft, change, save, cancel, previewSchedule, language, policyLocked, saving, showTitle }: FormTheme & {
   draft: RuleDraft; change: (draft: RuleDraft) => void; save: (draft: RuleDraft) => void; cancel: () => void;
   previewSchedule: BusinessClient["previewSchedule"]; language: AppLocale; policyLocked: boolean;
 }) {
@@ -403,7 +424,7 @@ function RuleForm({ token, t, draft, change, save, cancel, previewSchedule, lang
   }, [draft.kind, draft.timing, language, previewSchedule]);
   const timingLabels = { once: "scheduleOnceDatetimeLabel", interval: "scheduleIntervalMinutesLabel", daily: "scheduleDailyTimeLabel", cron: "scheduleCronExprLabel" } as const;
   return <>
-    <Text accessibilityRole="header" style={[styles.heading, { color: token("foreground") }]}>{t(draft.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")}</Text>
+    {showTitle ? <Text accessibilityRole="header" style={[styles.heading, { color: token("foreground") }]}>{t(draft.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")}</Text> : null}
     <Field testID="schedule-rule-title" token={token} label={t("scheduleRuleTitleLabel")} value={draft.title} onChangeText={title => change({ ...draft, title })} />
     <Field testID="schedule-rule-prompt" token={token} label={t("scheduleRulePromptLabel")} multiline value={draft.prompt} onChangeText={prompt => change({ ...draft, prompt })} />
     <View style={styles.actions}>{(Object.keys(triggerKeys) as RuleDraft["kind"][]).map(kind => <Action key={kind} token={token} testID={`schedule-kind-${kind}`}
@@ -427,11 +448,11 @@ function RuleForm({ token, t, draft, change, save, cancel, previewSchedule, lang
   </>;
 }
 
-function QuietForm({ token, t, draft, change, save, cancel, saving }: FormTheme & {
+function QuietForm({ token, t, draft, change, save, cancel, saving, showTitle }: FormTheme & {
   draft: QuietDraft; change: (draft: QuietDraft) => void; save: (draft: QuietDraft) => void; cancel: () => void;
 }) {
   return <>
-    <Text accessibilityRole="header" style={[styles.heading, { color: token("foreground") }]}>{t(draft.id ? "quietEditDialogTitle" : "quietAddDialogTitle")}</Text>
+    {showTitle ? <Text accessibilityRole="header" style={[styles.heading, { color: token("foreground") }]}>{t(draft.id ? "quietEditDialogTitle" : "quietAddDialogTitle")}</Text> : null}
     <Field token={token} label={t("quietLabelField")} value={draft.label} onChangeText={label => change({ ...draft, label })} />
     <Field testID="quiet-start" token={token} label={t("quietStartField")} value={draft.start} onChangeText={start => change({ ...draft, start })} />
     <Field testID="quiet-end" token={token} label={t("quietEndField")} value={draft.end} onChangeText={end => change({ ...draft, end })} />
@@ -443,18 +464,12 @@ function QuietForm({ token, t, draft, change, save, cancel, saving }: FormTheme 
 }
 
 const styles = StyleSheet.create({
-  space: { flex: 1, gap: 12 }, row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  space: { flex: 1, gap: 12 },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  heading: { ...TEXT.sectionTitle, flexShrink: 1 }, group: { gap: 8, paddingVertical: 4 },
-  ruleRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4, paddingVertical: 8 },
-  ruleTitle: { flex: 1, fontSize: 15, fontWeight: "500" },
-  ruleState: { fontSize: 12 },
-  error: { flexGrow: 0, flexShrink: 1, maxHeight: 84, borderRadius: RADIUS.control, borderWidth: 1, padding: 12 },
-  emptyScroll: { flex: 1 },
-  emptyState: { flexGrow: 1, justifyContent: "center", alignItems: "center", gap: 16, paddingHorizontal: 32, paddingBottom: 24 },
-  emptyText: { maxWidth: 420, ...TEXT.body, textAlign: "center" },
-  emptyAutoFollow: { alignSelf: "center", width: "100%", maxWidth: 360, paddingTop: 4 },
-  compactBar: { flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  compactTitle: { flex: 1, fontSize: 15, fontWeight: "500" },
+  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  nav: { gap: 2 },
+  heading: { ...TEXT.sectionTitle, flexShrink: 1 },
+  group: { gap: 8, paddingVertical: 4 },
+  emptyBlock: { gap: 8, paddingVertical: 4 },
 });

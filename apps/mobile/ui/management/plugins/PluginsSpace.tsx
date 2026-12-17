@@ -88,7 +88,7 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
   return <View style={styles.page}>
     {narrowDetail ? null : <PageHeader title={translate(formatMessage("plugins"))} meta="Plugins" token={token} />}
     <Workbench wide={wide} token={token} active={narrowDetail} indexTestID="plugin-catalog"
-      scrollKey={`plugins:${filter}:${query}`}
+      indexScrollKey={`plugins:${filter}:${query}`} detailScrollKey={selected?.id ?? "plugins-none"}
       onBack={() => { back(); }}
       backLabel={t("plugins")} drillTitle={selected?.manifest.name[language]}
       index={index}

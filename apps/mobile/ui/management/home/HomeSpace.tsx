@@ -6,9 +6,9 @@ import { formatTileSpanDimensions, packBentoTiles, parseTileSpanDimensions, reso
 import type { HomeControl, HomeView } from "../../../shared/protocol";
 import { describeHostError, failureMessage, type BusinessClient } from "../../client";
 import { CameraMonitor } from "./CameraMonitor";
-import { Action, PageHeader, SpacePanels, type SpaceTheme, Toggle } from "../controls";
+import { Action, IndexCaption, NavRow, PageHeader, Workbench, type SpaceTheme, Toggle } from "../controls";
 import { DeviceControls, HomeCardControls } from "./HomeDeviceControls";
-import { HomeServices } from "./HomeServices";
+import { HomeServices, type HomeServiceSection } from "./HomeServices";
 import { VideoLogin } from "./VideoLogin";
 import { RADIUS } from "../../radius";
 import { TABULAR_NUMBERS, TEXT } from "../../font";
@@ -26,6 +26,8 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   notice: (message: string) => void;
 }) {
   const [tab, setTab] = useState<"devices" | "services">("devices");
+  const [section, setSection] = useState<HomeServiceSection>("account");
+  const [drill, setDrill] = useState(false);
   const [roomId, setRoomId] = useState<string>();
   const [inspectId, setInspectId] = useState<string>();
   const [editingRoom, setEditingRoom] = useState<string>();
@@ -65,6 +67,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   const columnWidth = (gridWidth - gap * (columns - 1)) / columns;
   const placements = useMemo(() => packBentoTiles(displayed, columns), [columns, displayed]);
   const rows = useMemo(() => Math.max(0, ...placements.map(tile => tile.rowStart + tile.rowSpan - 1)), [placements]);
+  const narrowDetail = !wide && drill;
 
   useEffect(() => {
     if (!visible) return;
@@ -88,6 +91,18 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     const ownedActions = deviceActions.current;
     return () => ownedActions.clear();
   }, [client]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const back = view.video.signingIn ? () => void perform({ type: "video.cancel", attempt: view.video.login.attempt })
+      : editingRoom ? () => { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); }
+      : inspectId ? () => setInspectId(undefined)
+      : !wide && drill ? () => setDrill(false)
+      : tab === "services" ? () => setTab("devices")
+      : undefined;
+    nestedBackRef.current = back;
+    return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
+  }, [visible, wide, drill, editingRoom, inspectId, tab, view.video.signingIn, view.video.login.attempt, nestedBackRef]);
 
   function showReceipt(id: string, receipt: string) {
     setReceipts(items => ({ ...items, [id]: receipt }));
@@ -213,144 +228,210 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     }
   }
 
-  function heading(text: string) { return <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{text}</Text>; }
-  /** 同一栏里的第二段起，用一道 hairline 断开；否则标题会读成上一段的说明。 */
-  function sectionHeading(text: string) { return <View style={[styles.sectionHeading, { borderColor: token("border") }]}>{heading(text)}</View>; }
   function note(text: string) { return <Text style={{ color: muted }} selectable>{text}</Text>; }
   const feedback = error || (view.failure ? failureMessage(view.failure, translate) : "");
   const local = (zh: string, en: string) => language === "zh-CN" ? zh : en;
+
   function startVideo() {
     setTab("services");
+    setSection("video");
+    if (!wide) setDrill(true);
     void perform({ type: "video.start", region });
   }
   function enableDemo() {
-    void perform({ type: "source", source: "simulation", enabled: true }).then(done => { if (done) setTab("devices"); });
+    void perform({ type: "source", source: "simulation", enabled: true }).then(done => {
+      if (!done) return;
+      setTab("devices");
+      if (!wide) setDrill(true);
+    });
   }
 
-  useEffect(() => {
-    if (!visible || (!view.video.signingIn && tab !== "services" && !inspectId)) return;
-    const back = () => {
-      if (view.video.signingIn) void perform({ type: "video.cancel", attempt: view.video.login.attempt });
-      else if (tab === "services") setTab("devices");
-      else setInspectId(undefined);
-    };
-    nestedBackRef.current = back;
-    return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
-  }, [visible, tab, inspectId, view.video.signingIn, view.video.login.attempt, nestedBackRef]);
+  function switchTab(next: "devices" | "services") {
+    setError("");
+    setTab(next);
+    setDrill(false);
+    setInspectId(undefined);
+    setEditingRoom(undefined);
+    setMovingId(undefined);
+    setOrderPreview(undefined);
+    setSpanPreview(undefined);
+  }
+
+  function openRoom(id?: string) {
+    selectRoom(id);
+    if (!wide) setDrill(true);
+  }
+
+  function openSection(next: HomeServiceSection) {
+    setError("");
+    setSection(next);
+    if (!wide) setDrill(true);
+  }
+
+  function closeDetail() {
+    setError("");
+    if (editingRoom) { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); return; }
+    if (inspectId) { setInspectId(undefined); return; }
+    setDrill(false);
+  }
+
+  const serviceSections: { id: HomeServiceSection; title: string; meta?: string }[] = [
+    { id: "account", title: labels.xiaomiHomeAccount, meta: view.configuration.hasMiotAccount ? local("已登录", "Signed in") : labels.notConnected },
+    { id: "sources", title: labels.homeConnection },
+    { id: "video", title: local("小米视频账号", "Xiaomi video account"),
+      meta: view.video.auth.authorized ? `${view.video.auth.account} · ${view.video.auth.cameraCount}` : labels.notConnected },
+    { id: "ha", title: labels.connectAHomeAssistantInstance, meta: view.configuration.haUrl || labels.notConnected },
+    { id: "demo", title: labels.offlineDemo },
+  ];
 
   if (view.video.signingIn && visible) return <VideoLogin key={view.video.login.attempt} {...{ token, labels, translate, wide, language }}
     video={view.video} run={perform} />;
 
+  const heading = (text: string) => <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{text}</Text>;
+  const tabs = <View style={styles.tabs}>
+    <Action testID="home-tab-devices" token={token} label={labels.myDevices} selected={tab === "devices"}
+      onPress={() => { if (tab !== "devices") switchTab("devices"); }} />
+    <Action testID="home-tab-services" token={token} label={labels.serviceBinding} selected={tab === "services"}
+      onPress={() => { if (tab !== "services") switchTab("services"); }} />
+  </View>;
+
+  const index = tab === "devices" ? <>
+    {tabs}
+    <IndexCaption token={token}>{translate(formatMessage("homeRooms"))}</IndexCaption>
+    <View style={styles.nav}>
+      <NavRow token={token} testID="home-room-all" title={labels.allRoomsShort} selected={!room} onPress={() => openRoom(undefined)} />
+      {rooms.map(candidate => <NavRow key={candidate.id} token={token} testID={`home-room-${candidate.id}`} title={candidate.name}
+        selected={room?.id === candidate.id} onPress={() => openRoom(candidate.id)} />)}
+    </View>
+  </> : <>
+    {tabs}
+    <IndexCaption token={token}>{labels.serviceBinding}</IndexCaption>
+    <View style={styles.nav}>
+      {serviceSections.map(item => <NavRow key={item.id} token={token} testID={`home-service-${item.id}`} title={item.title} meta={item.meta}
+        selected={section === item.id} onPress={() => openSection(item.id)} />)}
+    </View>
+  </>;
+
+  const grid = <>
+    <View style={styles.headingRow}>{heading(view.dashboard?.homeName || labels.myDevices)}
+      <Action testID="home-edit-layout" token={token} label={editing ? labels.doneLayout : labels.editLayout} selected={editing} disabled={!appliances.length} onPress={() => {
+        const targetRoom = room?.id ?? rooms[0]?.id;
+        if (!editing && !room) selectRoom(targetRoom);
+        setEditingRoom(editing ? undefined : targetRoom);
+        setMovingId(undefined);
+      }} />
+    </View>
+    {editing ? note(labels.layoutEditBanner) : null}
+    {editing && selected ? <View style={styles.actions}>{spans.map(span => <Action key={span} token={token} label={span}
+      disabled={busy} selected={selected.span === span}
+      onPress={() => void perform({ type: "layout", id: selected.id, patch: { span } })} />)}</View> : null}
+    {room ? <>
+      <View style={styles.actions}>
+        <Action token={token} label={local("本房间全部开启", "Turn on room devices")} disabled={busy || !room.roomPowerEntities.turnOnIds.length}
+          onPress={() => void perform({ type: "room.power", roomId: room.id, on: true }, room.id)} />
+        <Action token={token} label={local("本房间全部关闭", "Turn off room devices")} disabled={busy || !room.roomPowerEntities.turnOffIds.length}
+          onPress={() => void perform({ type: "room.power", roomId: room.id, on: false }, room.id)} />
+      </View>
+      {receipts[room.id] ? <Text selectable style={{ color: foreground }}>{receipts[room.id]}</Text> : null}
+    </> : null}
+    {room?.environment.length ? <View style={styles.actions}>{room.environment.map(item =>
+      <Text key={item.key} style={[{ color: muted }, TABULAR_NUMBERS]}>{`${item.label} ${item.value}`}</Text>)}</View> : null}
+    {!appliances.length ? view.loading ? note(labels.loadingHomeDevices) : <>
+      {note(labels.noDevicesFoundConnectXiaomiHomeHome)}
+      <Action testID="home-enable-demo-empty" token={token} label={labels.enableDemoDevices}
+        disabled={busy || view.signingIn} onPress={enableDemo} />
+    </> : null}
+    <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={{ height: rows ? rows * (cellHeight + gap) - gap : 0 }}>
+      {gridWidth > 0 && placements.map((tile, index) => {
+        const appliance = displayed[index];
+        const highlighted = (editing ? movingId : inspectId) === tile.id;
+        const card = resolveApplianceCardView(appliance, appliance.span, language);
+        const trailing = card.header.trailing;
+        const summary = [appliance.sourceLabel, card.header.subtitle || appliance.statusBadge].filter(Boolean);
+        const subtitle = [...new Set(summary)].join(" · ");
+        return <View key={tile.id} testID={`home-device-${tile.id}`} accessibilityState={{ selected: highlighted }}
+          style={[styles.tile, {
+            left: (tile.colStart - 1) * (columnWidth + gap), top: (tile.rowStart - 1) * (cellHeight + gap),
+            width: tile.colSpan * columnWidth + (tile.colSpan - 1) * gap, height: tile.rowSpan * cellHeight + (tile.rowSpan - 1) * gap,
+            borderColor: token(highlighted ? "primary" : "border"), backgroundColor: token("secondary"),
+          }]}>
+          {editing && room ? <View testID={`home-move-${appliance.id}`}
+            accessible accessibilityRole="button" accessibilityLabel={card.header.title} accessibilityState={{ selected: highlighted }}
+            accessibilityActions={[{ name: "activate" }]} onAccessibilityAction={() => selectTile(tile.id)}
+            onStartShouldSetResponder={() => !busy}
+            onResponderTerminationRequest={() => false}
+            onResponderGrant={event => {
+              drag.current = { id: appliance.id, x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, offset: 0, moved: false };
+              return true;
+            }}
+            onResponderMove={event => previewDrag(appliance.id, event.nativeEvent.pageX, event.nativeEvent.pageY)}
+            onResponderRelease={() => finishDrag(appliance.id)}
+            onResponderTerminate={() => { drag.current = undefined; setOrderPreview(undefined); }}
+            style={styles.moveHandle}>
+            <Text numberOfLines={2} style={[styles.title, { color: foreground }]}>{card.header.title}</Text>
+          </View> : <View style={styles.row}>
+            <Pressable testID={`home-card-${tile.id}`} accessibilityRole="button" accessibilityState={{ selected: highlighted }}
+              style={styles.tileHeader} onPress={() => selectTile(tile.id)} onLongPress={() => editTile(tile.id)}>
+              <Text numberOfLines={1} style={[styles.title, { color: foreground }]}>{card.header.title}</Text>
+              <Text numberOfLines={1} style={[{ color: muted }, TABULAR_NUMBERS]}>{subtitle}</Text>
+            </Pressable>
+            {trailing.kind === "power" ? <Toggle token={token} testID={`home-card-power-${tile.id}`}
+              accessibilityLabel={card.header.title} disabled={busy} value={trailing.isOn}
+              onValueChange={on => void device(appliance.id, trailing.entityId, trailing.domain, on ? "turn_on" : "turn_off")} />
+             : trailing.kind === "badge" ? <Text style={{ color: muted }}>{trailing.label}</Text> : null}
+          </View>}
+          {editing ? <Text numberOfLines={1} style={[{ color: muted }, TABULAR_NUMBERS]}>{subtitle}</Text> : null}
+          {!editing ? <HomeCardControls id={tile.id} card={card} token={token} labels={labels} disabled={busy || !appliance.online}
+            open={() => selectTile(tile.id)} edit={() => editTile(tile.id)}
+            send={(id, domain, service, data) => void device(appliance.id, id, domain, service, data)} /> : null}
+          {editing && room && highlighted ? <TileResizeHandles token={token} busy={busy} columnWidth={columnWidth}
+            id={appliance.id} name={appliance.displayName || appliance.name}
+            savedSpan={appliances.find(item => item.id === appliance.id)!.span}
+            labels={language === "zh-CN" ? ["调整宽度", "调整高度", "调整大小"] : ["Adjust width", "Adjust height", "Resize"]}
+            preview={span => setSpanPreview(span && { id: appliance.id, span })}
+            commit={span => {
+              void perform({ type: "layout", id: appliance.id, patch: { span } }).then(() => setSpanPreview(undefined));
+            }} /> : null}
+        </View>;
+      })}
+    </View>
+  </>;
+
+  const deviceDetail = selected && !editing ? <>
+    {wide ? <Action token={token} label={`← ${labels.myDevices}`} onPress={() => setInspectId(undefined)} /> : null}
+    {wide ? heading(selected.displayName || selected.name) : null}
+    {note([selected.room, selected.sourceLabel, selected.statusBadge].filter(Boolean).join(" · "))}
+    {selected.icon === "camera" ? <CameraMonitor {...{ token, labels, translate, client }} appliance={selected}
+      active={visible && active} authorized={view.video.auth.authorized} restoring={view.video.login.busy}
+      connectionId={view.connection.connectionId} onLogin={startVideo} /> : null}
+    <DeviceControls {...{ token, labels, translate }} appliance={selected} disabled={busy || !selected.online}
+      send={(id, domain, service, data) => void device(selected.id, id, domain, service, data)} />
+    {receipts[selected.id] ? <Text testID="home-receipt" selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{receipts[selected.id]}</Text> : null}
+  </> : null;
+
+  const drillTitle = tab === "services"
+    ? serviceSections.find(item => item.id === section)?.title ?? labels.serviceBinding
+    : selected && !editing ? (selected.displayName || selected.name)
+    : editingRoom ? labels.editLayout
+    : room?.name ?? view.dashboard?.homeName ?? labels.myDevices;
+  const drillBackLabel = tab === "services" ? labels.serviceBinding : editingRoom || inspectId ? labels.myDevices : translate(formatMessage("home"));
+  const paneKey = tab === "services" ? `${drill ? "detail" : "index"}:${section}`
+    : `${drill ? (inspectId && !editing ? `device:${inspectId}` : "grid") : "index"}:${roomId ?? "all"}:${editingRoom ? "edit" : ""}`;
+
   return <View style={styles.page}>
-    <PageHeader title={translate(formatMessage("home"))} meta="Home" token={token} right={
+    {narrowDetail ? null : <PageHeader title={translate(formatMessage("home"))} meta="Home" token={token} right={
       <Action token={token} label={labels.refresh} disabled={busy || view.loading || view.signingIn || view.configuration.mode === "disabled"}
         onPress={() => void perform({ type: "connect" })} />
-    } />
-    <View style={styles.actions}>
-      <Action testID="home-tab-devices" token={token} label={labels.myDevices} selected={tab === "devices"} onPress={() => setTab("devices")} />
-      <Action testID="home-tab-services" token={token} label={labels.serviceBinding} selected={tab === "services"} onPress={() => setTab("services")} />
-    </View>
+    } />}
     {feedback ? <Text testID="home-error" selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{feedback}</Text> : null}
-    {tab === "services" ? <HomeServices {...{ token, labels, translate, view, wide, language, busy, region, setRegion, perform }} onStartVideo={startVideo} onEnableDemo={enableDemo} /> : <SpacePanels key={`devices-${tab}`} scrollKey={wide ? "wide" : tab} {...{ wide, token }}>
-      {wide || editing || !selected ? <>
-        <View style={styles.headingRow}>{heading(view.dashboard?.homeName || labels.myDevices)}
-          <Action testID="home-edit-layout" token={token} label={editing ? labels.doneLayout : labels.editLayout} selected={editing} disabled={!appliances.length} onPress={() => {
-            const targetRoom = room?.id ?? rooms[0]?.id;
-            if (!editing && !room) selectRoom(targetRoom);
-            setEditingRoom(editing ? undefined : targetRoom);
-            setMovingId(undefined);
-          }} />
-        </View>
-        <View style={styles.actions}><Action token={token} label={labels.allRoomsShort} selected={!room} onPress={() => selectRoom()} />
-          {rooms.map(candidate => <Action key={candidate.id} token={token} label={candidate.name}
-          selected={room?.id === candidate.id} onPress={() => selectRoom(candidate.id)} />)}</View>
-        {editing ? note(labels.layoutEditBanner) : null}
-        {editing && selected ? <View style={styles.actions}>{spans.map(span => <Action key={span} token={token} label={span}
-          disabled={busy} selected={selected.span === span}
-          onPress={() => void perform({ type: "layout", id: selected.id, patch: { span } })} />)}</View> : null}
-        {room ? <>
-          <View style={styles.actions}>
-            <Action token={token} label={local("本房间全部开启", "Turn on room devices")} disabled={busy || !room.roomPowerEntities.turnOnIds.length}
-              onPress={() => void perform({ type: "room.power", roomId: room.id, on: true }, room.id)} />
-            <Action token={token} label={local("本房间全部关闭", "Turn off room devices")} disabled={busy || !room.roomPowerEntities.turnOffIds.length}
-              onPress={() => void perform({ type: "room.power", roomId: room.id, on: false }, room.id)} />
-          </View>
-          {receipts[room.id] ? <Text selectable style={{ color: foreground }}>{receipts[room.id]}</Text> : null}
-        </> : null}
-        {room?.environment.length ? <View style={styles.actions}>{room.environment.map(item =>
-          <Text key={item.key} style={[{ color: muted }, TABULAR_NUMBERS]}>{`${item.label} ${item.value}`}</Text>)}</View> : null}
-        {!appliances.length ? view.loading ? note(labels.loadingHomeDevices) : <>
-          {note(labels.noDevicesFoundConnectXiaomiHomeHome)}
-          <Action testID="home-enable-demo-empty" token={token} label={labels.enableDemoDevices}
-            disabled={busy || view.signingIn} onPress={enableDemo} />
-        </> : null}
-        <View onLayout={event => setGridWidth(event.nativeEvent.layout.width)} style={{ height: rows ? rows * (cellHeight + gap) - gap : 0 }}>
-          {gridWidth > 0 && placements.map((tile, index) => {
-            const appliance = displayed[index];
-            const highlighted = (editing ? movingId : inspectId) === tile.id;
-            const card = resolveApplianceCardView(appliance, appliance.span, language);
-            const trailing = card.header.trailing;
-            const summary = [appliance.sourceLabel, card.header.subtitle || appliance.statusBadge].filter(Boolean);
-            const subtitle = [...new Set(summary)].join(" · ");
-            return <View key={tile.id} testID={`home-device-${tile.id}`} accessibilityState={{ selected: highlighted }}
-              style={[styles.tile, {
-                left: (tile.colStart - 1) * (columnWidth + gap), top: (tile.rowStart - 1) * (cellHeight + gap),
-                width: tile.colSpan * columnWidth + (tile.colSpan - 1) * gap, height: tile.rowSpan * cellHeight + (tile.rowSpan - 1) * gap,
-                borderColor: token(highlighted ? "primary" : "border"), backgroundColor: token("secondary"),
-              }]}>
-              {editing && room ? <View testID={`home-move-${appliance.id}`}
-                accessible accessibilityRole="button" accessibilityLabel={card.header.title} accessibilityState={{ selected: highlighted }}
-                accessibilityActions={[{ name: "activate" }]} onAccessibilityAction={() => selectTile(tile.id)}
-                onStartShouldSetResponder={() => !busy}
-                onResponderTerminationRequest={() => false}
-                onResponderGrant={event => {
-                  drag.current = { id: appliance.id, x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, offset: 0, moved: false };
-                  return true;
-                }}
-                onResponderMove={event => previewDrag(appliance.id, event.nativeEvent.pageX, event.nativeEvent.pageY)}
-                onResponderRelease={() => finishDrag(appliance.id)}
-                onResponderTerminate={() => { drag.current = undefined; setOrderPreview(undefined); }}
-                style={styles.moveHandle}>
-                <Text numberOfLines={2} style={[styles.title, { color: foreground }]}>{card.header.title}</Text>
-              </View> : <View style={styles.row}>
-                <Pressable testID={`home-card-${tile.id}`} accessibilityRole="button" accessibilityState={{ selected: highlighted }}
-                  style={styles.tileHeader} onPress={() => selectTile(tile.id)} onLongPress={() => editTile(tile.id)}>
-                  <Text numberOfLines={1} style={[styles.title, { color: foreground }]}>{card.header.title}</Text>
-                  <Text numberOfLines={1} style={[{ color: muted }, TABULAR_NUMBERS]}>{subtitle}</Text>
-                </Pressable>
-                {trailing.kind === "power" ? <Toggle token={token} testID={`home-card-power-${tile.id}`}
-                  accessibilityLabel={card.header.title} disabled={busy} value={trailing.isOn}
-                  onValueChange={on => void device(appliance.id, trailing.entityId, trailing.domain, on ? "turn_on" : "turn_off")} />
-                 : trailing.kind === "badge" ? <Text style={{ color: muted }}>{trailing.label}</Text> : null}
-              </View>}
-              {editing ? <Text numberOfLines={1} style={[{ color: muted }, TABULAR_NUMBERS]}>{subtitle}</Text> : null}
-              {!editing ? <HomeCardControls id={tile.id} card={card} token={token} labels={labels} disabled={busy || !appliance.online}
-                open={() => selectTile(tile.id)} edit={() => editTile(tile.id)}
-                send={(id, domain, service, data) => void device(appliance.id, id, domain, service, data)} /> : null}
-              {editing && room && highlighted ? <TileResizeHandles token={token} busy={busy} columnWidth={columnWidth}
-                id={appliance.id} name={appliance.displayName || appliance.name}
-                savedSpan={appliances.find(item => item.id === appliance.id)!.span}
-                labels={language === "zh-CN" ? ["调整宽度", "调整高度", "调整大小"] : ["Adjust width", "Adjust height", "Resize"]}
-                preview={span => setSpanPreview(span && { id: appliance.id, span })}
-                commit={span => {
-                  void perform({ type: "layout", id: appliance.id, patch: { span } }).then(() => setSpanPreview(undefined));
-                }} /> : null}
-            </View>;
-          })}
-        </View>
-      </> : null}
-      {selected && !editing ? <>
-        {!wide ? <Action token={token} label={labels.back} onPress={() => setInspectId(undefined)} /> : null}
-        {heading(selected.displayName || selected.name)}
-        {note([selected.room, selected.sourceLabel, selected.statusBadge].filter(Boolean).join(" · "))}
-        {selected.icon === "camera" ? <CameraMonitor {...{ token, labels, translate, client }} appliance={selected}
-          active={visible && active} authorized={view.video.auth.authorized} restoring={view.video.login.busy}
-          connectionId={view.connection.connectionId} onLogin={startVideo} /> : null}
-        <DeviceControls {...{ token, labels, translate }} appliance={selected} disabled={busy || !selected.online}
-          send={(id, domain, service, data) => void device(selected.id, id, domain, service, data)} />
-        {receipts[selected.id] ? <Text testID="home-receipt" selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{receipts[selected.id]}</Text> : null}
-      </> : null}
-    </SpacePanels>}
+    <Workbench wide={wide} token={token} active={narrowDetail}
+      indexScrollKey={`home-index:${tab}`} detailScrollKey={paneKey}
+      onBack={closeDetail} backLabel={drillBackLabel} drillTitle={drillTitle}
+      index={index}
+      detail={tab === "services"
+        ? <HomeServices {...{ token, labels, translate, view, language, busy, region, setRegion, perform }} section={section}
+          narrowDetail={narrowDetail} visible={visible && (wide || drill)} onStartVideo={startVideo} onEnableDemo={enableDemo} />
+        : selected && !editing ? deviceDetail : grid} />
   </View>;
 }
 
@@ -416,12 +497,14 @@ function TileResizeHandles({ token, busy, columnWidth, id, name, savedSpan, labe
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, gap: 12 }, actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  page: { flex: 1, gap: 12 }, actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  nav: { gap: 2 },
   // 章节标题与它的动作贴在一起，避免「调整布局」被 space-between 推到视口另一头。
   headingRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   heading: { ...TEXT.sectionTitle, flexShrink: 1 },
-  sectionHeading: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 12, paddingTop: 16 }, title: { fontWeight: "500", fontSize: 15 },
+  title: { fontWeight: "500", fontSize: 15 },
   tile: { position: "absolute", borderWidth: 1, borderRadius: RADIUS.surface, padding: 12, gap: 8, overflow: "hidden" },
   tileHeader: { flex: 1, minHeight: 44, justifyContent: "center", gap: 2 },
   moveHandle: { minHeight: 44, justifyContent: "center" },
@@ -430,5 +513,4 @@ const styles = StyleSheet.create({
   resizeBottom: { bottom: 0, left: 16, right: 44, alignItems: "center", justifyContent: "flex-end", paddingBottom: 8 },
   resizeCorner: { right: 0, bottom: 0, alignItems: "flex-end", justifyContent: "flex-end", padding: 8 },
   resizeGrip: { borderRadius: RADIUS.marker },
-  description: { flex: 1 },
 });

@@ -38,52 +38,16 @@ export function PageHeader({ title, meta, token, right }: {
 }
 
 /**
- * 管理页的横向双栏。
- *
- * 栏与栏之间只有一道竖 hairline，不再包卡片：卡片边框会在每个页面上再套一层
- * 矩形，和 52px 竖轨、页头、记录行叠在一起，界面读起来像「卡片里装卡片」。
- * 窄屏改成纵向序列，用 hairline 分段。
- */
-export function SpacePanels({ children, token, wide, scrollKey }: {
-  children: [ReactNode, ReactNode]; token: TokenResolver; wide: boolean; scrollKey?: string;
-}) {
-  const content = { keyboardShouldPersistTaps: "handled" as const, automaticallyAdjustKeyboardInsets: true };
-  const sections = children.map((child, index) => ({ child, index })).filter(item => item.child !== null);
-  const single = sections.length === 1;
-  const scroll = useRef<ElementRef<typeof ScrollView>>(null);
-  const offsets = useRef(new Map<string, number>());
-  useEffect(() => {
-    if (wide) return;
-    const frame = requestAnimationFrame(() => scroll.current?.scrollTo({ y: offsets.current.get(scrollKey ?? "") ?? 0, animated: false }));
-    return () => cancelAnimationFrame(frame);
-  }, [scrollKey, wide]);
-  if (!wide) return (
-    <ScrollView ref={scroll} style={styles.space} contentContainerStyle={styles.stack} {...content} scrollEventThrottle={16}
-      onScroll={event => { if (scrollKey !== undefined) offsets.current.set(scrollKey, event.nativeEvent.contentOffset.y); }}>
-      {sections.map((section, order) => <View key={section.index}
-        style={[styles.section, order > 0 && [styles.sectionDivider, { borderColor: token("border") }]]}>{section.child}</View>)}
-    </ScrollView>
-  );
-  return (
-    <View style={styles.columns}>
-      {sections.map(section => <ScrollView key={section.index}
-        style={[styles.space, !single && section.index > 0 && [styles.paneDivider, { borderColor: token("border") }]]}
-        contentContainerStyle={[styles.panelContent, !single && (section.index === 0 ? styles.leftContent : styles.rightContent)]} {...content}>{section.child}</ScrollView>)}
-    </View>
-  );
-}
-
-/**
  * 管理页统一工作台：横屏为「索引栏 264pt + 内容栏 ≤560pt」，窄屏折叠为单栏钻取。
  *
  * 索引栏放集合、分区导航或状态；内容栏只放当前选中项的表单与详情。
  * 两栏各自独立滚动，总宽上限 860pt 并居中；所有选择行与表单单据都收在 560pt 上限内。
  */
 export function Workbench({ wide, token, index, detail, active = false, onBack, backLabel, backTestID, drillTitle,
-  hideDrillHeader = false, scrollKey, indexTestID, detailTestID, detailRef, onDetailLayout, onDetailScroll }: {
+  hideDrillHeader = false, indexScrollKey, detailScrollKey, indexTestID, detailTestID, detailRef, onDetailLayout, onDetailScroll }: {
   wide: boolean; token: TokenResolver; index: ReactNode; detail: ReactNode | null;
   active?: boolean; onBack?: () => void; backLabel?: string; backTestID?: string; drillTitle?: string;
-  hideDrillHeader?: boolean; scrollKey?: string; indexTestID?: string; detailTestID?: string;
+  hideDrillHeader?: boolean; indexScrollKey?: string; detailScrollKey?: string; indexTestID?: string; detailTestID?: string;
   detailRef?: { current: ElementRef<typeof ScrollView> | null };
   onDetailLayout?: (height: number) => void;
   onDetailScroll?: (y: number) => void;
@@ -92,17 +56,25 @@ export function Workbench({ wide, token, index, detail, active = false, onBack, 
   const detailScroll = useRef<ElementRef<typeof ScrollView>>(null);
   const indexOffsets = useRef(new Map<string, number>());
   const detailOffsets = useRef(new Map<string, number>());
-  const key = scrollKey ?? "";
+  const indexKey = indexScrollKey ?? "";
+  const detailKey = detailScrollKey ?? "";
   const contentProps = { keyboardShouldPersistTaps: "handled" as const, automaticallyAdjustKeyboardInsets: true };
 
   useEffect(() => {
-    if (wide || !scrollKey) return;
+    if (!indexScrollKey) return;
     const frame = requestAnimationFrame(() => {
-      indexScroll.current?.scrollTo({ y: indexOffsets.current.get(key) ?? 0, animated: false });
-      detailScroll.current?.scrollTo({ y: detailOffsets.current.get(key) ?? 0, animated: false });
+      indexScroll.current?.scrollTo({ y: indexOffsets.current.get(indexKey) ?? 0, animated: false });
     });
     return () => cancelAnimationFrame(frame);
-  }, [key, scrollKey, wide]);
+  }, [indexKey, indexScrollKey]);
+
+  useEffect(() => {
+    if (!detailScrollKey) return;
+    const frame = requestAnimationFrame(() => {
+      detailScroll.current?.scrollTo({ y: detailOffsets.current.get(detailKey) ?? 0, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [detailKey, detailScrollKey]);
 
   const assignDetail = useCallback((node: ElementRef<typeof ScrollView> | null) => {
     detailScroll.current = node;
@@ -113,14 +85,14 @@ export function Workbench({ wide, token, index, detail, active = false, onBack, 
     onLayout: (event: { nativeEvent: { layout: { height: number } } }) => onDetailLayout?.(event.nativeEvent.layout.height),
     onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
       const y = event.nativeEvent.contentOffset.y;
-      if (!wide && scrollKey) detailOffsets.current.set(key, y);
+      if (detailScrollKey) detailOffsets.current.set(detailKey, y);
       onDetailScroll?.(y);
     },
     scrollEventThrottle: 16,
   };
   const indexScrollHandler = {
     onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-      if (!wide && scrollKey) indexOffsets.current.set(key, event.nativeEvent.contentOffset.y);
+      if (indexScrollKey) indexOffsets.current.set(indexKey, event.nativeEvent.contentOffset.y);
     },
     scrollEventThrottle: 16,
   };
@@ -324,16 +296,6 @@ const styles = StyleSheet.create({
   pageMeta: { fontSize: 12, letterSpacing: 0.2, fontFamily: MONO_FONT },
   pageHeaderActions: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 8 },
 
-  space: { flex: 1, minWidth: 0 },
-  columns: { flex: 1, flexDirection: "row" },
-  stack: { paddingBottom: 12, gap: 12 },
-  section: { paddingVertical: 2, gap: 12 },
-  sectionDivider: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 16, paddingTop: 16 },
-  panelContent: { paddingBottom: 20, gap: 12 },
-  leftContent: { paddingRight: 20 },
-  rightContent: { paddingLeft: 20 },
-  paneDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
-
   workbench: { flex: 1, minHeight: 0, minWidth: 0 },
   workbenchFrame: { flex: 1, minHeight: 0, flexDirection: "row", width: "100%", maxWidth: 860, alignSelf: "center" },
   indexPane: { width: 264, flexGrow: 0, flexShrink: 0 },
@@ -349,7 +311,7 @@ const styles = StyleSheet.create({
   drillTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: "500" },
   indexCaption: { fontSize: 12, marginLeft: 2 },
   navRow: { minHeight: 48, paddingHorizontal: 10, paddingVertical: 6, gap: 2, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth },
-  navRowSelected: { borderWidth: 1, borderRadius: RADIUS.control },
+  navRowSelected: { borderWidth: 1, borderBottomWidth: 1, borderRadius: RADIUS.control },
   navRowNested: { marginLeft: 12, minHeight: 40, paddingVertical: 4 },
   navRowTitle: { fontSize: 15, fontWeight: "500", lineHeight: 20 },
   navRowTitleNested: { fontSize: 14 },
