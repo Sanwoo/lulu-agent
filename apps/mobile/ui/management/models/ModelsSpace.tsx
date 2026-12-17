@@ -211,16 +211,33 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
   const callbackText = callback?.requestId && callback.requestId === flow?.requestId ? callback.text : "";
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const operation = useRef<symbol | undefined>(undefined);
+  const mounted = useRef(true);
   const color = token("foreground");
   const secondary = token("muted-foreground");
   const border = token("border");
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   async function perform(work: () => Promise<unknown>) {
+    if (operation.current) return;
+    const request = Symbol();
+    operation.current = request;
     setBusy(true);
     setError("");
-    try { await work(); }
-    catch (failure) { setError(describeHostError(failure, translate)); }
-    setBusy(false);
+    try {
+      await work();
+    } catch (failure) {
+      if (mounted.current && operation.current === request) setError(describeHostError(failure, translate));
+    } finally {
+      if (operation.current === request) {
+        operation.current = undefined;
+        if (mounted.current) setBusy(false);
+      }
+    }
   }
 
   useEffect(() => {
@@ -318,7 +335,7 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
           )}
           {flow.failure ? <Text selectable style={{ color }} accessibilityLiveRegion="polite">{failureMessage(flow.failure, translate)}</Text> : null}
           <Action token={token} label={flow.running ? labels.cancelAuthorization : labels.close}
-            onPress={() => void perform(() => client.cancelModelAuthorization(flow.requestId))} />
+            disabled={busy} onPress={() => void perform(() => client.cancelModelAuthorization(flow.requestId))} />
         </View>
       ) : null}
     </View>
@@ -374,7 +391,10 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
 
     <Section token={token} divider title={labels.availableModels} right={
       <Action token={token} label={refreshing ? labels.refreshing : labels.refresh} disabled={!connected || refreshing || busy}
-        onPress={() => { setRefreshing(true); void perform(() => client.refreshModels(providerId)).finally(() => setRefreshing(false)); }} />
+        onPress={() => {
+          setRefreshing(true);
+          void perform(() => client.refreshModels(providerId)).finally(() => { if (mounted.current) setRefreshing(false); });
+        }} />
     }>
       {active || catalog.active ? <Text style={{ color: active ? token("foreground") : secondary, fontSize: 13 }}>
         {active ? labels.activeForThisConversation

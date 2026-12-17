@@ -93,16 +93,20 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   }, [client]);
 
   useEffect(() => {
+    if (inspectId && !selected) setInspectId(undefined);
+  }, [inspectId, selected]);
+
+  useEffect(() => {
     if (!visible) return;
     const back = view.video.signingIn ? () => void perform({ type: "video.cancel", attempt: view.video.login.attempt })
       : editingRoom ? () => { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); }
       : tab === "services" ? () => { if (!wide && drill) setDrill(false); else setTab("devices"); }
-      : inspectId ? () => setInspectId(undefined)
+      : inspectId ? () => { setInspectId(undefined); if (!selected) { setDrill(false); setEditingRoom(undefined); setMovingId(undefined); } }
       : !wide && drill ? () => setDrill(false)
       : undefined;
     nestedBackRef.current = back;
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
-  }, [visible, wide, drill, editingRoom, inspectId, tab, view.video.signingIn, view.video.login.attempt, nestedBackRef]);
+  }, [visible, wide, drill, editingRoom, inspectId, selected?.id, tab, view.video.signingIn, view.video.login.attempt, nestedBackRef]);
 
   function showReceipt(id: string, receipt: string) {
     setReceipts(items => ({ ...items, [id]: receipt }));
@@ -192,6 +196,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     setRoomId(id);
     setInspectId(undefined);
     setMovingId(undefined);
+    setEditingRoom(undefined);
   }
 
   function editTile(id: string) {
@@ -272,7 +277,11 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     setError("");
     if (editingRoom) { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); return; }
     if (tab === "services") { setInspectId(undefined); setEditingRoom(undefined); setMovingId(undefined); setDrill(false); return; }
-    if (inspectId) { setInspectId(undefined); return; }
+    if (inspectId) {
+      setInspectId(undefined);
+      if (!selected) { setDrill(false); setEditingRoom(undefined); setMovingId(undefined); }
+      return;
+    }
     setDrill(false);
   }
 
