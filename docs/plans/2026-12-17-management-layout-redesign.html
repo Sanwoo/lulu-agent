@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lulu 后台管理空间 · 统一布局设计图</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E7E4DC;color:#18181B;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;padding:32px 24px 72px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.doc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+.doc-head h1{font-size:26px;font-weight:500;margin:0 0 8px;letter-spacing:0}
+.doc-head p{margin:0;font-size:13px;color:#5E5E66;line-height:1.65;max-width:700px}
+.theme-btn{flex:none;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid #CFCBC1;background:#FFFFFF;color:#18181B;font-size:12.5px;font-weight:500;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;user-select:none}
+.theme-btn input{position:absolute;opacity:0;pointer-events:none}
+.lbl-dark{display:none}
+body:has(#darkToggle:checked) .lbl-light{display:none}
+body:has(#darkToggle:checked) .lbl-dark{display:inline}
+.specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.spec-card{background:#FFFFFF;border:1px solid #DFDDD5;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.spec-card h3{margin:0;font-size:13px;font-weight:500;color:#18181B}
+.spec-card p{margin:0;font-size:12px;line-height:1.6;color:#5E5E66}
+.spec-card b{color:#18181B;font-weight:500}
+.ruler-wrap{background:#FFFFFF;border:1px solid #DFDDD5;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.ruler-title{font-size:12px;color:#5E5E66}
+.ruler{display:flex;align-items:center;gap:0;border-radius:10px;overflow:hidden;border:1px solid #DFDDD5}
+.ruler div{min-height:38px;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden}
+.r-rail{width:56px;background:#EBE9E2;color:#18181B;border-right:1px solid #DFDDD5}
+.r-index{width:226px;background:#EFECE6;color:#18181B;border-right:1px solid #DFDDD5}
+.r-detail{flex:1;background:#F5F4F0;color:#38383E;border-right:1px solid #DFDDD5;position:relative}
+.r-detail:after{content:"≤ 560pt 内容上限（右侧留白）";position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#F5F4F0;color:#5E5E66}
+.frames{display:flex;flex-direction:column;gap:26px}
+.frame-block{display:flex;flex-direction:column;gap:8px}
+.frame-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.frame-title h2{font-size:16px;font-weight:500;margin:0;color:#18181B}
+.frame-title span{font-size:12px;color:#5E5E66;line-height:1.5}
+.bezel{background:#1B1917;border-radius:20px;padding:7px;width:774px;max-width:100%}
+.frame{
+  --bg:#F5F4F0;--sidebar:#EBE9E2;--card:#FFFFFF;--popover:#FFFFFF;--sec:#EFECE6;--muted:#EFECE6;
+  --fg:#18181B;--mut:#5E5E66;--accent:#E6E3DB;--border:#DFDDD5;--warm:#A9502C;--warm-fg:#F5F4F0;
+  --verified:#16A34A;--warning:#D97706;--danger:#DC2626;
+  width:100%;height:360px;overflow:hidden;border-radius:14px;background:var(--bg);color:var(--fg);
+  font-size:13px;display:flex;position:relative;
+}
+body:has(#darkToggle:checked) .frame{
+  --bg:#111113;--sidebar:#161619;--card:#1B1B1F;--popover:#202025;--sec:#242429;--muted:#242429;
+  --fg:#F4F4F5;--mut:#9CA3AF;--accent:#2E2E36;--border:#2C2C33;--warm:#D07E56;--warm-fg:#111113;
+  --verified:#22C55E;--warning:#FBBF24;--danger:#F87171;
+}
+.rail{width:45px;flex:none;display:flex;flex-direction:column;align-items:center;padding:4px 0;gap:1px;background:var(--sidebar);border-right:.5px solid var(--border)}
+.face{width:37px;height:37px;border-radius:50%;background:#11100F;display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:1px;flex:none}
+.face i{width:5px;height:9px;border-radius:999px;background:#E7DDC9;display:block}
+.ric{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none}
+.ric.on{background:var(--sec);color:var(--fg)}
+.ric svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding:9px 17px 10px}
+.phead{display:flex;align-items:center;justify-content:space-between;min-height:30px;margin-bottom:9px;gap:10px}
+.phead-l{display:flex;align-items:baseline;gap:8px;min-width:0}
+.ptitle{font-size:24px;font-weight:500;letter-spacing:0;line-height:1;white-space:nowrap}
+.pmeta{font-size:10.5px;font-family:ui-monospace,Menlo,monospace;color:var(--mut);letter-spacing:.2px;white-space:nowrap}
+.work{flex:1;min-height:0;display:flex}
+.index{width:230px;flex:none;padding-right:14px;overflow:hidden;display:flex;flex-direction:column;gap:6px}
+.detail{flex:1;min-width:0;padding-left:14px;border-left:.5px solid var(--border);overflow:hidden;display:flex;flex-direction:column;gap:7px;-webkit-mask-image:linear-gradient(#000 calc(100% - 12px),transparent);mask-image:linear-gradient(#000 calc(100% - 12px),transparent)}
+.cap{font-size:10.5px;color:var(--mut);margin:0 0 0 2px;letter-spacing:0}
+.nav{display:flex;flex-direction:column;gap:1px}
+.nrow{padding:5px 8px;border-bottom:.5px solid var(--border);display:flex;flex-direction:column;gap:1px;min-height:37px}
+.nrow.sel{background:var(--sec);border:1px solid var(--mut);border-radius:9px}
+.nrow.sub{margin-left:11px;min-height:29px;padding:4px 8px}
+.nrow-t{font-size:13px;font-weight:500;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nrow-m{font-size:10.5px;color:var(--mut);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.selrow{display:flex;align-items:center;gap:8px;min-height:34px;border-bottom:.5px solid var(--border);flex:none}
+.selrow.compact{min-height:32px}
+.selrow .lbl{font-size:13px;font-weight:500;flex:none}
+.selrow .val{margin-left:auto;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{width:6px;height:6px;border-right:1.4px solid var(--mut);border-bottom:1.4px solid var(--mut);transform:rotate(45deg);margin-left:2px;flex:none}
+.search{display:flex;align-items:center;gap:6px;min-height:34px;border-bottom:.5px solid var(--border);flex:none}
+.search svg{width:13px;height:13px;stroke:var(--mut);fill:none;stroke-width:1.8;stroke-linecap:round}
+.search span{color:var(--mut);font-size:12px}
+.sec{display:flex;flex-direction:column;gap:4px}
+.sec+.sec{border-top:.5px solid var(--border);padding-top:6px;margin-top:1px}
+.st{font-size:16px;font-weight:500;margin:0;line-height:1.2;letter-spacing:0}
+.sd{font-size:11.5px;line-height:1.5;color:var(--mut);margin:0}
+.sd.fg{color:var(--fg)}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:10.8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field{display:flex;flex-direction:column}
+.fl{font-size:10.5px;color:var(--mut);margin:0 0 1px}
+.inp{height:30px;line-height:30px;border-bottom:.5px solid var(--border);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inp.ph{color:var(--mut)}
+.rec{display:flex;align-items:center;gap:10px;min-height:30px;border-bottom:.5px solid var(--border);font-size:12px;flex:none}
+.rec.nb{border-bottom:none}
+.rec .rl{width:58px;color:var(--mut);flex:none;font-size:11px}
+.rec .rv{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rec .rs{margin-left:auto;color:var(--mut);font-size:10.5px;white-space:nowrap;flex:none}
+.rec .rs.ok{color:var(--verified)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 10px;border-radius:9px;border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--fg);background:transparent;white-space:nowrap;flex:none}
+.btn.primary{background:var(--warm);border-color:var(--warm);color:var(--warm-fg)}
+.actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opt{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 8px;border-radius:9px}
+.opt.sel{background:var(--sec)}
+.opt-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.opt-t{font-size:13px;font-weight:500;line-height:1.25}
+.opt-d{font-size:11px;font-weight:400;color:var(--mut);line-height:1.45}
+.radio{width:15px;height:15px;border-radius:50%;border:1.3px solid var(--mut);flex:none;display:flex;align-items:center;justify-content:center}
+.radio.on{border-color:var(--warm)}
+.radio.on:after{content:"";width:7px;height:7px;border-radius:50%;background:var(--warm)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+.tab{min-height:29px;padding:0 9px;border-radius:8px;border:1px solid var(--border);display:inline-flex;align-items:center;font-size:11.5px;font-weight:500;white-space:nowrap;flex:none}
+.tab.on{background:var(--sec);border-color:var(--mut)}
+.sw{width:30px;height:17px;border-radius:999px;background:var(--border);position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on{background:var(--warm)}
+.sw.on:after{transform:translateX(13px)}
+.wave{display:flex;align-items:center;gap:3px;height:46px;flex:none}
+.wave i{display:block;width:3px;min-height:4px;border-radius:999px;background:var(--warm)}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.tile{background:var(--sec);border:1px solid var(--border);border-radius:11px;padding:7px 8px;display:flex;flex-direction:column;gap:4px;min-height:54px}
+.tile.focus{border-color:var(--warm)}
+.tile-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.tile-t{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile-m{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.narrow-pair{display:flex;gap:18px;flex-wrap:wrap}
+.narrow-block{display:flex;flex-direction:column;gap:8px}
+.frame.narrow{width:330px;height:430px;flex-direction:column}
+.frame.narrow .rail{width:100%;height:42px;flex:none;flex-direction:row;padding:4px 8px;gap:4px;border-right:none;border-bottom:.5px solid var(--border);justify-content:flex-start}
+.frame.narrow .rail .face{display:none}
+.frame.narrow .main{padding:10px 14px 12px}
+.frame.narrow .ptitle{font-size:22px}
+.frame.narrow .index.full{width:auto;padding-right:0}
+.frame.narrow .detail.full{padding-left:0;border-left:none}
+.frame.narrow .nrow{min-height:44px;padding:8px 9px}
+.note{font-size:12px;color:#5E5E66;line-height:1.6;margin:0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-models" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="ic-voice" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></symbol>
+  <symbol id="ic-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="ic-tasks" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1.2 1.2L7.5 4.8M4 12l1.2 1.2L7.5 10.8M4 18l1.2 1.2L7.5 16.8"/></symbol>
+  <symbol id="ic-schedules" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></symbol>
+  <symbol id="ic-plugins" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M17 14v6M14 17h6"/></symbol>
+  <symbol id="ic-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4"/></symbol>
+</svg>
+<div class="wrap">
+  <div class="doc-head">
+    <div>
+      <h1>后台管理空间 · 统一布局设计图</h1>
+      <p>七个空间统一到同一套「图标轨 + 索引栏 + 内容栏」工作台骨架：索引栏放集合、分区导航或状态，内容栏只放当前选中项的表单与详情。所有 Select 行、输入框与表单内容始终收在 560pt 上限内，不再随屏幕拉满。</p>
+    </div>
+    <label class="theme-btn"><input type="checkbox" id="darkToggle"><span class="lbl-light">预览深色主题</span><span class="lbl-dark">预览浅色主题</span></label>
+  </div>
+
+  <div class="specs">
+    <div class="spec-card">
+      <h3>骨架与宽度</h3>
+      <p><b>图标轨 52pt</b> ＋ <b>索引栏 264pt</b> ＋ <b>内容栏 ≤560pt</b>。工作区总宽上限 860pt，平板居中；手机横屏时内容栏约 400–500pt。</p>
+    </div>
+    <div class="spec-card">
+      <h3>窄屏回退</h3>
+      <p>内容区宽度 <b>&lt; 600pt</b> 时两栏折叠为单栏 ≤560pt，索引页选中条目后钻取到详情，页头左上出现「← 返回」。</p>
+    </div>
+    <div class="spec-card">
+      <h3>控件收口</h3>
+      <p>选项只关心当前值一律用 <b>SelectRow</b>；可并排比较的决策用带说明的单选列表；筛选与分组收进索引栏列表行，不再铺胶囊按钮墙。</p>
+    </div>
+    <div class="spec-card">
+      <h3>选中与分组</h3>
+      <p>列表选中态统一 <b>secondary 填充 + muted-foreground 1px 描边</b>；区块之间只用一道 hairline；每屏最多一个 accent-warm 主按钮。</p>
+    </div>
+  </div>
+
+  <div class="ruler-wrap">
+    <div class="ruler-title">横屏手机（874 × 402pt）工作区宽度分配示意：选择行与表单不再接近整屏宽。</div>
+    <div class="ruler">
+      <div class="r-rail">图标轨 52</div>
+      <div class="r-index">索引栏 264</div>
+      <div class="r-detail"></div>
+    </div>
+  </div>
+
+  <div class="frames" id="frames">
+
+    <div class="frame-block">
+      <div class="frame-title"><h2>设置</h2><span>索引栏：设置分区与当前值 · 内容栏：当前分区表单（此处选中「任务审批」）</span></div>
+      <div class="bezel"><div class="frame">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">设置</div><div class="pmeta">Settings</div></div></div>
+          <div class="work">
+            <div class="index">
+              <div class="cap">偏好设置</div>
+              <div class="nav">
+                <div class="nrow"><div class="nrow-t">外观</div><div class="nrow-m">跟随系统</div></div>
+                <div class="nrow"><div class="nrow-t">语言</div><div class="nrow-m">简体中文</div></div>
+                <div class="nrow sel"><div class="nrow-t">任务审批</div><div class="nrow-m">询问后执行</div></div>
+              </div>
+            </div>
+            <div class="detail">
+              <div class="sec">
+                <div class="st">任务审批</div>
+                <p class="sd">决定 Agent 执行工具前是否需要你逐次确认。</p>
+                <div class="opt sel"><div class="opt-body"><div class="opt-t">询问后执行</div><div class="opt-d">每次执行前先询问。风险最高的工具还会要求单次允许。</div></div><div class="radio on"></div></div>
+                <div class="opt"><div class="opt-body"><div class="opt-t">仅在本地自动</div><div class="opt-d">本地读写直接执行，联网与敏感操作仍先询问。</div></div><div class="radio"></div></div>
+                <div class="opt"><div class="opt-body"><div class="opt-t">全部自动</div><div class="opt-d">不再逐项确认，Agent 可直接调用工具。</div></div><div class="radio"></div></div>
+              </div>
+              <div class="sec">
+                <p class="sd">外观与语言各自只关心当前值，选中对应分区后以 SelectRow 呈现。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-block">
+      <div class="frame-title"><h2>插件</h2><span>索引栏：搜索、分类 Select、插件列表 · 内容栏：选中插件详情，不再整页替换、不再有返回按钮</span></div>
+      <div class="bezel"><div class="frame">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">插件</div><div class="pmeta">Plugins</div></div></div>
+          <div class="work">
+            <div class="index">
+              <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>搜索插件</span></div>
+              <div class="selrow compact"><span class="lbl">分类</span><span class="val">全部</span><span class="chev"></span></div>
+              <div class="nav">
+                <div class="nrow sel"><div class="nrow-t">Codex</div><div class="nrow-m">开发工具 · 已连接</div></div>
+                <div class="nrow"><div class="nrow-t">Vision Person Tracker</div><div class="nrow-m">视觉与伴随 · 运行中</div></div>
+                <div class="nrow"><div class="nrow-t">Undercover</div><div class="nrow-m">桌游与互动 · 已停用</div></div>
+              </div>
+            </div>
+            <div class="detail">
+              <div class="sec">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                  <div style="min-width:0"><div class="st">Codex</div><p class="sd">已连接 · 通过 App 内 Codex CLI 委派任务与云端任务</p></div>
+                  <div class="sw on"></div>
+                </div>
+              </div>
+              <div class="sec">
+                <div class="st" style="font-size:13.5px">账号连接</div>
+                <p class="sd">ChatGPT 账号 · 已登录</p>
+                <div class="actions"><span class="btn">退出账号</span><span class="btn">刷新状态</span></div>
+              </div>
+              <div class="sec">
+                <div class="st" style="font-size:13.5px">可用能力</div>
+                <p class="sd fg">任务委派 · 自然语言执行与多轮跟进</p>
+                <p class="sd fg">云端任务 · 在指定环境中启动任务</p>
+                <div class="actions"><span class="btn">执行详情</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-block">
+      <div class="frame-title"><h2>模型</h2><span>索引栏：服务商与接入通道（展开为子行） · 内容栏：接入配置与可用模型纵向排列</span></div>
+      <div class="bezel"><div class="frame">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">模型</div><div class="pmeta">Model</div></div></div>
+          <div class="work">
+            <div class="index">
+              <div class="cap">服务商</div>
+              <div class="nav">
+                <div class="nrow"><div class="nrow-t">OpenAI / ChatGPT</div><div class="nrow-m">未配置</div></div>
+                <div class="nrow"><div class="nrow-t">DeepSeek</div><div class="nrow-m">已配置</div></div>
+                <div class="nrow sel"><div class="nrow-t">Qwen / 阿里云百炼</div><div class="nrow-m">当前使用</div></div>
+                <div class="nrow sub sel"><div class="nrow-t" style="font-size:12px">Token Plan（国内）</div></div>
+                <div class="nrow sub"><div class="nrow-t" style="font-size:12px">Token Plan（个人国际）</div></div>
+                <div class="nrow sub"><div class="nrow-t" style="font-size:12px">百炼按量 API</div></div>
+                <div class="nrow"><div class="nrow-t">火山方舟 / 豆包</div><div class="nrow-m">未配置</div></div>
+                <div class="nrow"><div class="nrow-t">硅基流动</div><div class="nrow-m">未配置</div></div>
+                <div class="nrow"><div class="nrow-t">OpenRouter</div><div class="nrow-m">未配置</div></div>
+              </div>
+            </div>
+            <div class="detail">
+              <div class="sec">
+                <div><div class="st">Qwen / 阿里云百炼</div><p class="sd mono">token-plan.maas.qianwenaiapi.com/compatible-mode/v1</p></div>
+                <div class="field"><div class="fl">API Key</div><div class="inp ph">已保存在系统钥匙串，留空保持不变</div></div>
+                <div class="actions"><span class="btn primary">保存并使用模型</span><span class="btn">清除凭证</span></div>
+                <div class="rec"><span class="rl">协议</span><span class="rv">OpenAI Chat Completions</span></div>
+                <div class="rec"><span class="rl">凭证</span><span class="rv">已保存</span><span class="rs ok">已连接</span></div>
+                <div class="rec nb"><span class="rl">默认模型</span><span class="rv mono" style="font-size:11px">qwen3.8-flash</span><span class="rs">使用中</span></div>
+              </div>
+              <div class="sec">
+                <div style="display:flex;align-items:center;justify-content:space-between"><div class="st" style="font-size:13.5px">可用模型</div><span class="btn">刷新</span></div>
+                <div class="rec"><span class="rv" style="flex:1">qwen3.8-flash</span><span class="rs">推理 · 使用中</span></div>
+                <div class="rec nb"><span class="rv" style="flex:1">qwen3.8-plus</span><span class="rs">推理</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-block">
+      <div class="frame-title"><h2>语音</h2><span>索引栏：实时语音状态与转写摘要 · 内容栏：服务商、凭证、端点、音色与试听</span></div>
+      <div class="bezel"><div class="frame">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">语音</div><div class="pmeta">Voice</div></div></div>
+          <div class="work">
+            <div class="index">
+              <div class="cap">实时语音</div>
+              <div class="st" style="font-size:15px">本地待机</div>
+              <div class="wave"><i style="height:14%"></i><i style="height:24%"></i><i style="height:52%"></i><i style="height:34%"></i><i style="height:82%"></i><i style="height:56%"></i><i style="height:100%"></i><i style="height:56%"></i><i style="height:82%"></i><i style="height:34%"></i><i style="height:52%"></i><i style="height:24%"></i><i style="height:14%"></i></div>
+              <p class="sd">听 Hey LULU / 嘿露露</p>
+              <p class="sd">已允许使用麦克风，唤醒后可直接对话。</p>
+              <div class="sec" style="margin-top:4px">
+                <div class="st" style="font-size:12.5px">实时转写</div>
+                <p class="sd">会话进行时，用户原话与回复摘录显示在这里。</p>
+              </div>
+            </div>
+            <div class="detail">
+              <div class="sec">
+                <div class="st" style="font-size:14px">语音服务配置</div>
+                <div class="selrow"><span class="lbl">服务商</span><span class="val">豆包</span><span class="chev"></span></div>
+                <div class="field"><div class="fl">API Key</div><div class="inp ph">已保存在系统凭据中，留空保持不变</div></div>
+                <div class="actions"><span class="btn primary">保存凭据</span><span class="btn">清除凭据</span></div>
+              </div>
+              <div class="sec">
+                <div class="field"><div class="fl">服务端点</div><div class="inp mono">wss://openspeech.bytedance.com/api/v3/realtime/dialogue</div></div>
+                <div class="actions"><span class="btn">保存端点</span><span class="btn">恢复默认</span></div>
+              </div>
+              <div class="sec">
+                <div class="selrow"><span class="lbl">音色</span><span class="val">Coral</span><span class="chev"></span></div>
+                <div class="actions"><span class="btn">试听</span><span class="btn">官方文档 ↗</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-block">
+      <div class="frame-title"><h2>任务</h2><span>索引栏：任务历史与分页 · 内容栏：详情标题、三个标签页与正文</span></div>
+      <div class="bezel"><div class="frame">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">任务</div><div class="pmeta">Tasks</div></div><div class="actions"><span class="btn primary">新对话</span><span class="btn">刷新</span></div></div>
+          <div class="work">
+            <div class="index">
+              <div class="cap">任务历史</div>
+              <div class="nav">
+                <div class="nrow sel"><div class="nrow-t">检查今天的日程并整理成清单</div><div class="nrow-m">已完成 · 12/17 14:20</div></div>
+                <div class="nrow"><div class="nrow-t">帮我查一下杭州明天的天气</div><div class="nrow-m">已完成 · 12/17 10:05</div></div>
+                <div class="nrow"><div class="nrow-t">把会议纪要发送到邮箱</div><div class="nrow-m">等待审批 · 12/16 21:40</div></div>
+                <div class="nrow"><div class="nrow-t">整理下载目录里的文档</div><div class="nrow-m">已停止 · 12/16 18:12</div></div>
+              </div>
+              <div class="actions"><span class="btn">上一页</span><span class="btn">下一页</span></div>
+            </div>
+            <div class="detail">
+              <div class="st">检查今天的日程并整理成清单</div>
+              <div class="tabs"><span class="tab on">概览</span><span class="tab">执行过程</span><span class="tab">回执</span></div>
+              <p class="sd">已完成</p>
+              <div class="sec">
+                <div class="st" style="font-size:13px">回答</div>
+                <p class="sd fg">今天共有 3 项日程：上午 9:30 项目评审，下午 2:00 与设计组对齐，晚上 8:00 健身。已按时间顺序整理为清单。</p>
+              </div>
+              <div class="sec">
+                <div class="st" style="font-size:13px">请求</div>
+                <p class="sd fg">帮我看一下今天的日程，按时间顺序整理成清单。</p>
+                <p class="sd">更新于 12/17 14:20 · ID task_8f31c2</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-block">
+      <div class="frame-title"><h2>定时</h2><span>索引栏：规则 / 勿扰标签、来源 Select、规则列表 · 内容栏：规则检视或编辑表单</span></div>
+      <div class="bezel"><div class="frame">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">定时</div><div class="pmeta">Schedule</div></div><div class="actions"><span class="btn primary">新增规则</span></div></div>
+          <div class="work">
+            <div class="index">
+              <div class="tabs"><span class="tab on">规则 · 2</span><span class="tab">勿扰时段</span></div>
+              <div class="selrow compact"><span class="lbl">来源</span><span class="val">全部</span><span class="chev"></span></div>
+              <div class="nav">
+                <div class="nrow sel"><div class="nrow-t">每日早安播报</div><div class="nrow-m">已启用 · 每天 08:00</div></div>
+                <div class="nrow"><div class="nrow-t">每周复盘整理</div><div class="nrow-m">已暂停 · 周日 20:00</div></div>
+              </div>
+              <p class="sd">自动跟随 · 关闭</p>
+            </div>
+            <div class="detail">
+              <div class="st">每日早安播报</div>
+              <div class="sec" style="gap:4px">
+                <p class="sd fg">播报今天的天气和日程，并提醒需要带的东西。</p>
+                <p class="sd">每天 08:00 · 下次运行 12/18 08:00</p>
+                <div class="rec nb"><span class="rv">已启用</span><span class="sw on" style="margin-left:auto"></span></div>
+                <div class="actions"><span class="btn">立即运行</span><span class="btn">编辑</span><span class="btn">删除</span></div>
+              </div>
+              <div class="sec">
+                <div class="st" style="font-size:13px">执行历史</div>
+                <div class="rec"><span class="rv" style="flex:1">已完成 · 12/17 08:00</span></div>
+                <p class="sd">已播报今日 2 项日程，并提醒带伞。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-block">
+      <div class="frame-title"><h2>家居</h2><span>索引栏：设备 / 服务绑定标签与房间列表 · 内容栏：设备网格；选中设备后在内容栏内钻取到设备控制</span></div>
+      <div class="bezel"><div class="frame">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">家居</div><div class="pmeta">Home</div></div><div class="actions"><span class="btn">刷新</span></div></div>
+          <div class="work">
+            <div class="index">
+              <div class="tabs"><span class="tab on">我的设备</span><span class="tab">服务绑定</span></div>
+              <div class="cap">房间</div>
+              <div class="nav">
+                <div class="nrow sel"><div class="nrow-t">全部房间</div><div class="nrow-m">6 台设备</div></div>
+                <div class="nrow"><div class="nrow-t">客厅</div><div class="nrow-m">2 台设备</div></div>
+                <div class="nrow"><div class="nrow-t">书房</div><div class="nrow-m">2 台设备</div></div>
+                <div class="nrow"><div class="nrow-t">卧室</div><div class="nrow-m">2 台设备</div></div>
+              </div>
+            </div>
+            <div class="detail">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div class="st">我家</div><span class="btn">编辑布局</span></div>
+              <div class="bento">
+                <div class="tile"><div class="tile-top"><span class="tile-t">客厅吸顶灯</span><span class="sw on"></span></div><div class="tile-m">开 · 亮度 80%</div></div>
+                <div class="tile focus"><div class="tile-top"><span class="tile-t">书房台灯</span><span class="sw"></span></div><div class="tile-m">关 · 亮度 0%</div></div>
+                <div class="tile"><div class="tile-top"><span class="tile-t">客厅空调</span></div><div class="tile-m">制冷 · 26℃</div></div>
+                <div class="tile"><div class="tile-top"><span class="tile-t">门口摄像头</span></div><div class="tile-m">在线 · 可查看</div></div>
+                <div class="tile"><div class="tile-top"><span class="tile-t">书房温湿度</span></div><div class="tile-m">24.6℃ · 52%</div></div>
+                <div class="tile"><div class="tile-top"><span class="tile-t">卧室窗帘</span></div><div class="tile-m">已打开</div></div>
+              </div>
+              <p class="sd">选中卡片后，内容栏切换为该设备的控制页，左上「← 设备网格」返回。</p>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <div class="narrow-pair">
+    <div class="narrow-block">
+      <div class="frame-title"><h2>窄屏 / 竖屏（&lt; 600pt）· 索引页</h2></div>
+      <div class="bezel" style="width:344px"><div class="frame narrow">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l"><div class="ptitle">插件</div><div class="pmeta">Plugins</div></div></div>
+          <div class="index full">
+            <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>搜索插件</span></div>
+            <div class="selrow"><span class="lbl">分类</span><span class="val">全部</span><span class="chev"></span></div>
+            <div class="nav">
+              <div class="nrow sel"><div class="nrow-t">Codex</div><div class="nrow-m">开发工具 · 已连接</div></div>
+              <div class="nrow"><div class="nrow-t">Vision Person Tracker</div><div class="nrow-m">视觉与伴随 · 运行中</div></div>
+              <div class="nrow"><div class="nrow-t">Undercover</div><div class="nrow-m">桌游与互动 · 已停用</div></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="narrow-block">
+      <div class="frame-title"><h2>窄屏 / 竖屏 · 钻取详情</h2></div>
+      <div class="bezel" style="width:344px"><div class="frame narrow">
+        <div class="rail">
+          <div class="face"><i></i><i></i></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-models"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-voice"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-home"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-tasks"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-schedules"/></svg></div>
+          <div class="ric on"><svg viewBox="0 0 24 24"><use href="#ic-plugins"/></svg></div>
+          <div class="ric"><svg viewBox="0 0 24 24"><use href="#ic-settings"/></svg></div>
+        </div>
+        <div class="main">
+          <div class="phead"><div class="phead-l" style="align-items:center;gap:10px"><span class="btn">← 插件</span><div class="ptitle" style="font-size:20px">Codex</div></div></div>
+          <div class="detail full">
+            <div class="sec">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="min-width:0"><p class="sd">已连接 · 开发工具</p></div><div class="sw on"></div></div>
+            </div>
+            <div class="sec">
+              <div class="st" style="font-size:13.5px">账号连接</div>
+              <p class="sd">ChatGPT 账号 · 已登录</p>
+              <div class="actions"><span class="btn">退出账号</span><span class="btn">刷新状态</span></div>
+            </div>
+            <div class="sec">
+              <div class="st" style="font-size:13.5px">可用能力</div>
+              <p class="sd fg">任务委派 · 自然语言执行与多轮跟进</p>
+              <p class="sd fg">云端任务 · 在指定环境中启动任务</p>
+              <div class="actions"><span class="btn">执行详情</span></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <p class="note">说明：示意图按 874 × 402pt 横屏手机等比缩小绘制，字体与间距比例对应真实规格；内容栏在真机横屏手机上不超过 498pt（计入左右安全区后约 400–500pt），平板横屏时工作区上限 860pt 并居中，表单内容保持 560pt 上限。窄屏框架同样适用于未来若整体解锁竖屏后的单栏形态。</p>
+</div>
+</div>
+</body>
+</html>
