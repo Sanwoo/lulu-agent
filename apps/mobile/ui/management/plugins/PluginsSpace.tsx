@@ -42,15 +42,26 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
   ];
   const cards = plugins.filter(plugin => (filter === "all" || filter === plugin.category) && [plugin.id, plugin.manifest.name[language],
     plugin.manifest.summary[language], t(categoryLabels[plugin.category])].some(value => value.toLocaleLowerCase().includes(match)));
-  const selected = cards.find(plugin => plugin.id === id) ?? (wide ? cards[0] : undefined);
+  const selected = plugins.find(plugin => plugin.id === id) ?? (wide ? cards[0] : undefined);
   const back = () => setId(undefined);
   const narrowDetail = !wide && Boolean(selected);
+
+  function inspectPlugin(nextId: string) {
+    setFilter("all");
+    setQuery("");
+    setId(nextId);
+  }
 
   useEffect(() => {
     if (filter !== "all" && !categories.includes(filter)) setFilter("all");
   }, [categories, filter]);
 
-  useEffect(() => { if (focusPlugin) setId(focusPlugin.id); }, [focusPlugin]);
+  useEffect(() => {
+    if (!focusPlugin) return;
+    setFilter("all");
+    setQuery("");
+    setId(focusPlugin.id);
+  }, [focusPlugin]);
 
   useEffect(() => {
     if (!visible || wide || !selected) return;
@@ -66,16 +77,16 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
       </Canvas>
       <TextInput testID="plugin-search" accessibilityLabel={t("pluginSearchPlaceholder")}
         placeholder={t("pluginSearchPlaceholder")} placeholderTextColor={token("muted-foreground")}
-        value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} disableFullscreenUI maxLength={256}
+        value={query} onChangeText={value => { setQuery(value); setId(undefined); }} autoCapitalize="none" autoCorrect={false} disableFullscreenUI maxLength={256}
         style={[styles.searchInput, { color: token("foreground") }]} />
       {query.trim() ? <Pressable testID="plugin-search-clear" accessibilityRole="button" accessibilityLabel={t("pluginClearSearch")}
-        onPress={() => setQuery("")} hitSlop={6} style={({ pressed }) => [styles.clearSearch, { backgroundColor: token("muted"), opacity: pressed ? 0.72 : 1 }]}>
+        onPress={() => { setQuery(""); setId(undefined); }} hitSlop={6} style={({ pressed }) => [styles.clearSearch, { backgroundColor: token("muted"), opacity: pressed ? 0.72 : 1 }]}>
         <Text numberOfLines={1} style={{ color: token("muted-foreground"), fontSize: 12, fontWeight: "500" }}>{t("pluginClearSearch")}</Text>
       </Pressable> : null}
     </View>
     <SelectRow token={token} testID="plugin-filter" label={t("pluginCategoryFilter")}
       value={filter === "all" ? t("pluginCategoryAll") : t(categoryLabels[filter])}
-      selectedId={filter} options={filterOptions} onSelect={setFilter} visible={visible && (wide || !selected)} />
+      selectedId={filter} options={filterOptions} onSelect={next => { setFilter(next); setId(undefined); }} visible={visible && (wide || !selected)} />
     {cards.length ? <View style={styles.nav}>{cards.map(plugin => {
       const name = plugin.manifest.name[language];
       const status = t(pluginStatus(plugin));
@@ -93,7 +104,7 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
       backLabel={t("plugins")} drillTitle={selected?.manifest.name[language]}
       index={index}
       detail={selected ? <PluginDetail key={selected.id}
-        {...{ token, labels, translate, client, wide, language, visible, onInspect: setId }}
+        {...{ token, labels, translate, client, wide, language, visible, onInspect: inspectPlugin }}
         plugin={selected} output={outputOf(pluginOutput, selected.id)} /> : null} />
   </View>;
 }

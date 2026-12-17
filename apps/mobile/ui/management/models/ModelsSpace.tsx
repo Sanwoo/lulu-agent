@@ -44,6 +44,7 @@ export function ModelsSpace({ catalog: source, authorization, client, visible, w
   const [brandId, setBrandId] = useState(catalog.active?.brandId ?? catalog.brands[0]?.brandId);
   const [providerId, setProviderId] = useState<string>();
   const [drill, setDrill] = useState(false);
+  const [busy, setBusy] = useState(false);
   const brand = selectedBrand(catalog, brandId);
   const channel = selectedChannel(brand, providerId, catalog.active?.providerId);
   const activeProvider = catalog.active?.providerId;
@@ -62,6 +63,8 @@ export function ModelsSpace({ catalog: source, authorization, client, visible, w
     setBrandId(catalog.active.brandId);
     setProviderId(catalog.active.providerId);
   }, [catalog.active?.brandId, activeProvider]);
+
+  useEffect(() => { setBusy(false); }, [channel?.providerId]);
 
   useEffect(() => {
     if (Platform.OS !== "android" || !visible) {
@@ -152,7 +155,7 @@ export function ModelsSpace({ catalog: source, authorization, client, visible, w
 
   if (!brand || !channel) return null;
   const t = createTranslator(translate);
-  const providersLocked = Boolean(authorization?.running);
+  const providersLocked = Boolean(authorization?.running) || busy;
 
   const index = <>
     <IndexCaption token={token}>{labels.modelProvider}</IndexCaption>
@@ -180,16 +183,17 @@ export function ModelsSpace({ catalog: source, authorization, client, visible, w
         indexTestID="model-index" indexScrollKey="model-index" detailScrollKey={`${brand.brandId}:${channel.providerId}`}
         onBack={() => setDrill(false)} backLabel={labels.models} drillTitle={brand.label}
         index={index} detailRef={detailScroll} onDetailLayout={handleDetailLayout} onDetailScroll={handleDetailScroll}
-        detail={<ProviderSettings key={channel.providerId} {...{ catalog, authorization, client, visible, wide, token, labels, translate, notice }}
+        detail={<ProviderSettings key={channel.providerId} {...{ catalog, authorization, client, visible, wide, token, labels, translate, notice, busy, setBusy }}
           brand={brand} channel={channel} narrowDetail={narrowDetail} onFocusField={focusField} />} />
     </View>
   );
 }
 
-function ProviderSettings({ catalog, authorization, brand, channel, client, visible, wide, token, labels, translate, notice, narrowDetail, onFocusField }: {
+function ProviderSettings({ catalog, authorization, brand, channel, client, visible, wide, token, labels, translate, notice, narrowDetail, onFocusField, busy, setBusy }: {
   catalog: Props["catalog"]; authorization: Props["authorization"]; brand: ModelBrand; channel: ModelChannel;
   client: BusinessClient; visible: boolean; wide: boolean; token: SpaceTheme["token"]; labels: SpaceTheme["labels"];
   translate: SpaceTheme["translate"]; notice: (message: string) => void; narrowDetail: boolean; onFocusField: () => void;
+  busy: boolean; setBusy: (busy: boolean) => void;
 }) {
   const providerId = channel.providerId;
   const isCustom = providerId === "custom";
@@ -205,7 +209,6 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
   const [selected, setSelected] = useState<string>();
   const [callback, setCallback] = useState<{ requestId: string; text: string }>();
   const callbackText = callback?.requestId && callback.requestId === flow?.requestId ? callback.text : "";
-  const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const color = token("foreground");

@@ -124,7 +124,8 @@ export function Workbench({ wide, token, index, detail, active = false, onBack, 
         {!hideDrillHeader && (drillTitle || (onBack && backLabel)) ? (
           <View style={[styles.drillHeaderRow, { borderColor: token("border") }]}>
             <View style={[styles.measure, styles.drillHeader]}>
-              {onBack && backLabel ? <Action token={token} testID={backTestID} label={`← ${backLabel}`} onPress={onBack} /> : null}
+              {onBack && backLabel ? <Action token={token} testID={backTestID} label={`← ${backLabel}`}
+                onPress={() => { Keyboard.dismiss(); onBack(); }} /> : null}
               {drillTitle ? <Text numberOfLines={1} accessibilityRole="header"
                 style={[styles.drillTitle, { color: token("foreground") }]}>{drillTitle}</Text> : null}
             </View>

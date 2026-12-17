@@ -96,9 +96,9 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     if (!visible) return;
     const back = view.video.signingIn ? () => void perform({ type: "video.cancel", attempt: view.video.login.attempt })
       : editingRoom ? () => { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); }
+      : tab === "services" ? () => { if (!wide && drill) setDrill(false); else setTab("devices"); }
       : inspectId ? () => setInspectId(undefined)
       : !wide && drill ? () => setDrill(false)
-      : tab === "services" ? () => setTab("devices")
       : undefined;
     nestedBackRef.current = back;
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
@@ -233,7 +233,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   const local = (zh: string, en: string) => language === "zh-CN" ? zh : en;
 
   function startVideo() {
-    setTab("services");
+    switchTab("services");
     setSection("video");
     if (!wide) setDrill(true);
     void perform({ type: "video.start", region });
@@ -241,7 +241,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   function enableDemo() {
     void perform({ type: "source", source: "simulation", enabled: true }).then(done => {
       if (!done) return;
-      setTab("devices");
+      switchTab("devices");
       if (!wide) setDrill(true);
     });
   }
@@ -271,6 +271,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   function closeDetail() {
     setError("");
     if (editingRoom) { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); return; }
+    if (tab === "services") { setInspectId(undefined); setEditingRoom(undefined); setMovingId(undefined); setDrill(false); return; }
     if (inspectId) { setInspectId(undefined); return; }
     setDrill(false);
   }
