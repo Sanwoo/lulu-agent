@@ -368,7 +368,7 @@ impl Bridge {
                     .name("lulu-shell".into())
                     .stack_size(2 * 1024 * 1024)
                     .spawn(move || {
-                        let _lease = worker_lease;
+                        let lease = worker_lease;
                         #[cfg(test)]
                         if let Some(gate) = gate {
                             gate.wait();
@@ -392,6 +392,10 @@ impl Bridge {
                                 result
                             })
                         };
+                        // Drop the worker lease before reporting completion so the
+                        // consumer deterministically performs final cleanup when
+                        // it finishes.
+                        drop(lease);
                         let _ = send.send(result);
                     })
                 {
