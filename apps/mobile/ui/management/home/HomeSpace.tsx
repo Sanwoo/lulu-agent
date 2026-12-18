@@ -101,6 +101,8 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     drag.current = undefined;
     setEditingRoom(undefined);
     setMovingId(undefined);
+    setRoomId(undefined);
+    setInspectId(undefined);
     setOrderPreview(undefined);
     setSpanPreview(undefined);
   }, [editingRoom, room]);

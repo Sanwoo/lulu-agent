@@ -212,7 +212,7 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const operation = useRef<symbol | undefined>(undefined);
-  const canceling = useRef(false);
+  const canceling = useRef<string | undefined>(undefined);
   const mounted = useRef(true);
   const color = token("foreground");
   const secondary = token("muted-foreground");
@@ -244,15 +244,15 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
   }
 
   async function cancelAuthorization(requestId: string) {
-    if (canceling.current) return;
-    canceling.current = true;
+    if (canceling.current === requestId) return;
+    canceling.current = requestId;
     setError("");
     try {
       await client.cancelModelAuthorization(requestId);
     } catch (failure) {
       if (mounted.current) setError(describeHostError(failure, translate));
     } finally {
-      canceling.current = false;
+      if (canceling.current === requestId) canceling.current = undefined;
     }
   }
 
