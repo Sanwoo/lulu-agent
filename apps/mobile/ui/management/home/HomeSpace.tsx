@@ -97,16 +97,25 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   }, [inspectId, selected]);
 
   useEffect(() => {
+    if (!editingRoom || (room && room.id === editingRoom)) return;
+    drag.current = undefined;
+    setEditingRoom(undefined);
+    setMovingId(undefined);
+    setOrderPreview(undefined);
+    setSpanPreview(undefined);
+  }, [editingRoom, room]);
+
+  useEffect(() => {
     if (!visible) return;
     const back = view.video.signingIn ? () => void perform({ type: "video.cancel", attempt: view.video.login.attempt })
-      : editingRoom ? () => { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); }
+      : editing ? () => { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); }
       : tab === "services" ? () => { if (!wide && drill) setDrill(false); else setTab("devices"); }
       : inspectId ? () => { setInspectId(undefined); if (!selected) { setDrill(false); setEditingRoom(undefined); setMovingId(undefined); } }
       : !wide && drill ? () => setDrill(false)
       : undefined;
     nestedBackRef.current = back;
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
-  }, [visible, wide, drill, editingRoom, inspectId, selected?.id, tab, view.video.signingIn, view.video.login.attempt, nestedBackRef]);
+  }, [visible, wide, drill, editing, inspectId, selected?.id, tab, view.video.signingIn, view.video.login.attempt, nestedBackRef]);
 
   function showReceipt(id: string, receipt: string) {
     setReceipts(items => ({ ...items, [id]: receipt }));
@@ -275,7 +284,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
 
   function closeDetail() {
     setError("");
-    if (editingRoom) { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); return; }
+    if (editing) { setEditingRoom(undefined); setMovingId(undefined); setInspectId(undefined); return; }
     if (tab === "services") { setInspectId(undefined); setEditingRoom(undefined); setMovingId(undefined); setDrill(false); return; }
     if (inspectId) {
       setInspectId(undefined);
@@ -422,11 +431,11 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   const drillTitle = tab === "services"
     ? serviceSections.find(item => item.id === section)?.title ?? labels.serviceBinding
     : selected && !editing ? (selected.displayName || selected.name)
-    : editingRoom ? labels.editLayout
+    : editing ? labels.editLayout
     : room?.name ?? view.dashboard?.homeName ?? labels.myDevices;
-  const drillBackLabel = tab === "services" ? labels.serviceBinding : editingRoom || inspectId ? labels.myDevices : translate(formatMessage("home"));
+  const drillBackLabel = tab === "services" ? labels.serviceBinding : editing || inspectId ? labels.myDevices : translate(formatMessage("home"));
   const detailKey = tab === "services" ? `service:${section}`
-    : inspectId && !editing ? `device:${inspectId}` : editingRoom ? `edit:${editingRoom}` : `grid:${roomId ?? "all"}`;
+    : inspectId && !editing ? `device:${inspectId}` : editing ? `edit:${editingRoom}` : `grid:${roomId ?? "all"}`;
 
   return <View style={styles.page}>
     {narrowDetail ? null : <PageHeader title={translate(formatMessage("home"))} meta="Home" token={token} right={

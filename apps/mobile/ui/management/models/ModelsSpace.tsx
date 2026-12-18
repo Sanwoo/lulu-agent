@@ -212,6 +212,7 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const operation = useRef<symbol | undefined>(undefined);
+  const canceling = useRef(false);
   const mounted = useRef(true);
   const color = token("foreground");
   const secondary = token("muted-foreground");
@@ -222,21 +223,36 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
     return () => { mounted.current = false; };
   }, []);
 
-  async function perform(work: () => Promise<unknown>) {
-    if (operation.current) return;
+  function perform(work: () => Promise<unknown>): Promise<void> | undefined {
+    if (operation.current) return undefined;
     const request = Symbol();
     operation.current = request;
     setBusy(true);
     setError("");
-    try {
-      await work();
-    } catch (failure) {
-      if (mounted.current && operation.current === request) setError(describeHostError(failure, translate));
-    } finally {
-      if (operation.current === request) {
-        operation.current = undefined;
-        if (mounted.current) setBusy(false);
+    return (async () => {
+      try {
+        await work();
+      } catch (failure) {
+        if (mounted.current && operation.current === request) setError(describeHostError(failure, translate));
+      } finally {
+        if (operation.current === request) {
+          operation.current = undefined;
+          if (mounted.current) setBusy(false);
+        }
       }
+    })();
+  }
+
+  async function cancelAuthorization(requestId: string) {
+    if (canceling.current) return;
+    canceling.current = true;
+    setError("");
+    try {
+      await client.cancelModelAuthorization(requestId);
+    } catch (failure) {
+      if (mounted.current) setError(describeHostError(failure, translate));
+    } finally {
+      canceling.current = false;
     }
   }
 
@@ -335,7 +351,7 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
           )}
           {flow.failure ? <Text selectable style={{ color }} accessibilityLiveRegion="polite">{failureMessage(flow.failure, translate)}</Text> : null}
           <Action token={token} label={flow.running ? labels.cancelAuthorization : labels.close}
-            disabled={busy} onPress={() => void perform(() => client.cancelModelAuthorization(flow.requestId))} />
+            onPress={() => void cancelAuthorization(flow.requestId)} />
         </View>
       ) : null}
     </View>
@@ -392,8 +408,10 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
     <Section token={token} divider title={labels.availableModels} right={
       <Action token={token} label={refreshing ? labels.refreshing : labels.refresh} disabled={!connected || refreshing || busy}
         onPress={() => {
+          const task = perform(() => client.refreshModels(providerId));
+          if (!task) return;
           setRefreshing(true);
-          void perform(() => client.refreshModels(providerId)).finally(() => { if (mounted.current) setRefreshing(false); });
+          void task.finally(() => { if (mounted.current) setRefreshing(false); });
         }} />
     }>
       {active || catalog.active ? <Text style={{ color: active ? token("foreground") : secondary, fontSize: 13 }}>
