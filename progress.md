@@ -4,7 +4,7 @@
 - [x] 共享控件 `Workbench` / `NavRow` / `Section` / `IndexCaption`：横屏索引栏 264pt + 内容栏 ≤560pt（工作区上限 860pt 居中），窄屏 <600pt 单栏钻取，`indexScrollKey` / `detailScrollKey` 独立恢复滚动
 - [x] 迁移设置、插件、模型、语音：设置分区导航；插件搜索 + 分类 Select + 列表 / 详情；模型服务商列表（多通道展开子行）+ 接入配置与可用模型；语音状态 / 服务配置；插件设置与 VideoLogin 改单列
 - [x] 迁移任务、定时、家居：任务历史 / 详情标签页；定时规则与勿扰（来源 Select、系统设置入口）；家居房间 / Bento 网格 / 设备控制钻取与服务分区表单
-- [x] 平铺筛选/地区/来源/服务商按钮收进 `SelectRow` 或索引栏；插件分类仍只列当前存在的分类
+- [x] 平铺筛选/地区/来源/服务商按钮收进 `SelectRow` 或索引栏；插件分类改为只列当前存在的分类
 - [x] 更新 `DESIGN.md` §4/§6/§9 与 iOS 验收脚本（`model-index` 入口、定时返回后切标签、插件返回标签、语音窄屏服务配置入口）
 - [x] `pnpm --filter @lulu/mobile typecheck`、`test:ui`（16）、`test:plugins`（16）、`test:business`（248）、`check:boundaries` 通过
 - [x] 断点改为内容区宽度：`ManagementShell` 按扣除 52pt 图标轨与 40pt 内容内边距后的可用宽度判断（窗宽 ≥ 692pt 才双栏），667×375 与 568×320 均走单栏钻取

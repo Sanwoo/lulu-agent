@@ -87,6 +87,10 @@ final class LooiAcceptance: XCTestCase {
             revealNavigation(space, in: app)
             XCTAssertTrue(element(app, witness).waitForExistence(timeout: 12),
                 "The \(space) space did not expose its current entry. \(app.debugDescription)")
+            if space == "models" {
+                XCTAssertTrue(element(app, "model-provider-openai").waitForExistence(timeout: 8),
+                    "The models space did not load the provider list. \(app.debugDescription)")
+            }
         }
 
         element(app, "return-face").tap()
@@ -868,7 +872,13 @@ final class LooiAcceptance: XCTestCase {
 
     private func backToPluginCatalog(catalog: XCUIElement, app: XCUIApplication) {
         let search = element(app, "plugin-search")
-        if search.exists && search.isHittable { return }
+        if app.frame.width >= 600 {
+            XCTAssertTrue(search.waitForExistence(timeout: 8), app.debugDescription)
+            XCTAssertTrue(search.isHittable, app.debugDescription)
+            return
+        }
+        XCTAssertFalse(search.exists && search.isHittable,
+            "Compact plugin detail must hide the index pane. \(app.debugDescription)")
         let backLabels = ["← Plugins", "← 插件", "← 插件列表", "Plugins", "Back to plugin list", "插件列表", "返回插件列表"]
         let back = app.buttons.matching(NSPredicate(
             format: "label IN %@ AND identifier != %@", backLabels, "nav-plugins"))
@@ -876,6 +886,8 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertNotNil(back, app.debugDescription)
         back?.tap()
         XCTAssertTrue(catalog.waitForExistence(timeout: 8), app.debugDescription)
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: search)
+        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 8), .completed, app.debugDescription)
     }
 
     private func waitForSelection(_ element: XCUIElement, _ selected: Bool, app: XCUIApplication) -> Bool {

@@ -313,7 +313,12 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
       <Action token={token} label={t("editEllipsis")} onPress={() => openRuleForm(selected)} />
       <Action token={token} label={t("delete")} onPress={() => Alert.alert(t("scheduleDeleteRuleConfirmTitle", { title: selected.title }),
         t("scheduleDeleteRuleConfirmDesc"), [{ text: labels.cancel, style: "cancel" }, { text: t("delete"), style: "destructive",
-          onPress: () => void perform({ type: "delete", id: selected.id }) }])} />
+          onPress: () => {
+            const id = selected.id;
+            void perform({ type: "delete", id }).then(done => {
+              if (done) setSelection(current => current === id ? undefined : current);
+            });
+          } }])} />
     </View>
     {selected.state === "unconfirmed" ? label(t("scheduleUnconfirmedBanner")) : null}
     <Section token={token} divider title={t("scheduleHistorySection")}>
@@ -374,7 +379,12 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
       <Toggle token={token} accessibilityLabel={selectedQuiet.label || t("quietWindowsHeader")} value={selectedQuiet.enabled}
         onValueChange={enabled => void perform({ type: "quiet.update", id: selectedQuiet.id, patch: { enabled } })} />
       <Action token={token} label={t("editEllipsis")} onPress={() => openQuietForm(selectedQuiet)} />
-      <Action token={token} label={t("delete")} onPress={() => void perform({ type: "quiet.remove", id: selectedQuiet.id })} />
+      <Action token={token} label={t("delete")} onPress={() => {
+        const id = selectedQuiet.id;
+        void perform({ type: "quiet.remove", id }).then(done => {
+          if (done) setSelection(current => current === id ? undefined : current);
+        });
+      }} />
     </View>
     {systemSections}
   </> : systemSections;

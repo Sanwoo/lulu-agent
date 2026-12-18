@@ -32,7 +32,8 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   const foreground = token("foreground");
   const muted = token("muted-foreground");
   const t = createTranslator(translate);
-  const target = selected ?? (wide ? page.items[0]?.id : undefined);
+  const empty = !page.items.length;
+  const target = empty ? undefined : selected ?? (wide ? page.items[0]?.id : undefined);
   useEffect(() => {
     if (focusTask) { setSelected(focusTask.id); setTab("overview"); setError(""); }
   }, [focusTask]);
@@ -65,7 +66,6 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   const theme = { token, labels, translate };
   const detailsVisible = !!target;
   const narrowDetail = !wide && detailsVisible;
-  const empty = !page.items.length;
   const titleText = detail ? taskTitle(detail, theme) : labels.tasks;
 
   useEffect(() => {

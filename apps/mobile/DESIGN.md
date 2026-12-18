@@ -126,7 +126,7 @@ Lulu 由 **前台桌宠主页（Frontstage Companion）** 与 **后台管理空�
      - **底部状态点**：展示本机运行时就绪状态。
    - **第二段：页内页头（每个空间内容区的第一行）**
      - 页名 `28pt` / `500` + 等宽拉丁名 `12pt`（`Model` / `Voice` / `Home` / `Tasks` / `Schedule` / `Plugins` / `Settings`）。拉丁名用 sentence case，字距 `0.2`，不再全大写宽字距。页头右侧只放当前页的主操作，没有全局顶栏。
-     - **统一工作台（`Workbench`）**：七个空间共享同一骨架——横屏为左侧 **索引栏 264pt**（集合、分区导航、筛选或实时状态）＋ 右侧 **内容栏（内容上限 560pt）**，两栏各自独立滚动并以一道竖 hairline 分隔；工作区总宽上限 860pt 并居中。索引栏导航行统一为 `NavRow`（标题 + 次要说明，选中态 `secondary` 填充 + `muted-foreground` 1px 描边），内容栏表单与列表统一通过 `Section` 以 hairline 分段；`SelectRow` 与输入控件宽度永远不超过 560pt。内容区宽度 `< 600pt` 时折叠为单栏 ≤560pt 的钻取形态：先显示索引页，选中后进入带左上返回按钮的详情页。
+     - **统一工作台（`Workbench`）**：七个空间共享同一骨架——横屏为左侧 **索引栏 264pt**（集合、分区导航、筛选或实时状态）＋ 右侧 **内容栏（内容上限 560pt）**，两栏各自独立滚动并以一道竖 hairline 分隔；工作区总宽上限 860pt 并居中。索引栏导航行统一为 `NavRow`（标题 + 次要说明，选中态 `secondary` 填充 + `muted-foreground` 1px 描边），内容栏的表单与设置区块统一通过 `Section` 以 hairline 分段（家居网格与设备控制沿用各自控件）；`SelectRow` 与输入控件宽度永远不超过 560pt。内容区宽度 `< 600pt` 时折叠为单栏 ≤560pt 的钻取形态：先显示索引页，选中后进入带左上返回按钮的详情页。
      - **`模型`**：索引栏是服务商列表（当前使用 / 已配置 / 未配置），多通道品牌在选中品牌下方展开接入方式子行；内容栏依次呈现渠道标题与端点、自定义端点的协议 Select 与输入、当前渠道认证动作（OAuth / API Key，顺序跟随 `authTypes`）、协议 / 凭证 / 默认模型记录行与可用模型列表。认证块顺序跟随渠道的 `authTypes`，首屏必须能看到当前渠道的主操作。选择器放在可滚动内容内，不固定占用横屏高度；Android 在键盘显示后若剩余高度不足 300pt，页头与钻取标题暂时收起让位给表单，并由键盘显示与滚动区尺寸变化触发把聚焦输入框滚入键盘上方可视区（空间足够时连同上方标签一起显示，视口过短时优先保证输入框可见），Select 弹出前先收起键盘。
      - **`语音`**：索引栏是实时状态（声波、状态词、固定唤醒词 `Hey LULU / 嘿露露`；仅会话进行中显示结束 / 静音 / 打断；无手动开启 LIVE 与唤醒开关，麦克风未授权时显示明确权限提示与授权／系统设置入口）与窄屏下的「服务配置」入口；内容栏是服务商、凭证、端点、音色选择与试听按钮的纵向表单，服务商与音色用 Select 行，以 hairline 分段；试听按钮在无 Key 时禁用，试听只播放预录音频或文本，不依赖麦克风权限；自定义 Speaker ID 输入已下线，音色仅从内置预设选择。
      - **`家居`**：`我的设备 / 服务绑定` 标签位于索引栏顶部；设备页签的索引栏是房间列表，内容栏是所选房间的 Bento 网格，点击设备后在同一内容栏钻取到设备控制（宽屏在内容栏顶部返回网格，窄屏用工作台返回），编辑布局在网格内完成；服务绑定页签的索引栏是分区列表（米家账号 / 家居连接 / 小米视频账号 / Home Assistant / 离线演示），内容栏只显示当前分区表单，地区选择使用 Select 行，米家视频登录沿用单列 ≤560pt 表单。
@@ -280,7 +280,7 @@ App 通过 `resolvePluginStageMount()` 取得互斥 mount 状态：只有插件 
 
 | 状态变化类别（Category & State Change） | 原生动效工具与令牌参数（Tool & Motion Tokens） | 无障碍降级（`reduceMotion()`） |
 | :--- | :--- | :--- |
-| **1. 按压与悬停（Press & Hover）**：规则行、筛选胶囊、按钮、星期选择器 | `active:opacity-70 transition-colors duration-150 motion-reduce:transition-none`；列表行加深背景（`hover:bg-secondary` / `bg-muted`），`ActionButton` 与胶囊统一使用透明度按压反馈 | `motion-reduce:transition-none`，色阶与按压反馈瞬时响应 |
+| **1. 按压与悬停（Press & Hover）**：规则行、按钮、星期选择器 | `active:opacity-70 transition-colors duration-150 motion-reduce:transition-none`；列表行加深背景（`hover:bg-secondary` / `bg-muted`），`ActionButton` 与胶囊统一使用透明度按压反馈 | `motion-reduce:transition-none`，色阶与按压反馈瞬时响应 |
 | **2. 图标与标签切换（Glyph & Label Swap）**：状态点、规则数、`立即运行` 图标、下次触发时间 | 计数与时间使用 `tabular-nums` 防抖动；`立即运行` 加载态复用 `IconButton` 原生 `createMotion` 旋转动效 | 立即切换文案与静态图标，停转 |
 | **3. 选中态切换（Sliding / Selection）**：顶栏 `规则 / 勿扰时段`、来源筛选、规则列表行、触发类型与策略切换 | 整块圆角填充色在 `transition-colors duration-150 motion-reduce:transition-none` 内平滑过渡，行高与对齐轴稳定，禁止使用单侧边条 | `motion-reduce:transition-none` 瞬时切换选中填充 |
 | **4. 内容到达与离场（Arriving & Leaving Content）**：子视图、执行记录、通知交付轻提示 | 管理空间页面由 `ManagementShell` 的隐藏页面容器（`display: none`）保留；空间内子视图由条件渲染与 `Workbench` 的 `indexScrollKey` / `detailScrollKey` 恢复滚动偏移；新执行记录与提示就地更新 | 瞬时呈现 |

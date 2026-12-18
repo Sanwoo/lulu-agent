@@ -66,7 +66,7 @@ export function Workbench({ wide, token, index, detail, active = false, onBack, 
       indexScroll.current?.scrollTo({ y: indexOffsets.current.get(indexKey) ?? 0, animated: false });
     });
     return () => cancelAnimationFrame(frame);
-  }, [indexKey, indexScrollKey]);
+  }, [indexKey, indexScrollKey, wide]);
 
   useEffect(() => {
     if (!detailScrollKey) return;
@@ -74,7 +74,7 @@ export function Workbench({ wide, token, index, detail, active = false, onBack, 
       detailScroll.current?.scrollTo({ y: detailOffsets.current.get(detailKey) ?? 0, animated: false });
     });
     return () => cancelAnimationFrame(frame);
-  }, [detailKey, detailScrollKey]);
+  }, [detailKey, detailScrollKey, wide]);
 
   const assignDetail = useCallback((node: ElementRef<typeof ScrollView> | null) => {
     detailScroll.current = node;
