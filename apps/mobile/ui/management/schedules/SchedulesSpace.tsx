@@ -222,6 +222,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
 
   const rulesIndex = <>
     {autoFollow}
+    <Text style={{ color: muted, fontSize: 13, lineHeight: 18 }}>{t("scheduleNaturalLanguageHint")}</Text>
     {view.rules.length ? <SelectRow token={token} testID="schedule-source-filter" label={t("scheduleSource")}
       value={filterLabel(filter)} selectedId={filter} options={sourceOptions} onSelect={setFilter}
       visible={visible && (wide || !narrowDetail)} /> : null}

@@ -39,6 +39,7 @@ export function SettingsSpace({ token, translate, client, preferences, language,
 }) {
   const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
   const operation = useRef<symbol | undefined>(undefined);
+  const visibleRef = useRef(visible);
   const colorScheme = useColorScheme();
   const currentAppearance = preferences.appearance === "system" ? colorScheme : preferences.appearance;
   const t = createTranslator(translate);
@@ -50,6 +51,7 @@ export function SettingsSpace({ token, translate, client, preferences, language,
   const items = setupItems({ models, voice, home });
 
   useEffect(() => {
+    visibleRef.current = visible;
     if (!visible) setSaveState({ kind: "idle" });
   }, [visible]);
 
@@ -68,7 +70,7 @@ export function SettingsSpace({ token, translate, client, preferences, language,
       () => {
         if (operation.current !== request) return;
         operation.current = undefined;
-        setSaveState({ kind: "saved", key: change.key });
+        if (visibleRef.current) setSaveState({ kind: "saved", key: change.key });
       },
       failure => {
         if (operation.current !== request) return;

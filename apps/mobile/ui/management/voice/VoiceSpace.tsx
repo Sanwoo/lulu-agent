@@ -72,7 +72,7 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
     if (!saved) return;
     const timer = setTimeout(() => setSaved(""), 2500);
     return () => clearTimeout(timer);
-  }, [saved, visible]);
+  }, [failure, saved, visible]);
 
   function updateDraft(patch: { key?: string; endpoint?: string }) {
     setDrafts(previous => ({ ...previous, [provider]: { ...previous[provider], ...patch } }));

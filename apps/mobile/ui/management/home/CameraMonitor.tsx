@@ -106,7 +106,7 @@ export function CameraMonitor({ token, translate, appliance, client, active, aut
       {diagnostic ? <Text selectable accessibilityLiveRegion="polite"
         style={[styles.diagnostic, { color: token("stage-fg"), backgroundColor: token("stage-panel") }]}>{diagnostic}</Text> : null}
       <View style={styles.commands}>
-        {available && powered && !restoring && !authorized ? <Action token={token} label={t("camera_login_required")} onPress={onLogin} /> : null}
+        {available && powered && !restoring && !authorized ? <Action token={token} label={t("homeVideoLogin")} onPress={onLogin} /> : null}
         {available && powered && authorized && (diagnostic || state?.closed || !state?.displayed) ?
           <Action token={token} label={t("cameraReconnect")} onPress={() => setRetry(value => value + 1)} /> : null}
         {stream?.supportsPtz && state?.frames && !state.closed ? directions.map(({ id, key }) => <Action key={id} token={token}

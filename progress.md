@@ -6,7 +6,9 @@
 - [x] 定时：勿扰时段删除增加确认弹窗（与规则删除一致，中英文文案补齐）；规则/时段保存中按钮显示“正在保存…”
 - [x] 可访问性：App 启动失败页 Retry 按钮补充 `accessibilityLabel`
 - [x] 自动化回归：`pnpm typecheck`、`test:ui` 24、`test:business` 248、`test:plugins` 16、`test:face` 9、`check:boundaries`、`swiftc -parse` 通过
-- [ ] iOS 模拟器实跑回归（待验收子 agent）：首页错误胶囊与回复弹窗 Markdown/诊断、设置保存反馈自动收起与语言切换、语音页保存反馈、任务页与交互弹窗（若可构造）、定时勿扰删除确认
+- [x] iOS 模拟器实跑回归（验收子 agent，PASS WITH CAVEATS）：`testHomeInputErrorSubtitleAndLifecycle` 通过，`reply-error` 弹窗显示可理解消息且 `reply-error-diagnostics/reply-error-detail` 保留 `agent.run | ...` 诊断；设置开关“已保存”自动收起实测约 2.5s 且重复切换/语言切换无残留；语音切服务商“已保存”自动收起且隐藏后清空；紧凑 `testCompactSevenManagementSpaces` 通过
+- [x] 根据验收观察补齐边界：Settings 离开隐藏时 pending 完成的 Promise 不再把隐藏页置回 saved（`visibleRef`）；VoiceSpace 隐藏时后到的局部失败也会清空（effect 增加 `failure` 依赖）；回复弹窗失败视图让位于 `voiceReply`；摄像头未登录按钮改显式“登录小米视频”；定时规则索引增加“也可以直接对 Lulu 说：每天早上 8 点提醒我”的自然语言提示
+- [ ] 未实跑（记录）：正常 Markdown 回复弹窗（无可用模型）、TaskInteraction 占位/处理中、任务错误态、勿扰删除确认、启动失败页、Android、真实凭据链路；最终边界修补仅通过 typecheck/单测/边界检查（未重新跑模拟器）
 
 # 设置体验优化
 

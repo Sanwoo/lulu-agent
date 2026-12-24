@@ -75,7 +75,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
   const { live, guideWillRender, voiceReply } = resolveHomeVoiceGuide({
     voice, wakeGuideDismissed, compose, hideDock, error, taskResponse, translate,
   });
-  const failureView = failure ?? (task.failure ? presentFailure(task.failure, translate) : undefined);
+  const failureView = failure ?? (!voiceReply && task.failure ? presentFailure(task.failure, translate) : undefined);
   const t = createTranslator(translate);
   const response = error || voiceReply || taskResponse;
   const runningRequest = task.pending ? task.requestId : undefined;
