@@ -42,12 +42,14 @@ interface ConversationProps {
   resetComposeDraft: boolean;
   onExitStage?: () => void;
   stageControlsWidth?: number;
+  modelsConfigured: boolean;
   openSettings: () => void;
   openVoice: () => void;
+  configureModel: () => void;
 }
 
 export function HomeConversation({ client, task, voice, wakeGuideDismissed, scheduledInteractions, insets, width, motion, token, labels, language, translate,
-  visible, hideDock, tasks, composeRequest, resetComposeDraft, onExitStage, stageControlsWidth, openSettings, openVoice }: ConversationProps) {
+  visible, hideDock, tasks, composeRequest, resetComposeDraft, onExitStage, stageControlsWidth, modelsConfigured, openSettings, openVoice, configureModel }: ConversationProps) {
   const [compose, setCompose] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [draft, setDraft] = useState("");
@@ -193,6 +195,9 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
       </View>
     </Pressable>
   ) : null;
+  const modelSetup = !modelsConfigured && Boolean(error || task.failure) && !hideDock && (!compactCompose || compactReply)
+    ? <StageButton testID="configure-model" token={token} primary label={translate(formatMessage("configureModel"))} action={configureModel} />
+    : null;
 
   return (
     <>
@@ -238,7 +243,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
           ) : <View pointerEvents="none" style={styles.spacer} />}
 
           <View pointerEvents="box-none" style={windowHome ? styles.windowBody : styles.stageDock}>
-            {!windowHome ? replyCapsule : null}
+            {!windowHome ? <View style={styles.modelSetupRow}>{replyCapsule}{modelSetup}</View> : null}
             {!windowHome && wakeGuide ? (
               <Pressable testID="wake-guide" accessibilityRole="button" onPress={wakeGuide.onPress}
                 style={({ pressed }) => [styles.wakeGuide, pressed && styles.pressed]}
@@ -291,7 +296,9 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
                 <View pointerEvents="box-none" style={[styles.windowBottom, { paddingBottom: insets.bottom,
                   paddingLeft: Math.max(0, insets.left - CONTENT_INSET),
                   paddingRight: Math.max(0, insets.right - CONTENT_INSET) }]}>
-                  {replyCapsule ? <View style={{ paddingHorizontal: CONTENT_INSET }}>{replyCapsule}</View> : null}
+                  {replyCapsule || modelSetup ? <View style={{ paddingHorizontal: CONTENT_INSET, gap: 8 }}>
+                    {replyCapsule}{modelSetup}
+                  </View> : null}
                   <Dock
                     compose={compose} draft={draft} runningTask={runningTask} pending={task.pending}
                     live={live} speaking={voice?.state.phase === "speaking"} hasVoice={Boolean(voice)} token={token} labels={labels}

@@ -1,10 +1,16 @@
-import { useEffect, useState, type RefObject } from "react";
-import { Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 import type { AppPreferences, PreferenceUpdate } from "../../../shared/preferences";
-import { describeHostError, type BusinessClient } from "../../client";
-import { IndexCaption, NavRow, PageHeader, Section, SelectRow, Workbench, type SpaceTheme } from "../controls";
+import type { StartupSnapshot } from "../../../shared/protocol";
+import { presentFailure, type FailurePresentation, type BusinessClient } from "../../client";
+import {
+  FeedbackLine, NavRow, PageHeader, Section, SelectRow, Toggle, type SpaceTheme,
+} from "../controls";
 import { createTranslator, formatMessage, type MessageKey, type AppLocale } from "../../../shared/i18n/messages";
 import { RADIUS } from "../../radius";
+import type { ManagementSpace } from "../spaces";
+import { GitHubCredentialSection } from "./GitHubCredentialSection";
+import { setupItems, type SetupItem } from "./settings-status";
 
 const appearance = ["system", "light", "dark"] as const;
 const languages = ["system", "zh-CN", "en-US"] as const;
@@ -14,15 +20,20 @@ const approvals: ReadonlyArray<{ id: AppPreferences["taskApprovalMode"]; title: 
   { id: "yolo", title: "taskApprovalYolo", detail: "taskApprovalYoloDescription" },
 ] as const;
 
-type SettingsSection = "appearance" | "language" | "approval";
+type SaveState =
+  | { kind: "idle" }
+  | { kind: "pending"; key: keyof AppPreferences }
+  | { kind: "saved"; key: keyof AppPreferences }
+  | { kind: "failed"; failure: FailurePresentation };
 
-export function SettingsSpace({ token, translate, client, preferences, language, wide, visible, nestedBackRef }: SpaceTheme & {
-  client: BusinessClient; preferences: AppPreferences; language: AppLocale; wide: boolean; visible: boolean;
-  nestedBackRef: RefObject<(() => void) | undefined>;
+export function SettingsSpace({ token, translate, client, preferences, language, visible, schedule, models, voice, home, onOpenSpace }: SpaceTheme & {
+  client: BusinessClient; preferences: AppPreferences; language: AppLocale; visible: boolean;
+  schedule: StartupSnapshot["schedule"]; models: StartupSnapshot["models"];
+  voice: StartupSnapshot["voice"]; home: StartupSnapshot["home"];
+  onOpenSpace: (space: ManagementSpace) => void;
 }) {
-  const [section, setSection] = useState<SettingsSection>("appearance");
-  const [drill, setDrill] = useState(false);
-  const [error, setError] = useState("");
+  const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
+  const operation = useRef<symbol | undefined>(undefined);
   const colorScheme = useColorScheme();
   const currentAppearance = preferences.appearance === "system" ? colorScheme : preferences.appearance;
   const t = createTranslator(translate);
@@ -31,30 +42,44 @@ export function SettingsSpace({ token, translate, client, preferences, language,
   const active = (value: string) => translate(formatMessage("currentlyActive", { value }));
   const foreground = token("foreground");
   const muted = token("muted-foreground");
-  const narrowDetail = !wide && drill;
-  const showDetail = wide || drill;
-  const sectionTitles: Record<SettingsSection, string> = {
-    appearance: t("appearance"), language: t("language"), approval: t("taskApprovalMode"),
-  };
-  const approvalTitle = t(approvals.find(item => item.id === preferences.taskApprovalMode)?.title ?? approvals[0].title);
+  const items = setupItems({ models, voice, home });
+  const feedbackLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
 
   function update(change: PreferenceUpdate) {
-    setError("");
-    void client.updatePreference(change).catch(failure => setError(describeHostError(failure)));
+    if (operation.current) return;
+    const request = Symbol();
+    operation.current = request;
+    setSaveState({ kind: "pending", key: change.key });
+    void Promise.resolve(client.updatePreference(change)).then(
+      () => {
+        if (operation.current !== request) return;
+        operation.current = undefined;
+        setSaveState({ kind: "saved", key: change.key });
+      },
+      failure => {
+        if (operation.current !== request) return;
+        operation.current = undefined;
+        setSaveState({ kind: "failed", failure: presentFailure(failure, translate) });
+      },
+    );
   }
 
-  function openSection(next: SettingsSection) {
-    setError("");
-    setSection(next);
-    if (!wide) setDrill(true);
+  function statusMeta(item: SetupItem): string {
+    if (item.state === "ready") {
+      return item.id === "models" && models.active
+        ? `${t("setupReady")} · ${models.active.modelId}` : t("setupReady");
+    }
+    if (item.state === "needs_setup") return t("setupNeedsSetup");
+    if (item.state === "optional") return t("setupOptional");
+    if (item.state === "attention") return t("setupAttention");
+    return t("setupUnavailable");
   }
 
-  useEffect(() => {
-    if (!visible || wide || !drill) return;
-    const back = () => { setError(""); setDrill(false); };
-    nestedBackRef.current = back;
-    return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
-  }, [drill, nestedBackRef, visible, wide]);
+  function statusTitle(item: SetupItem): string {
+    if (item.id === "models") return t("setupChatModel");
+    if (item.id === "voice") return t("liveVoice");
+    return t("homeConnection");
+  }
 
   function radioDot(selected: boolean) {
     return <View style={[styles.radio, { borderColor: selected ? token("accent-warm") : token("muted-foreground") }]}>
@@ -62,11 +87,19 @@ export function SettingsSpace({ token, translate, client, preferences, language,
     </View>;
   }
 
-  // 任务审批三项的差异全在说明里，必须并排比较，所以继续用带描述的单选列表；
-  // 外观与语言只关心当前值，各占一行 Select。
+  const feedback = saveState.kind === "failed"
+    ? <FeedbackLine token={token} tone="error" message={saveState.failure.message}
+      diagnostic={saveState.failure.diagnostic} testID="settings-feedback" labels={feedbackLabels} />
+    : saveState.kind === "saved"
+      ? <FeedbackLine token={token} tone="success" message={t("settingsSaved")} testID="settings-feedback" />
+      : saveState.kind === "pending"
+        ? <FeedbackLine token={token} tone="info" message={t("saving")} testID="settings-feedback" />
+        : null;
+
   const approvalOptions = approvals.map(({ id, title, detail }) => {
     const selected = preferences.taskApprovalMode === id;
     return <Pressable key={id} testID={`task-approval-${id}`} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+      disabled={saveState.kind === "pending"}
       onPress={() => update({ key: "taskApprovalMode", value: id })}
       style={[styles.option, { backgroundColor: token(selected ? "secondary" : "transparent") }]}>
       <View style={styles.optionText}>
@@ -77,61 +110,78 @@ export function SettingsSpace({ token, translate, client, preferences, language,
     </Pressable>;
   });
 
-  const appearanceContent = <Section token={token} title={narrowDetail ? undefined : t("appearance")}>
-    <SelectRow token={token} testID="settings-appearance-select" label={t("appearance")} selectedId={preferences.appearance}
-      visible={visible && showDetail}
-      value={appearanceLabels[appearance.indexOf(preferences.appearance)]}
-      options={appearance.map((id, index) => ({ id, label: appearanceLabels[index], testID: `appearance-${id}` }))}
-      onSelect={value => update({ key: "appearance", value })} />
-    {preferences.appearance === "system"
-      ? <Text style={[styles.description, { color: muted }]}>{active(appearanceLabels[currentAppearance === "dark" ? 2 : 1])}</Text> : null}
-    <Text style={[styles.description, { color: muted }]}>{t("appearanceDescription")}</Text>
-  </Section>;
-
-  const languageContent = <Section token={token} title={narrowDetail ? undefined : t("language")}>
-    <SelectRow token={token} testID="settings-language-select" label={t("language")} selectedId={preferences.language}
-      visible={visible && showDetail}
-      value={languageLabels[languages.indexOf(preferences.language)]}
-      options={languages.map((id, index) => ({ id, label: languageLabels[index], testID: `language-${id}` }))}
-      onSelect={value => update({ key: "language", value })} />
-    {preferences.language === "system"
-      ? <Text style={[styles.description, { color: muted }]}>{active(languageLabels[language === "en-US" ? 2 : 1])}</Text> : null}
-    <Text style={[styles.description, { color: muted }]}>{t("languageDescription")}</Text>
-  </Section>;
-
-  const approvalContent = <Section token={token} title={narrowDetail ? undefined : t("taskApprovalMode")}
-    description={t("taskApprovalModeDescription")}>
-    {approvalOptions}
-  </Section>;
-
-  const index = <>
-    <IndexCaption token={token}>{t("settingsSections")}</IndexCaption>
-    <View style={styles.nav}>
-      <NavRow token={token} testID="settings-appearance" title={t("appearance")}
-        meta={appearanceLabels[appearance.indexOf(preferences.appearance)]}
-        selected={section === "appearance"} onPress={() => openSection("appearance")} />
-      <NavRow token={token} testID="settings-language" title={t("language")}
-        meta={languageLabels[languages.indexOf(preferences.language)]}
-        selected={section === "language"} onPress={() => openSection("language")} />
-      <NavRow token={token} testID="settings-task-approval" title={t("taskApprovalMode")} meta={approvalTitle}
-        selected={section === "approval"} onPress={() => openSection("approval")} />
-    </View>
-  </>;
-
   return <View style={styles.space}>
-    {narrowDetail ? null : <PageHeader title={translate(formatMessage("settings"))} meta="Settings" token={token} />}
-    {error ? <Text selectable testID="preference-error" accessibilityLiveRegion="polite" style={{ color: foreground }}>{error}</Text> : null}
-    <Workbench wide={wide} token={token} active={narrowDetail}
-      indexScrollKey="settings-index" detailScrollKey={section}
-      onBack={() => { setError(""); setDrill(false); }}
-      backLabel={t("settings")} drillTitle={sectionTitles[section]}
-      index={index} detail={section === "appearance" ? appearanceContent : section === "language" ? languageContent : approvalContent} />
+    <PageHeader title={translate(formatMessage("settings"))} meta="Settings" token={token} />
+    {feedback}
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <View style={styles.measure}>
+        <Section token={token} title={t("settingsConfigStatus")} description={t("settingsConfigIntro")}>
+          <View style={styles.nav}>
+            {items.map(item => <NavRow key={item.id} token={token} testID={`settings-status-${item.id}`}
+              title={statusTitle(item)} meta={statusMeta(item)} onPress={() => onOpenSpace(item.target)} />)}
+          </View>
+        </Section>
+
+        <Section token={token} divider title={t("settingsGeneral")}>
+          <View testID="settings-appearance">
+            <SelectRow token={token} testID="settings-appearance-select" label={t("appearance")} selectedId={preferences.appearance}
+              visible={visible} value={appearanceLabels[appearance.indexOf(preferences.appearance)]}
+              options={appearance.map((id, index) => ({ id, label: appearanceLabels[index], testID: `appearance-${id}` }))}
+              disabled={saveState.kind === "pending"}
+              onSelect={value => update({ key: "appearance", value })} />
+            {preferences.appearance === "system"
+              ? <Text style={[styles.description, { color: muted }]}>{active(appearanceLabels[currentAppearance === "dark" ? 2 : 1])}</Text> : null}
+            <Text style={[styles.description, { color: muted }]}>{t("appearanceDescription")}</Text>
+          </View>
+          <View testID="settings-language">
+            <SelectRow token={token} testID="settings-language-select" label={t("language")} selectedId={preferences.language}
+              visible={visible} value={languageLabels[languages.indexOf(preferences.language)]}
+              options={languages.map((id, index) => ({ id, label: languageLabels[index], testID: `language-${id}` }))}
+              disabled={saveState.kind === "pending"}
+              onSelect={value => update({ key: "language", value })} />
+            {preferences.language === "system"
+              ? <Text style={[styles.description, { color: muted }]}>{active(languageLabels[language === "en-US" ? 2 : 1])}</Text> : null}
+            <Text style={[styles.description, { color: muted }]}>{t("languageDescription")}</Text>
+          </View>
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={[styles.optionTitle, { color: foreground }]}>{t("settingsShowWakeGuide")}</Text>
+              <Text style={[styles.description, { color: muted }]}>{t("settingsShowWakeGuideDescription")}</Text>
+            </View>
+            <Toggle token={token} testID="settings-show-wake-guide" accessibilityLabel={t("settingsShowWakeGuide")}
+              value={!preferences.wakeGuideDismissed} disabled={saveState.kind === "pending"}
+              onValueChange={show => update({ key: "wakeGuideDismissed", value: !show })} />
+          </View>
+        </Section>
+
+        <View testID="settings-task-approval">
+          <Section token={token} divider title={t("taskApprovalMode")} description={t("taskApprovalModeDescription")}>
+            {approvalOptions}
+          </Section>
+        </View>
+
+        <Section token={token} divider title={t("settingsConnections")}>
+          <GitHubCredentialSection token={token} translate={translate} client={client} schedule={schedule} />
+        </Section>
+
+        <Section token={token} divider title={t("settingsAdvanced")}>
+          <NavRow token={token} testID="settings-plugins" title={t("settingsFeatures")}
+            meta={translate(formatMessage("plugins"))} onPress={() => onOpenSpace("plugins")} />
+        </Section>
+      </View>
+    </ScrollView>
   </View>;
 }
 
 const styles = StyleSheet.create({
   space: { flex: 1, gap: 12 },
+  scroll: { flex: 1, minHeight: 0 },
+  scrollContent: { alignItems: "center", paddingBottom: 12 },
+  measure: { width: "100%", maxWidth: 560, gap: 12 },
   nav: { gap: 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rowText: { flex: 1, gap: 4 },
   description: { fontSize: 13, lineHeight: 18 },
   option: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, borderRadius: RADIUS.control, paddingHorizontal: 12, paddingVertical: 8 },
   optionText: { flex: 1, gap: 4 },

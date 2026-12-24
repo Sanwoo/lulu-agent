@@ -17,8 +17,8 @@ import { VoiceSpace } from "./voice/VoiceSpace";
 import { RADIUS } from "../radius";
 import { formatMessage } from "../../shared/i18n/messages";
 
-const MANAGEMENT_SPACES = ["models", "tasks", "voice", "settings", "schedules", "home", "plugins"] as const;
-export type ManagementSpace = (typeof MANAGEMENT_SPACES)[number];
+import { MANAGEMENT_SPACES, type ManagementSpace } from "./spaces";
+export type { ManagementSpace } from "./spaces";
 
 /**
  * 页面一旦被访问过就常驻挂载，只靠 `display` 隐藏，避免切走时丢掉滚动位置与表单状态。
@@ -160,7 +160,9 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
               view={snapshot.schedule} focus={focusSchedule} onFormOpenChange={setSchedulesFormOpen} />
           </Page> : null}
           {spaceVisible("settings") || visited.settings ? <Page visible={spaceVisible("settings")}>
-            <SettingsSpace {...{ token, labels, translate, wide, client, language, nestedBackRef }} preferences={snapshot.preferences} visible={spaceVisible("settings")} />
+            <SettingsSpace {...{ token, labels, translate, client }} preferences={snapshot.preferences} language={language}
+              visible={spaceVisible("settings")} schedule={snapshot.schedule} models={snapshot.models} voice={snapshot.voice}
+              home={snapshot.home} onOpenSpace={openSpace} />
           </Page> : null}
           {spaceVisible("home") || visited.home ? <Page visible={spaceVisible("home")}>
             <HomeSpace {...{ token, labels, translate, wide, client, active, language, nestedBackRef, notice }} visible={spaceVisible("home")} view={snapshot.home} />

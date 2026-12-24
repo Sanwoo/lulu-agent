@@ -28,6 +28,7 @@ import { StageBackdrop, StageFace } from "./face/RobotFace";
 import { DOCK_HEIGHT } from "./stage/window-layout";
 import { HomeConversation } from "./home/HomeConversation";
 import { ManagementShell, type ManagementSpace } from "./management/ManagementShell";
+import { modelConfigured } from "./management/settings/settings-status";
 import { voiceIsLive, voiceStatus } from "./voice-status";
 import { getPluginStageAdapter } from "./stage/plugin-stage-adapters";
 import { PluginStageShell } from "./stage/PluginStageShell";
@@ -296,7 +297,9 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
             openVoice={() => navigate("enter_voice", { manage: true, space: "voice" })}
             visible={!manage} hideDock={Boolean(readyStage?.presentation.hostChrome.hideDefaultDock)} composeRequest={composeRequest} resetComposeDraft={resetComposeDraft}
             onExitStage={homeStage ? undefined : exitStage} stageControlsWidth={readyStageOwner ? stageControlsWidth : undefined}
-            openSettings={() => navigate("enter_management", { manage: true, space: "settings" })} />
+            modelsConfigured={modelConfigured(state.snapshot.models)}
+            openSettings={() => navigate("enter_management", { manage: true, space: "settings" })}
+            configureModel={() => navigate("enter_management", { manage: true, space: "models" })} />
           {notice ? <View testID="app-notice" pointerEvents="none" style={[styles.notice, { top: insets.top + 10, backgroundColor: resolveToken("glass-bg") }]}>
             <Text accessibilityLiveRegion="polite" style={{ color: resolveToken("stage-fg") }}>{translate(notice)}</Text>
           </View> : null}

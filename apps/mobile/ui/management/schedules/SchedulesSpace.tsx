@@ -76,8 +76,6 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   const [formSerial, setFormSerial] = useState(0);
   const [runs, setRuns] = useState<ScheduleView["recentRuns"]>([]);
   const [error, setError] = useState("");
-  const [tokenDraft, setTokenDraft] = useState("");
-  const [verification, setVerification] = useState("");
   const [running, setRunning] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(Infinity);
@@ -288,7 +286,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
         selected={selectedQuietId === window.id}
         onPress={() => { setError(""); setEditQuiet(undefined); setSelection(window.id); }} />)}
     </View> : label(t("quietWindowsEmpty"))}
-    {!wide ? <NavRow token={token} testID="quiet-system-row" title={t("scheduleNotificationPermission")} meta={t("githubPatTitle")}
+    {!wide ? <NavRow token={token} testID="quiet-system-row" title={t("scheduleNotificationPermission")} meta={t(permissionKey)}
       selected={quietSystem} onPress={() => { setError(""); setEditQuiet(undefined); setSelection("system"); }} /> : null}
   </>;
 
@@ -344,28 +342,6 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
         {label(t("scheduleExactAlarmDegradedDesc", { reason: view.alarm.reason }))}
         <Action token={token} label={t("scheduleOpenSystemSettings")} onPress={() => void perform({ type: "exactAlarm" })} />
       </> : null}
-    </Section>
-    <Section token={token} divider title={t("githubPatTitle")}>
-      {label(view.github.configured ? t("githubPatConfigured", { hint: view.github.tokenHint ?? "" }) : t("githubPatUnconfigured"))}
-      <Field testID="schedule-github-token" token={token} label={t("githubPatTitle")} placeholder={t("githubPatPlaceholder")}
-        secureTextEntry value={tokenDraft} onChangeText={setTokenDraft} />
-      <View style={styles.actions}>
-        <Action token={token} disabled={!tokenDraft.trim()} label={t("githubPatSave")}
-          onPress={() => void perform({ type: "github.save", value: tokenDraft }).then(done => { if (done) setTokenDraft(""); })} />
-        <Action token={token} disabled={!view.github.configured} label={t("githubPatVerify")} onPress={() => {
-          setVerification(t("githubPatVerifying"));
-          void client.verifyGitHubCredential().then(receipt => {
-            if (receipt.failure) {
-              const { stage, code, reason } = receipt.failure;
-              setVerification(`${stage}${code === undefined ? "" : ` (${code})`} · ${reason}`);
-            } else if (receipt.valid) {
-              setVerification(t("githubPatVerifyOk", { remaining: receipt.rateLimit?.remaining ?? "—", limit: receipt.rateLimit?.limit ?? "—" }));
-            }
-          }, failure => setVerification(describeHostError(failure)));
-        }} />
-        {view.github.configured ? <Action token={token} label={t("githubPatClear")} onPress={() => void perform({ type: "github.clear" })} /> : null}
-      </View>
-      {verification ? label(verification) : null}
     </Section>
   </>;
 

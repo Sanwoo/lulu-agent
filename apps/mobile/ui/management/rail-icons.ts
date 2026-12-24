@@ -9,7 +9,7 @@
  * 对应关系写在 `RAIL_ICONS` 里，`ManagementShell` 按 space 取用。
  */
 
-import type { ManagementSpace } from "./ManagementShell";
+import type { ManagementSpace } from "./spaces";
 
 export const RAIL_ICON_PATHS: Record<ManagementSpace, string[]> = {
   // 模型：四宫格，代表可选的服务商集合。

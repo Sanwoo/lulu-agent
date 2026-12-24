@@ -40,6 +40,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 12 },
   compactReply: { minHeight: 44, paddingVertical: 4 },
   subtitleBody: { flex: 1, gap: 2 },
+  modelSetupRow: { alignItems: "center", gap: 8, width: "100%" },
   subtitleText: { ...TEXT.body },
   wave: { flexDirection: "row", gap: 2, alignItems: "center" },
   waveBar: { width: 4, borderRadius: RADIUS.pill },

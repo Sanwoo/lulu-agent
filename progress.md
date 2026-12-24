@@ -1,3 +1,13 @@
+# 设置体验优化
+
+- [x] Phase 0：基线检查（`pnpm typecheck`、现有验收 testID 盘点）与进度拆分
+- [ ] Phase 0：`pnpm --filter @lulu/mobile test:ui` 基线（已新增并运行 18 项）与最终全量回归
+- [x] Phase 1（P0）：配置状态模块 `settings-status.ts`（纯函数 + 单测）、设置总览单页（无二级钻取）、首页模型缺失引导 CTA、GitHub 令牌迁移到设置并修复勿扰权限行 meta
+  - [x] 执行 `pnpm --filter @lulu/mobile test:ui`（18 通过）与 `pnpm typecheck`（通过）
+  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）
+- [ ] Phase 2（P1）：统一失败/成功反馈、模型页降噪、语音页降噪
+- [ ] Phase 3（P2）：插件/家居/定时普通用户化、系统权限与侧栏标签、文档与验收
+
 # 管理界面统一布局重构
 
 - [x] 设计图与规范：`docs/plans/2026-12-17-management-layout-redesign.html`（七页面 + 窄屏回退，深浅主题预览）

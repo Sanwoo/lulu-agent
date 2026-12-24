@@ -290,6 +290,30 @@ export function SelectRow<T extends string>({ label, value, selectedId, options,
   );
 }
 
+/**
+ * 配置类操作的统一反馈行：默认只展示可行动的说明；原始失败阶段与错误码
+ * 收在可展开的诊断区里，仍可完整查看，不会吞没底层错误。
+ */
+export function FeedbackLine({ token, tone = "info", message, diagnostic, testID, labels }: {
+  token: TokenResolver; tone?: "error" | "success" | "info"; message: string; diagnostic?: string;
+  testID?: string; labels?: { show: string; hide: string };
+}) {
+  const [open, setOpen] = useState(false);
+  const expandable = Boolean(diagnostic && diagnostic !== message && labels);
+  const color = token(tone === "error" ? "destructive" : "foreground");
+  return <View style={styles.feedback}>
+    <Text testID={testID} selectable accessibilityLiveRegion="polite" style={[styles.feedbackMessage, { color }]}>{message}</Text>
+    {expandable ? <Pressable testID={testID ? `${testID}-diagnostics` : undefined} accessibilityRole="button"
+      accessibilityState={{ expanded: open }} accessibilityLabel={open ? labels!.hide : labels!.show}
+      onPress={() => setOpen(value => !value)} hitSlop={4}
+      style={({ pressed }) => [styles.feedbackToggle, { opacity: pressed ? 0.74 : 1 }]}>
+      <Text style={{ color: token("muted-foreground"), fontSize: 12, fontWeight: "500" }}>{open ? labels!.hide : labels!.show}</Text>
+    </Pressable> : null}
+    {expandable && open ? <Text testID={testID ? `${testID}-detail` : undefined} selectable
+      style={[styles.feedbackDetail, { color: token("muted-foreground") }]}>{diagnostic}</Text> : null}
+  </View>;
+}
+
 const styles = StyleSheet.create({
   pageHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 40 },
   pageHeaderTitle: { flexDirection: "row", alignItems: "baseline", gap: 12, flexShrink: 1, minWidth: 0 },
@@ -327,6 +351,10 @@ const styles = StyleSheet.create({
   action: { alignSelf: "flex-start", minHeight: 44, borderRadius: RADIUS.control, borderWidth: 1, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
   compactAction: { paddingHorizontal: 4, minWidth: 44 },
   field: { gap: 2 },
+  feedback: { gap: 4, alignItems: "flex-start" },
+  feedbackMessage: { fontSize: 13, lineHeight: 18 },
+  feedbackToggle: { minHeight: 36, justifyContent: "center" },
+  feedbackDetail: { fontSize: 12, lineHeight: 17 },
   fieldLabel: { fontSize: 12, letterSpacing: 0 },
   input: { minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 0, paddingVertical: 8, fontSize: 15 },
   multiline: { minHeight: 88, paddingTop: 8, textAlignVertical: "top" },
