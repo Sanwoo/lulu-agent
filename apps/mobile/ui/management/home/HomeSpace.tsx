@@ -78,7 +78,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
       void client.homeRefresh().catch(failure => setFailure(presentFailure(failure, translate)));
     }, 15_000);
     return () => clearInterval(timer);
-  }, [client, view.signingIn, visible]);
+  }, [client, translate, view.signingIn, visible]);
 
   useEffect(() => {
     if (visible) return;
@@ -176,14 +176,14 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
         const { status, reason_code, diagnostics } = result.receipt;
         const receipt = [result.simulation && labels.offlineDemo, status, reason_code && translate(reason_code)]
           .filter(Boolean).join(" · ");
-        const diagnostic = diagnostics ? JSON.stringify(diagnostics) : undefined;
+        const diagnostic = JSON.stringify({ status, reasonCode: reason_code ?? null, diagnostics: diagnostics ?? null });
         showReceipt(applianceId, receipt, diagnostic);
         if (status === "unknown" || status === "failed" || status === "rejected") {
-          setFailure({ message: receipt, diagnostic: diagnostic ?? receipt });
+          setFailure({ message: receipt, diagnostic });
         }
         if (showing.current) {
-          if (reason_code === "action_accepted_no_state_criterion") notice(local("动作已发送", "Action sent"));
-          else if (reason_code === "action_accepted_state_unverified") notice(local("命令已发送，等待设备状态同步", "Command sent. Waiting for device status"));
+          if (reason_code === "action_accepted_no_state_criterion") notice(t("homeActionSent"));
+          else if (reason_code === "action_accepted_state_unverified") notice(t("homeCommandWaitingState"));
         }
       }
     }
@@ -252,7 +252,6 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
 
   function note(text: string) { return <Text style={{ color: muted }} selectable>{text}</Text>; }
   const displayFailure = failure ?? (view.failure ? presentFailure(view.failure, translate) : undefined);
-  const local = (zh: string, en: string) => language === "zh-CN" ? zh : en;
 
   function startVideo() {
     switchTab("services");
@@ -352,9 +351,9 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
       onPress={() => void perform({ type: "layout", id: selected.id, patch: { span } })} />)}</View> : null}
     {room ? <>
       <View style={styles.actions}>
-        <Action token={token} label={local("本房间全部开启", "Turn on room devices")} disabled={busy || !room.roomPowerEntities.turnOnIds.length}
+        <Action token={token} label={t("homeRoomTurnOnAll")} disabled={busy || !room.roomPowerEntities.turnOnIds.length}
           onPress={() => void perform({ type: "room.power", roomId: room.id, on: true }, room.id)} />
-        <Action token={token} label={local("本房间全部关闭", "Turn off room devices")} disabled={busy || !room.roomPowerEntities.turnOffIds.length}
+        <Action token={token} label={t("homeRoomTurnOffAll")} disabled={busy || !room.roomPowerEntities.turnOffIds.length}
           onPress={() => void perform({ type: "room.power", roomId: room.id, on: false }, room.id)} />
       </View>
       {receipts[room.id] ? <FeedbackLine token={token} tone="info" message={receipts[room.id].text}
@@ -413,7 +412,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
           {editing && room && highlighted ? <TileResizeHandles token={token} busy={busy} columnWidth={columnWidth}
             id={appliance.id} name={appliance.displayName || appliance.name}
             savedSpan={appliances.find(item => item.id === appliance.id)!.span}
-            labels={language === "zh-CN" ? ["调整宽度", "调整高度", "调整大小"] : ["Adjust width", "Adjust height", "Resize"]}
+            labels={[t("homeResizeWidth"), t("homeResizeHeight"), t("homeResizeSize")]}
             preview={span => setSpanPreview(span && { id: appliance.id, span })}
             commit={span => {
               void perform({ type: "layout", id: appliance.id, patch: { span } }).then(() => setSpanPreview(undefined));

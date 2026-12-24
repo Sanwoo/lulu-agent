@@ -92,7 +92,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
       if (active) setError(presentFailure(failure, translate));
     });
     return () => { active = false; };
-  }, [client, visible, selectedId, view.recentRuns]);
+  }, [client, translate, visible, selectedId, view.recentRuns]);
   useEffect(() => {
     setQuietNow(view.isQuietNow);
     if (!visible || tab !== "quiet") return;
@@ -106,7 +106,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
     }
     update();
     return () => { current = false; clearTimeout(timer); };
-  }, [client, tab, view.isQuietNow, visible]);
+  }, [client, tab, translate, view.isQuietNow, visible]);
 
   async function perform(input: ScheduleControl) {
     setError(undefined);
@@ -299,7 +299,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   </> : label(t("scheduleSelectRuleHint"));
 
   const systemSections = <SystemPermissionsSection token={token} translate={translate} client={client} schedule={view}
-    title={t("scheduleNotificationPermission")} divider={Boolean(selectedQuiet)} />;
+    title={t("scheduleNotificationPermission")} divider={Boolean(selectedQuiet)} errorTestID="schedule-error" />;
 
   const quietDetail = editQuiet ? (
     <QuietForm key={editQuiet.id ?? "create"} draft={editQuiet} change={setEditQuiet} save={draft => void saveQuiet(draft)} cancel={() => setEditQuiet(undefined)}
@@ -392,9 +392,9 @@ function RuleForm({ token, t, translate, draft, change, save, cancel, previewSch
     {preview.length ? <Text testID="schedule-trigger-preview" selectable style={[{ color: token("muted-foreground") }, TABULAR_NUMBERS]}>{preview.join("\n")}</Text> : null}
     {previewError ? <FeedbackLine token={token} tone="error" message={previewError.message} diagnostic={previewError.diagnostic}
       testID="schedule-preview-error" labels={failureLabels} /> : null}
-    <View style={styles.actions}><Action token={token} testID="schedule-advanced-toggle"
+    {mode.lockedOpen ? null : <View style={styles.actions}><Action token={token} testID="schedule-advanced-toggle"
       label={mode.showAdvanced ? t("hideAdvanced") : t("advancedSettings")} selected={mode.showAdvanced}
-      disabled={mode.lockedOpen} onPress={() => setAdvanced(value => !value)} /></View>
+      onPress={() => setAdvanced(value => !value)} /></View>}
     {mode.showPolicy ? <>
       <View style={styles.actions}>{([ ["check_only","schedulePolicyCheckOnly"], ["authorized_action","schedulePolicyAuthorizedAction"] ] as const).map(([policy,key]) =>
         <Action key={policy} token={token} testID={`schedule-policy-${policy}`} label={t(key)} selected={draft.policy === policy}
@@ -409,7 +409,7 @@ function RuleForm({ token, t, translate, draft, change, save, cancel, previewSch
 function QuietForm({ token, t, draft, change, save, cancel, saving, showTitle }: FormTheme & {
   draft: QuietDraft; change: (draft: QuietDraft) => void; save: (draft: QuietDraft) => void; cancel: () => void;
 }) {
-  const everyDay = draft.days.length === 7;
+  const everyDay = draft.days.length === 0 || draft.days.length === 7;
   const weekdays = draft.days.length === 5 && [1, 2, 3, 4, 5].every(day => draft.days.includes(day));
   const weekend = draft.days.length === 2 && draft.days.includes(0) && draft.days.includes(6);
   return <>

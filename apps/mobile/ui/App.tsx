@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -154,7 +154,7 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
   const locale = english ? "en-US" : "zh-CN";
   const labels = english ? en : zh;
   const messages = english ? runtimeEn : runtimeZh;
-  const translate = createUiTranslator(locale);
+  const translate = useMemo(() => createUiTranslator(locale), [locale]);
 
   const client = state.phase === "ready" ? state.client : undefined;
   const voiceSpace = manage ? space === "voice" ? "voice" : "other" : "face";

@@ -89,8 +89,10 @@ export function SettingsSpace({ token, translate, client, preferences, language,
   }
 
   const feedback = saveState.kind === "failed"
-    ? <FeedbackLine token={token} tone="error" message={saveState.failure.message}
-      diagnostic={saveState.failure.diagnostic} testID="settings-feedback" labels={feedbackLabels} />
+    ? <View testID="preference-error">
+      <FeedbackLine token={token} tone="error" message={saveState.failure.message}
+        diagnostic={saveState.failure.diagnostic} testID="settings-feedback" labels={feedbackLabels} />
+    </View>
     : saveState.kind === "saved"
       ? <FeedbackLine token={token} tone="success" message={t("settingsSaved")} testID="settings-feedback" />
       : saveState.kind === "pending"
@@ -120,7 +122,8 @@ export function SettingsSpace({ token, translate, client, preferences, language,
         <Section token={token} title={t("settingsConfigStatus")} description={t("settingsConfigIntro")}>
           <View style={styles.nav}>
             {items.map(item => <NavRow key={item.id} token={token} testID={`settings-status-${item.id}`}
-              title={statusTitle(item)} meta={statusMeta(item)} onPress={() => onOpenSpace(item.target)} />)}
+              title={statusTitle(item)} meta={statusMeta(item)} disabled={item.state === "unavailable"}
+              onPress={() => { if (item.state !== "unavailable") onOpenSpace(item.target); }} />)}
           </View>
         </Section>
 
@@ -156,13 +159,15 @@ export function SettingsSpace({ token, translate, client, preferences, language,
           </View>
         </Section>
 
-        <View testID="settings-task-approval">
-          <Section token={token} divider title={t("taskApprovalMode")} description={t("taskApprovalModeDescription")}>
+        <Section token={token} divider title={t("settingsAutomation")}>
+          <View testID="settings-task-approval" style={styles.subGroup}>
+            <Text style={[styles.optionTitle, { color: foreground }]}>{t("taskApprovalMode")}</Text>
+            <Text style={[styles.description, { color: muted }]}>{t("taskApprovalModeDescription")}</Text>
             {approvalOptions}
-          </Section>
-        </View>
-        <SystemPermissionsSection token={token} translate={translate} client={client} schedule={schedule} voice={voice}
-          title={t("settingsPermissions")} divider onOpenVoice={() => onOpenSpace("voice")} />
+          </View>
+          <SystemPermissionsSection token={token} translate={translate} client={client} schedule={schedule} voice={voice}
+            title={t("settingsPermissions")} divider onOpenVoice={() => onOpenSpace("voice")} />
+        </Section>
 
         <Section token={token} divider title={t("settingsConnections")}>
           <GitHubCredentialSection token={token} translate={translate} client={client} schedule={schedule} />
@@ -184,6 +189,7 @@ const styles = StyleSheet.create({
   measure: { width: "100%", maxWidth: 560, gap: 12 },
   nav: { gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  subGroup: { gap: 8 },
   rowText: { flex: 1, gap: 4 },
   description: { fontSize: 13, lineHeight: 18 },
   option: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, borderRadius: RADIUS.control, paddingHorizontal: 12, paddingVertical: 8 },

@@ -15,7 +15,8 @@
   - [x] 系统权限：新增 `SystemPermissionsSection` 供设置总览与定时勿扰页复用；设置页统一显示麦克风/通知/精确闹钟，麦克风授权入口跳到语音页
   - [x] 侧栏：`ManagementShell` 导航轨宽 64pt、图标下增加 12pt 短标签（遵守 DESIGN 字号下限；解释器断点同步更新）
   - [x] 文档：更新 `apps/mobile/DESIGN.md` §4.1（模型/语音/家居/定时/插件/设置及导航轨 64pt 描述）
-  - [x] 验收：`pnpm typecheck`、`test:ui` 24、`test:plugins` 16、`test:face` 9、`test:business` 248、`check:boundaries` 通过
+  - [x] 独立子 agent 审查及修复：禁用无语音能力时的语音导航入口并守卫 `openSpace`；同步 iOS 验收脚本（模型/定时/语音先展开高级、Vision 新权限文案、插件 Toggle 改为状态断言、插件错误先展开诊断、删除 Toggle 旧标签断言）；移除导轨字号缩放保持 12pt 下限并更新注释；GitHub 校验/保存/清除改 `operation` ref 锁并显示校验中/保存中反馈；系统权限错误 testID 可复用（Schedules 保留 `schedule-error`）；Voice/Vision wire 错误不再把原始 `@lulu:` 当诊断；家居回执诊断保留 status/reasonCode/diagnostics JSON；设置页反馈补 `preference-error` 别名并把任务确认与系统权限收进“自动化与权限”分组；`App` translator 用 `useMemo` 稳定并补齐相关 effect 依赖；勿扰“每天”兼容空 days；锁定态规则隐藏不可用“收起高级设置”；HomeSpace 残留硬编码文案入 i18n；`navRowNested` 提到 44pt、`feedbackToggle` 加 `minWidth: 44`
+  - [x] 验收：`pnpm typecheck`、`test:ui` 24、`test:plugins` 16、`test:face` 9、`test:business` 248、`check:boundaries` 通过；`swiftc -parse` 校验 iOS 验收脚本语法通过
   - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）——本环境未启动模拟器/真机；验收需按新导航轨 64pt、单页设置与家居新分区更新脚本
 
 # 管理界面统一布局重构

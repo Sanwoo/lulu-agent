@@ -87,7 +87,8 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
     ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
       testID="voice-error" labels={failureLabels} />
     : runtimeError
-      ? <FeedbackLine token={token} tone="error" message={translate(runtimeError)} diagnostic={runtimeError}
+      ? <FeedbackLine token={token} tone="error" message={translate(runtimeError)}
+        diagnostic={runtimeError.startsWith("@lulu:") ? undefined : runtimeError}
         testID="voice-error" labels={failureLabels} />
       : null;
 

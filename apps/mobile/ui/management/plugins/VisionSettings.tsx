@@ -55,7 +55,8 @@ export function VisionSettings({ token, translate, plugin, client, run, busy, ad
     ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
       testID="vision-error" labels={failureLabels} />
     : rawProblem
-      ? <FeedbackLine token={token} tone="error" message={translate(rawProblem)} diagnostic={rawProblem}
+      ? <FeedbackLine token={token} tone="error" message={translate(rawProblem)}
+        diagnostic={rawProblem.startsWith("@lulu:") ? undefined : rawProblem}
         testID="vision-error" labels={failureLabels} />
       : null;
 

@@ -92,6 +92,7 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
   const scheduleActive = snapshot.schedule.rules.some(rule => rule.state === "running" || (rule.state === "active" && rule.enabled));
   const faceDot = [styles.faceDot, { backgroundColor: token("eye-core") }];
   function openSpace(target: ManagementSpace) {
+    if (target === "voice" && !snapshot.voice) return;
     Keyboard.dismiss();
     selectSpace(target);
   }
@@ -184,11 +185,10 @@ function Page({ visible, children }: { visible: boolean; children: ReactNode }) 
 }
 
 /**
- * 竖轨上的一个入口：只有图标，没有文字。
+ * 导航轨上的一个入口：上方图标、下方 12pt 短标签。
  *
- * 去掉文字是为了把 80px 的轨道压到 52px，给右半屏的内容腾宽度。
- * 代价是无障碍必须由 `accessibilityLabel` 补齐，否则读屏只剩「按钮」。
- * 热区固定 44×44（`DESIGN.md` §4.2），轨道 52px 两侧各余 4px。
+ * 轨道宽 64pt，在图标下保留可见文字补齐语义；无障碍仍由
+ * `accessibilityLabel` 提供完整名称与状态，热区 `56 × 44pt`。
  */
 function RailAction({ label, token, onPress, selected, indicator, indicatorLabel, testID }: {
   label: string; token: SpaceTheme["token"]; onPress: () => void; selected: boolean;
@@ -205,8 +205,7 @@ function RailAction({ label, token, onPress, selected, indicator, indicatorLabel
         {paths.map((path, index) => <Path key={index} path={path} color={color} strokeWidth={1.6}
           style="stroke" strokeCap="round" strokeJoin="round" />)}
       </Canvas>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}
-        style={[styles.railLabel, { color }]}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.railLabel, { color }]}>{label}</Text>
       {indicator ? <View pointerEvents="none" testID={`${testID}-${indicator === "warning" ? "warning" : "active"}-dot`}
         style={[styles.actionIndicator, { backgroundColor: token(indicator) }]} /> : null}
     </Pressable>

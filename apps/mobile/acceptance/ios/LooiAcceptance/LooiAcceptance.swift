@@ -117,6 +117,10 @@ final class LooiAcceptance: XCTestCase {
         let modelProvider = element(app, "model-provider-openai")
         XCTAssertTrue(modelProvider.waitForExistence(timeout: 12), app.debugDescription)
         modelProvider.tap()
+        let modelAdvanced = element(app, "model-advanced-toggle")
+        XCTAssertTrue(modelAdvanced.waitForExistence(timeout: 8), app.debugDescription)
+        revealInBestScrollView(modelAdvanced, app: app)
+        modelAdvanced.tap()
         let modelInput = element(app, "custom-extra-model-input")
         XCTAssertTrue(modelInput.waitForExistence(timeout: 12), app.debugDescription)
         revealInBestScrollView(modelInput, app: app)
@@ -160,7 +164,17 @@ final class LooiAcceptance: XCTestCase {
         typeSlowly("Summarize current LULU status", into: promptField)
         dismissKeyboardByReselectingNavigation("schedules", in: app)
 
-        for kind in ["interval", "daily", "cron", "once"] {
+        for kind in ["interval", "daily"] {
+            let trigger = element(app, "schedule-kind-\(kind)")
+            revealInBestScrollView(trigger, app: app)
+            trigger.tap()
+            XCTAssertTrue(waitForSelection(trigger, true, app: app), app.debugDescription)
+        }
+        let scheduleAdvanced = element(app, "schedule-advanced-toggle")
+        XCTAssertTrue(scheduleAdvanced.waitForExistence(timeout: 8), app.debugDescription)
+        revealInBestScrollView(scheduleAdvanced, app: app)
+        scheduleAdvanced.tap()
+        for kind in ["cron", "once"] {
             let trigger = element(app, "schedule-kind-\(kind)")
             revealInBestScrollView(trigger, app: app)
             trigger.tap()
@@ -389,6 +403,10 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [presetUpdated], timeout: 10), .completed,
             "Selecting a voice preset did not update the preset row. \(app.debugDescription)")
 
+        let voiceAdvanced = element(app, "voice-advanced-toggle")
+        XCTAssertTrue(voiceAdvanced.waitForExistence(timeout: 8), app.debugDescription)
+        revealInBestScrollView(voiceAdvanced, app: app)
+        voiceAdvanced.tap()
         let field = element(app, "voice-endpoint")
         XCTAssertTrue(field.waitForExistence(timeout: 8), app.debugDescription)
         revealInBestScrollView(field, app: app)
@@ -433,6 +451,10 @@ final class LooiAcceptance: XCTestCase {
             revealInBestScrollView(reopenedConfig, app: app)
             reopenedConfig.tap()
         }
+        let reopenedAdvanced = element(app, "voice-advanced-toggle")
+        XCTAssertTrue(reopenedAdvanced.waitForExistence(timeout: 8), app.debugDescription)
+        revealInBestScrollView(reopenedAdvanced, app: app)
+        reopenedAdvanced.tap()
         let reopened = element(app, "voice-endpoint")
         XCTAssertTrue(reopened.waitForExistence(timeout: 12), app.debugDescription)
         revealInBestScrollView(reopened, app: app)
@@ -516,7 +538,6 @@ final class LooiAcceptance: XCTestCase {
         }
         toggle.tap()
         XCTAssertTrue(waitForSwitch(toggle, false, app: app), app.debugDescription)
-        XCTAssertTrue(waitForLabel(toggle, containing: "Disabled", or: "已停用", app: app), app.debugDescription)
         backToPluginCatalog(catalog: catalog, app: app)
         XCTAssertTrue(waitForLabel(undercover, containing: "Disabled", or: "已停用", app: app), app.debugDescription)
 
@@ -536,9 +557,9 @@ final class LooiAcceptance: XCTestCase {
 
         openPluginDetail("vision-person-tracker", witness: "vision-companion-follow", catalog: catalog, app: app)
         let cameraState = app.staticTexts.matching(NSPredicate(
-            format: "label MATCHES %@", "^(Granted|已授权|Unavailable|不可用) · (Subscribers 0|订阅者 0)$")).firstMatch
+            format: "label MATCHES %@", "^(Camera permission|相机权限) · (Granted|已授权|Unavailable|不可用|Not granted|未授权)$")).firstMatch
         XCTAssertTrue(cameraState.waitForExistence(timeout: 8),
-            "The vision settings must expose the simulator's actual camera permission and idle subscriber count. \(app.debugDescription)")
+            "The vision settings must expose the simulator's actual camera permission. \(app.debugDescription)")
         let cameraLabel = cameraState.label
         XCTAssertFalse(element(app, "plugin-toggle").exists, "Builtin core plugins must not expose a disable action")
         backToPluginCatalog(catalog: catalog, app: app)
@@ -553,7 +574,6 @@ final class LooiAcceptance: XCTestCase {
         }
         codexToggle.tap()
         XCTAssertTrue(waitForSwitch(codexToggle, false, app: app), app.debugDescription)
-        XCTAssertTrue(waitForLabel(codexToggle, containing: "Disabled", or: "已停用", app: app), app.debugDescription)
         backToPluginCatalog(catalog: catalog, app: app)
         XCTAssertTrue(waitForLabel(codex, containing: "Disabled", or: "已停用", app: app), app.debugDescription)
 
@@ -757,6 +777,11 @@ final class LooiAcceptance: XCTestCase {
 
         settings.tap()
         revealNavigation("plugins", in: app)
+        let persistentDiagnostics = element(app, "plugin-error-diagnostics")
+        if persistentDiagnostics.waitForExistence(timeout: 6) {
+            revealInBestScrollView(persistentDiagnostics, app: app)
+            persistentDiagnostics.tap()
+        }
         let persistentFailure = app.staticTexts.matching(NSPredicate(format:
             "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
             "plugin:undercover:ui.StageCanvas", "ERR_PLUGIN_STAGE_CRASH", "acceptance.plugin-slot.StageCanvas")).firstMatch

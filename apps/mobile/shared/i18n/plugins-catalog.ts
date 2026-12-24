@@ -1,6 +1,5 @@
 export const pluginsZh = {
   "plugins": "插件",
-  "pluginBackToList": "插件列表",
   "pluginSearchPlaceholder": "搜索插件",
   "pluginClearSearch": "清空搜索",
   "pluginNoMatch": "未找到匹配的插件",
@@ -130,7 +129,6 @@ export const pluginsZh = {
 } as const;
 export const pluginsEn: Record<keyof typeof pluginsZh, string> = {
   "plugins": "Plugins",
-  "pluginBackToList": "Plugins",
   "pluginSearchPlaceholder": "Search plugins",
   "pluginClearSearch": "Clear",
   "pluginNoMatch": "No matching plugins found",

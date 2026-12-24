@@ -13,9 +13,10 @@ const notificationKeys = {
 } as const;
 
 /** 设置总览与定时勿扰页共用的系统权限区块；传 voice 时额外显示麦克风权限。 */
-export function SystemPermissionsSection({ token, translate, client, schedule, voice, title, divider, onOpenVoice }: {
+export function SystemPermissionsSection({ token, translate, client, schedule, voice, title, divider, onOpenVoice, errorTestID = "system-permission-error" }: {
   token: SpaceTheme["token"]; translate: SpaceTheme["translate"]; client: BusinessClient;
   schedule: ScheduleView; voice?: StartupSnapshot["voice"]; title: string; divider?: boolean; onOpenVoice?: () => void;
+  errorTestID?: string;
 }) {
   const t = createTranslator(translate);
   const [busy, setBusy] = useState(false);
@@ -72,7 +73,7 @@ export function SystemPermissionsSection({ token, translate, client, schedule, v
         onPress={() => void act(() => client.scheduleControl({ type: "exactAlarm" }))} />
     </View> : null}
     {failure ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
-      testID="system-permission-error" labels={failureLabels} /> : null}
+      testID={errorTestID} labels={failureLabels} /> : null}
   </Section>;
 }
 

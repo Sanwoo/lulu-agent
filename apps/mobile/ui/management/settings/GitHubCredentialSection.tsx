@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { ScheduleView } from "../../../shared/protocol";
 import { presentFailure, type BusinessClient } from "../../client";
@@ -18,54 +18,57 @@ export function GitHubCredentialSection({ token, translate, schedule, client }: 
   const t = createTranslator(translate);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"save" | "verify" | "clear">();
   const [feedback, setFeedback] = useState<Feedback>();
+  const operation = useRef<symbol | undefined>(undefined);
   const color = token("foreground");
   const muted = token("muted-foreground");
+  const busy = pending !== undefined;
 
-  async function run(action: () => Promise<void>, success: string) {
-    if (busy) return;
-    setBusy(true);
+  async function run(mode: "save" | "verify" | "clear", action: () => Promise<void>, success: string) {
+    if (operation.current) return;
+    const request = Symbol();
+    operation.current = request;
+    setPending(mode);
     setFeedback(undefined);
     try {
       await action();
-      setFeedback({ tone: "success", message: success });
+      if (operation.current === request && success) setFeedback({ tone: "success", message: success });
     } catch (failure) {
-      setFeedback({ tone: "error", ...presentFailure(failure, translate) });
+      if (operation.current === request) setFeedback({ tone: "error", ...presentFailure(failure, translate) });
     } finally {
-      setBusy(false);
+      if (operation.current === request) {
+        operation.current = undefined;
+        setPending(undefined);
+      }
     }
   }
 
   function save() {
     const value = draft.trim();
     if (!value) return;
-    void run(async () => {
+    void run("save", async () => {
       await client.scheduleControl({ type: "github.save", value });
       setDraft("");
     }, t("settingsSaved"));
   }
 
-  async function verify() {
-    if (busy) return;
-    setBusy(true);
-    setFeedback(undefined);
-    try {
+  function verify() {
+    void run("verify", async () => {
       const receipt = await client.verifyGitHubCredential();
       if (receipt.failure) {
-        setFeedback({ tone: "error", ...presentFailure(receipt.failure, translate) });
-      } else if (receipt.valid) {
+        const presentation = presentFailure(receipt.failure, translate);
+        setFeedback({ tone: "error", ...presentation });
+        return;
+      }
+      if (receipt.valid) {
         setFeedback({ tone: "success", message: t("githubPatVerifyOk", {
           remaining: receipt.rateLimit?.remaining ?? "—", limit: receipt.rateLimit?.limit ?? "—",
         }) });
-      } else {
-        setFeedback({ tone: "error", message: t("githubPatVerifyFailed") });
+        return;
       }
-    } catch (failure) {
-      setFeedback({ tone: "error", ...presentFailure(failure, translate) });
-    } finally {
-      setBusy(false);
-    }
+      setFeedback({ tone: "error", message: t("githubPatVerifyFailed") });
+    }, "");
   }
 
   return <Section token={token} title={t("githubPatTitle")} description={t("githubPatHelp")}>
@@ -81,11 +84,13 @@ export function GitHubCredentialSection({ token, translate, schedule, client }: 
         secureTextEntry value={draft} editable={!busy} onChangeText={setDraft} />
       <View style={styles.actions}>
         <Action token={token} disabled={busy || !draft.trim()} label={t("githubPatSave")} onPress={save} />
-        <Action token={token} disabled={busy || !schedule.github.configured} label={t("githubPatVerify")} onPress={() => void verify()} />
+        <Action token={token} disabled={busy || !schedule.github.configured} label={pending === "verify" ? t("githubPatVerifying") : t("githubPatVerify")} onPress={verify} />
         {schedule.github.configured ? <Action token={token} disabled={busy} label={t("githubPatClear")}
-          onPress={() => void run(async () => { await client.scheduleControl({ type: "github.clear" }); }, t("settingsSaved"))} /> : null}
+          onPress={() => void run("clear", async () => { await client.scheduleControl({ type: "github.clear" }); }, t("settingsSaved"))} /> : null}
       </View>
     </> : null}
+    {pending && !feedback?.message ? <FeedbackLine token={token} tone="info"
+      message={pending === "verify" ? t("githubPatVerifying") : t("saving")} testID="settings-github-pending" /> : null}
     {feedback?.message ? <FeedbackLine token={token} tone={feedback.tone} message={feedback.message}
       diagnostic={feedback.diagnostic} testID="settings-github-feedback"
       labels={{ show: t("showDiagnostics"), hide: t("hideDiagnostics") }} /> : null}

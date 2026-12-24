@@ -1,5 +1,10 @@
 # 当前待办
 
+## 设置体验优化验收
+
+- [ ] 在 iOS/Android 横屏实包复验：设置单页总览（外观/语言/任务确认/重新显示首页引导与重启保持）、首页未配置模型提示的“配置模型”CTA、模型推荐分组/高级折叠/Key 帮助、语音端点高级折叠、插件高级与诊断、家居连接状态与高级、定时快捷项/高级 Cron、系统权限区块与导航轨 12pt 短标签。
+- [ ] 同步验收脚本：家居 `home-service-video` 已合并到 `home-service-account`，`home-service-sources` 改为「连接状态与高级」；设置页 `settings-appearance` / `settings-language` / `settings-task-approval` 保留为单页包裹节点；导航轨宽由 52pt 改为 64pt。
+
 ## 语音唤醒固定与麦克风权限
 
 - [ ] 重新构建 iOS/Android 原生包并在真机验证：仅 `Hey LULU` / `嘿露露` 触发本地唤醒；麦克风权限拒绝 → 系统设置开启 → 返回自动恢复本地待机；iOS 麦克风权限说明文案生效。
