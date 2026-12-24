@@ -59,7 +59,7 @@ export function GitHubCredentialSection({ token, translate, schedule, client }: 
           remaining: receipt.rateLimit?.remaining ?? "—", limit: receipt.rateLimit?.limit ?? "—",
         }) });
       } else {
-        setFeedback({ tone: "error", message: t("githubPatVerify") + " · " + t("githubPatUnconfigured") });
+        setFeedback({ tone: "error", message: t("githubPatVerifyFailed") });
       }
     } catch (failure) {
       setFeedback({ tone: "error", ...presentFailure(failure, translate) });

@@ -1,6 +1,6 @@
 import type { AppLocale } from "../../shared/i18n/messages";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementRef, type ReactNode } from "react";
-import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
 import type { StartupSnapshot } from "../../shared/protocol";
 import { describeHostError, type BusinessClient } from "../client";
@@ -51,9 +51,9 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
   const navigationWasVisible = useRef(visible);
   const navigationWasHidden = useRef(false);
   const spaceVisible = (target: ManagementSpace) => visible && space === target;
-  // 索引栏 264pt + 内容栏需要足够宽度：按扣除 52pt 图标轨与 40pt 内容内边距后的
+  // 宽屏索引栏 264pt + 内容栏需要足够宽度：按扣除 64pt 导航轨与 40pt 内容内边距后的
   // 可用内容区判断，低于 600pt 时折叠为单栏钻取，避免窄横屏出现被挤压的双栏。
-  const wide = width - insets.left - insets.right - 52 - 40 >= 600;
+  const wide = width - insets.left - insets.right - 64 - 40 >= 600;
   const compactAndroid = Platform.OS === "android" && !wide;
   const hideCompactNavigation = compactAndroid && spaceVisible("schedules") && (compactSchedulesKeyboardOpen || schedulesFormOpen);
   useLayoutEffect(() => {
@@ -134,7 +134,7 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
           indicator: scheduleWarning ? "warning" : scheduleActive ? "verified" : undefined,
           indicatorLabel: scheduleWarning ? labels.needsAttention : scheduleActive ? labels.online : undefined,
         })}
-        {rail("plugins", translate(formatMessage("pluginBackToList")), "nav-plugins")}
+        {rail("plugins", translate(formatMessage("plugins")), "nav-plugins")}
         {rail("settings", translate(formatMessage("settings")), "nav-settings")}
         </ScrollView>
       </View>
@@ -205,6 +205,8 @@ function RailAction({ label, token, onPress, selected, indicator, indicatorLabel
         {paths.map((path, index) => <Path key={index} path={path} color={color} strokeWidth={1.6}
           style="stroke" strokeCap="round" strokeJoin="round" />)}
       </Canvas>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}
+        style={[styles.railLabel, { color }]}>{label}</Text>
       {indicator ? <View pointerEvents="none" testID={`${testID}-${indicator === "warning" ? "warning" : "active"}-dot`}
         style={[styles.actionIndicator, { backgroundColor: token(indicator) }]} /> : null}
     </Pressable>
@@ -220,14 +222,16 @@ const styles = StyleSheet.create({
   faceBack: { alignSelf: "center", width: 44, height: 44, borderRadius: RADIUS.pill, borderWidth: 1, flexDirection: "row",
     alignItems: "center", justifyContent: "center", gap: 8 },
   faceDot: { width: 8, height: 12, borderRadius: RADIUS.pill },
-  wideRail: { flexDirection: "column", width: 52, borderRightWidth: StyleSheet.hairlineWidth },
+  wideRail: { flexDirection: "column", width: 64, borderRightWidth: StyleSheet.hairlineWidth },
   narrowRail: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, padding: 8 },
   tabs: { flex: 1 },
   tabItems: { gap: 0 },
   horizontalTabs: { flexDirection: "row", gap: 4 },
-  railAction: { width: 44, height: 44, borderRadius: RADIUS.control, alignSelf: "center",
-    alignItems: "center", justifyContent: "center" },
+  railAction: { width: 56, height: 44, borderRadius: RADIUS.control, alignSelf: "center",
+    alignItems: "center", justifyContent: "center", gap: 1 },
   railIcon: { width: RAIL_ICON_SIZE, height: RAIL_ICON_SIZE },
+  // 导航轨 64pt：图标下方用 12pt 短标签补足可见语义，热区仍 ≥ 44×44。
+  railLabel: { maxWidth: 56, fontSize: 12, lineHeight: 13, fontWeight: "500", textAlign: "center" },
   actionIndicator: { position: "absolute", top: 5, right: 5, width: 7, height: 7, borderRadius: RADIUS.pill },
   content: { flex: 1, paddingHorizontal: 20, paddingVertical: 12 },
   page: { flex: 1, minWidth: 0 },

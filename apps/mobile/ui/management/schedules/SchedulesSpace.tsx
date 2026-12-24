@@ -2,13 +2,16 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 import type { QuietHoursWindow, ScheduleRule, ScheduleTrigger } from "@lulu/runtime/schedule";
 import type { ScheduleControl, ScheduleView } from "../../../shared/protocol";
-import { describeHostError, type BusinessClient } from "../../client";
-import { Action, Field, NavRow, PageHeader, Section, SelectRow, type SelectOption, type SpaceTheme, Toggle, Workbench } from "../controls";
+import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
+import { Action, FeedbackLine, Field, NavRow, PageHeader, Section, SelectRow, type SelectOption, type SpaceTheme, Toggle, Workbench } from "../controls";
 import { createTranslator, type MessageKey, type Translator, type AppLocale, formatMessage } from "../../../shared/i18n/messages";
 import { TABULAR_NUMBERS, TEXT } from "../../font";
+import { SystemPermissionsSection } from "../settings/SystemPermissionsSection";
+import {
+  clock, DAILY_TIME_PRESETS, defaultTimingFor, draftFor, INTERVAL_PRESET_MINUTES, localMinute, parseClock,
+  ruleFormMode, triggerFor, type QuietDraft, type RuleDraft,
+} from "./schedule-form";
 
-type RuleDraft = { title: string; prompt: string; kind: "once" | "interval" | "daily" | "cron"; timing: string; policy: ScheduleRule["executionPolicy"]; id?: string };
-type QuietDraft = { label: string; start: string; end: string; days: number[]; enabled: boolean; id?: string };
 type ScheduleFilter = "all" | ScheduleRule["origin"];
 const ruleStates = { active: "scheduleStateActive", running: "scheduleStateRunning", paused: "scheduleStatePaused",
   completed: "scheduleStateCompleted", expired: "scheduleStateExpired", cancelled: "scheduleStateCancelled",
@@ -19,49 +22,6 @@ const runStates = { running: "scheduleRunRunning", succeeded: "scheduleRunSuccee
 const dayKeys = ["daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat"] as const;
 const triggerKeys = { once: "scheduleKindOnce", interval: "scheduleKindInterval", daily: "scheduleKindDaily",
   cron: "scheduleKindCron" } as const;
-
-function clock(minutes: number) {
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
-function parseClock(value: string) {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return undefined;
-  return Number(match[1]) * 60 + Number(match[2]);
-}
-
-function localMinute(date: Date) {
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace("T", " ");
-}
-
-function draftFor(rule?: ScheduleRule): RuleDraft {
-  if (!rule) return { title: "", prompt: "", kind: "once", timing: localMinute(new Date(Date.now() + 15 * 60_000)), policy: "check_only" };
-  const { trigger } = rule;
-  const daily = trigger.kind === "cron" ? /^(\d+) (\d+) \* \* \*$/.exec(trigger.expr) : null;
-  const timing = trigger.kind === "once" ? localMinute(new Date(trigger.runAt)) : trigger.kind === "interval"
-    ? String(trigger.everySeconds / 60) : daily ? clock(Number(daily[2]) * 60 + Number(daily[1])) : trigger.expr;
-  return { id: rule.id, title: rule.title, prompt: rule.prompt, kind: daily ? "daily" : trigger.kind, timing, policy: rule.executionPolicy };
-}
-
-function triggerFor(draft: RuleDraft): ScheduleTrigger {
-  if (draft.kind === "once") {
-    const timing = draft.timing.trim().replace("T", " ");
-    const date = new Date(timing.replace(" ", "T"));
-    if (!Number.isFinite(date.getTime()) || localMinute(date) !== timing) throw new Error(formatMessage("scheduleInvalidDateTime"));
-    return { kind: "once", runAt: date.toISOString() };
-  }
-  if (draft.kind === "interval") {
-    const everySeconds = Math.round(Number(draft.timing) * 60);
-    if (!Number.isFinite(everySeconds) || everySeconds < 60) throw new Error(formatMessage("scheduleInvalidInterval"));
-    return { kind: "interval", everySeconds };
-  }
-  if (draft.kind === "daily") {
-    const minutes = parseClock(draft.timing);
-    if (minutes === undefined) throw new Error(formatMessage("scheduleInvalidTimeHHMM"));
-    return { kind: "cron", expr: `${minutes % 60} ${Math.floor(minutes / 60)} * * *` };
-  }
-  return { kind: "cron", expr: draft.timing.trim() };
-}
 
 export function SchedulesSpace({ token, labels, translate, view, client, wide, visible, language, focus, onTask, onContinue, onFormOpenChange, nestedBackRef }: SpaceTheme & {
   view: ScheduleView; client: BusinessClient; wide: boolean; visible: boolean;
@@ -75,13 +35,15 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   const [editQuiet, setEditQuiet] = useState<QuietDraft>();
   const [formSerial, setFormSerial] = useState(0);
   const [runs, setRuns] = useState<ScheduleView["recentRuns"]>([]);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<FailurePresentation>();
   const [running, setRunning] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(Infinity);
   const savingForm = useRef(false);
   const [quietNow, setQuietNow] = useState(view.isQuietNow);
   const t = createTranslator(translate);
+  const errorLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
+  function reportError(message: string) { setError({ message, diagnostic: message }); }
   const foreground = token("foreground");
   const muted = token("muted-foreground");
   const filtered = useMemo(() => view.rules.filter(rule => filter === "all" || rule.origin === filter), [filter, view.rules]);
@@ -111,23 +73,23 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
 
   useEffect(() => {
     if (!visible) return;
-    const back = editRule ? () => { setError(""); setEditRule(undefined); }
-      : editQuiet ? () => { setError(""); setEditQuiet(undefined); }
-      : !wide && selection ? () => { setError(""); setSelection(undefined); }
-      : !wide && tab === "quiet" ? () => { setError(""); setSelection(undefined); setTab("rules"); }
+    const back = editRule ? () => { setError(undefined); setEditRule(undefined); }
+      : editQuiet ? () => { setError(undefined); setEditQuiet(undefined); }
+      : !wide && selection ? () => { setError(undefined); setSelection(undefined); }
+      : !wide && tab === "quiet" ? () => { setError(undefined); setSelection(undefined); setTab("rules"); }
       : undefined;
     nestedBackRef.current = back;
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
   }, [editQuiet, editRule, nestedBackRef, selection, tab, visible, wide]);
 
   useEffect(() => {
-    if (focus) { setError(""); setTab("rules"); setFilter("all"); setSelection(focus.id); setEditRule(undefined); setEditQuiet(undefined); }
+    if (focus) { setError(undefined); setTab("rules"); setFilter("all"); setSelection(focus.id); setEditRule(undefined); setEditQuiet(undefined); }
   }, [focus]);
   useEffect(() => {
     if (!visible || !selectedId) return;
     let active = true;
     void client.scheduleRuns(selectedId).then(result => { if (active) setRuns(result); }, failure => {
-      if (active) setError(describeHostError(failure));
+      if (active) setError(presentFailure(failure, translate));
     });
     return () => { active = false; };
   }, [client, visible, selectedId, view.recentRuns]);
@@ -139,7 +101,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
     function update() {
       void client.scheduleSnapshot().then(snapshot => {
         if (current) setQuietNow(snapshot.isQuietNow);
-      }, failure => { if (current) setError(describeHostError(failure)); });
+      }, failure => { if (current) setError(presentFailure(failure, translate)); });
       timer = setTimeout(update, 60_000 - Date.now() % 60_000 + 50);
     }
     update();
@@ -147,14 +109,14 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   }, [client, tab, view.isQuietNow, visible]);
 
   async function perform(input: ScheduleControl) {
-    setError("");
+    setError(undefined);
     try { await client.scheduleControl(input); return true; }
-    catch (failure) { setError(describeHostError(failure, translate)); return false; }
+    catch (failure) { setError(presentFailure(failure, translate)); return false; }
   }
 
   async function saveRule(draft: RuleDraft) {
     if (savingForm.current) return;
-    if (!draft.title.trim() || !draft.prompt.trim()) { setError(t("scheduleTitlePromptRequired")); return; }
+    if (!draft.title.trim() || !draft.prompt.trim()) { reportError(t("scheduleTitlePromptRequired")); return; }
     savingForm.current = true;
     setSaving(true);
     try {
@@ -167,9 +129,9 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
       if (filter !== "all" && filter !== saved.origin) setFilter("all");
       setSelection(saved.id);
       setEditRule(undefined);
-      setError("");
+      setError(undefined);
     } catch (failure) {
-      setError(describeHostError(failure, translate));
+      setError(presentFailure(failure, translate));
     } finally {
       savingForm.current = false;
       setSaving(false);
@@ -182,14 +144,14 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   }
 
   function openRuleForm(rule?: ScheduleRule) {
-    setError("");
+    setError(undefined);
     setFormSerial(value => value + 1);
     setEditQuiet(undefined);
     setEditRule(draftFor(rule));
   }
 
   function openQuietForm(window?: QuietHoursWindow) {
-    setError("");
+    setError(undefined);
     setFormSerial(value => value + 1);
     setEditRule(undefined);
     setEditQuiet(quietDraft(window));
@@ -199,8 +161,8 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
     if (savingForm.current) return;
     const startMinute = parseClock(draft.start);
     const endMinute = parseClock(draft.end);
-    if (startMinute === undefined || endMinute === undefined) { setError(t("scheduleInvalidTimeHHMM")); return; }
-    if (startMinute === endMinute) { setError(t("quietSameMinuteError")); return; }
+    if (startMinute === undefined || endMinute === undefined) { reportError(t("scheduleInvalidTimeHHMM")); return; }
+    if (startMinute === endMinute) { reportError(t("quietSameMinuteError")); return; }
     const window = { label: draft.label.trim(), startMinute, endMinute, daysOfWeek: draft.days, enabled: draft.enabled };
     savingForm.current = true;
     setSaving(true);
@@ -224,9 +186,12 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   }
   const permissionKey = ({ granted: "schedulePermGranted", denied: "schedulePermDenied",
     undetermined: "schedulePermUndetermined" } as const)[view.notification as "granted" | "denied" | "undetermined"] ?? "schedulePermUnavailable";
-  const autoFollow = <View style={styles.row}>
-    <Text style={{ color: foreground }}>{t("scheduleAutoFollowUp")}</Text>
-    <Toggle token={token} value={view.settings.autoFollowUpEnabled} accessibilityLabel={t("scheduleAutoFollowUp")}
+  const autoFollow = <View testID="schedule-auto-follow-up" style={styles.autoFollow}>
+    <View style={styles.fill}>
+      <Text style={{ color: foreground }}>{t("scheduleAutoFollowUp")}</Text>
+      <Text style={{ color: muted, fontSize: 13, lineHeight: 18 }}>{t("scheduleAutoFollowUpDescription")}</Text>
+    </View>
+    <Toggle token={token} testID="schedule-auto-follow-up-toggle" value={view.settings.autoFollowUpEnabled} accessibilityLabel={t("scheduleAutoFollowUp")}
       onValueChange={autoFollowUpEnabled => void perform({ type: "settings", patch: { autoFollowUpEnabled } })} />
   </View>;
 
@@ -238,7 +203,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   const filterLabel = (id: ScheduleFilter) => t(id === "all" ? "scheduleFilterAll" : id === "user" ? "scheduleFilterUser" : "scheduleFilterInferred");
 
   function switchTab(next: "rules" | "quiet") {
-    setError("");
+    setError(undefined);
     setTab(next);
     setSelection(undefined);
     setEditRule(undefined);
@@ -259,18 +224,17 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   };
 
   const rulesIndex = <>
+    {autoFollow}
     {view.rules.length ? <SelectRow token={token} testID="schedule-source-filter" label={t("scheduleSource")}
       value={filterLabel(filter)} selectedId={filter} options={sourceOptions} onSelect={setFilter}
       visible={visible && (wide || !narrowDetail)} /> : null}
     {filtered.length ? <View style={styles.nav}>
       {filtered.map(rule => <NavRow key={rule.id} token={token} testID={`schedule-rule-${rule.id}`}
         title={rule.title || t("scheduleUntitledRule")} meta={t(ruleStates[rule.state])}
-        selected={selectedId === rule.id} onPress={() => { setError(""); setSelection(rule.id); setEditRule(undefined); }} />)}
+        selected={selectedId === rule.id} onPress={() => { setError(undefined); setSelection(rule.id); setEditRule(undefined); }} />)}
     </View> : <View testID={view.rules.length ? undefined : "schedule-empty"} style={styles.emptyBlock}>
       <Text style={{ color: muted }}>{t(view.rules.length ? "scheduleFilteredEmptyDesc" : "scheduleEmptyDesc")}</Text>
-      {view.rules.length ? null : autoFollow}
     </View>}
-    {view.rules.length ? autoFollow : null}
   </>;
 
   const quietIndex = <>
@@ -284,16 +248,16 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
       {view.settings.quietHours.map(window => <NavRow key={window.id} token={token}
         title={window.label || t("quietWindowsHeader")} meta={quietWindowMeta(window)}
         selected={selectedQuietId === window.id}
-        onPress={() => { setError(""); setEditQuiet(undefined); setSelection(window.id); }} />)}
+        onPress={() => { setError(undefined); setEditQuiet(undefined); setSelection(window.id); }} />)}
     </View> : label(t("quietWindowsEmpty"))}
     {!wide ? <NavRow token={token} testID="quiet-system-row" title={t("scheduleNotificationPermission")} meta={t(permissionKey)}
-      selected={quietSystem} onPress={() => { setError(""); setEditQuiet(undefined); setSelection("system"); }} /> : null}
+      selected={quietSystem} onPress={() => { setError(undefined); setEditQuiet(undefined); setSelection("system"); }} /> : null}
   </>;
 
   const rulesDetail = editRule ? (
     <RuleForm key={editRule.id ?? "create"} draft={editRule} change={setEditRule} save={draft => void saveRule(draft)} cancel={() => setEditRule(undefined)}
       policyLocked={view.rules.some(rule => rule.id === editRule.id && rule.origin === "agent_inferred")}
-      previewSchedule={client.previewSchedule} language={language} showTitle={wide} {...{ token, t, saving }} />
+      previewSchedule={client.previewSchedule} language={language} showTitle={wide} {...{ token, t, translate, saving }} />
   ) : selected ? <>
     {wide ? <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{selected.title}</Text> : null}
     {label(selected.prompt)}
@@ -327,27 +291,19 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
         {run.toolFailures?.map(tool => <Text selectable key={tool.callId} style={{ color: muted }}>{`${tool.toolName} · ${tool.stage} · ${tool.code ?? ""} · ${tool.reason}`}</Text>)}
         {run.taskId ? <Action token={token} label={t("scheduleViewTask")} onPress={() => onTask(run.taskId!)} /> : null}
         {run.sessionId ? <Action token={token} label={t("scheduleContinueSession")} onPress={() => {
-          void client.adoptConversation(run.sessionId!).then(onContinue, failure => setError(describeHostError(failure)));
+          void client.adoptConversation(run.sessionId!).then(onContinue, failure => setError(presentFailure(failure, translate)));
         }} /> : null}
       </View>)}
       {!runs.some(run => run.ruleId === selected.id) ? label(t("scheduleNoRunsYet")) : null}
     </Section>
   </> : label(t("scheduleSelectRuleHint"));
 
-  const systemSections = <>
-    <Section token={token} divider={Boolean(selectedQuiet)} title={t("scheduleNotificationPermission")}>
-      {label(t(permissionKey))}
-      {view.notification !== "granted" ? <Action token={token} label={t("scheduleRequestPermission")} onPress={() => void perform({ type: "permission" })} /> : null}
-      {view.alarm?.degraded && view.alarm.canOpenSettings ? <>
-        {label(t("scheduleExactAlarmDegradedDesc", { reason: view.alarm.reason }))}
-        <Action token={token} label={t("scheduleOpenSystemSettings")} onPress={() => void perform({ type: "exactAlarm" })} />
-      </> : null}
-    </Section>
-  </>;
+  const systemSections = <SystemPermissionsSection token={token} translate={translate} client={client} schedule={view}
+    title={t("scheduleNotificationPermission")} divider={Boolean(selectedQuiet)} />;
 
   const quietDetail = editQuiet ? (
     <QuietForm key={editQuiet.id ?? "create"} draft={editQuiet} change={setEditQuiet} save={draft => void saveQuiet(draft)} cancel={() => setEditQuiet(undefined)}
-      showTitle={wide} {...{ token, t, saving }} />
+      showTitle={wide} {...{ token, t, translate, saving }} />
   ) : selectedQuiet ? <>
     {wide ? <Text accessibilityRole="header" style={[styles.heading, { color: foreground }]}>{selectedQuiet.label || t("quietWindowsHeader")}</Text> : null}
     {label(quietWindowMeta(selectedQuiet))}
@@ -371,11 +327,12 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
         label={t(tab === "rules" ? "scheduleNewRule" : "scheduleAddQuietWindow")}
         onPress={() => tab === "rules" ? openRuleForm() : openQuietForm()} />
     } />}
-    {error ? <Text testID="schedule-error" selectable accessibilityLiveRegion="polite" style={{ color: token("destructive") }}>{error}</Text> : null}
+    {error ? <FeedbackLine token={token} tone="error" message={error.message} diagnostic={error.diagnostic}
+      testID="schedule-error" labels={errorLabels} /> : null}
     <Workbench wide={wide} token={token} active={narrowDetail} hideDrillHeader={compactEditor}
       indexScrollKey={`schedules:${tab}:${filter}`} detailScrollKey={panelKey}
       onBack={() => {
-        setError("");
+        setError(undefined);
         if (editRule) setEditRule(undefined);
         else if (editQuiet) setEditQuiet(undefined);
         else setSelection(undefined);
@@ -386,48 +343,64 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   </View>;
 }
 
-type FormTheme = { token: SpaceTheme["token"]; t: Translator; saving: boolean; showTitle: boolean };
+type FormTheme = { token: SpaceTheme["token"]; t: Translator; translate: SpaceTheme["translate"]; saving: boolean; showTitle: boolean };
 
-function RuleForm({ token, t, draft, change, save, cancel, previewSchedule, language, policyLocked, saving, showTitle }: FormTheme & {
+function RuleForm({ token, t, translate, draft, change, save, cancel, previewSchedule, language, policyLocked, saving, showTitle }: FormTheme & {
   draft: RuleDraft; change: (draft: RuleDraft) => void; save: (draft: RuleDraft) => void; cancel: () => void;
   previewSchedule: BusinessClient["previewSchedule"]; language: AppLocale; policyLocked: boolean;
 }) {
   const [preview, setPreview] = useState<string[]>([]);
-  const [previewError, setPreviewError] = useState("");
+  const [previewError, setPreviewError] = useState<FailurePresentation>();
+  const [advanced, setAdvanced] = useState(false);
   const previousTiming = useRef<Partial<Record<RuleDraft["kind"], string>>>({});
+  const mode = ruleFormMode({ advanced, draft, policyLocked });
+  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   useEffect(() => {
     setPreview([]);
-    setPreviewError("");
+    setPreviewError(undefined);
     if (draft.kind !== "cron" || !draft.timing.trim()) return;
     let current = true;
     const timer = setTimeout(() => {
       void previewSchedule(draft.timing.trim()).then(dates => {
         if (current) setPreview(dates.map(date => new Date(date).toLocaleString(language)));
-      }, failure => { if (current) setPreviewError(describeHostError(failure)); });
+      }, failure => { if (current) setPreviewError(presentFailure(failure, translate)); });
     }, 180);
     return () => { current = false; clearTimeout(timer); };
-  }, [draft.kind, draft.timing, language, previewSchedule]);
+  }, [draft.kind, draft.timing, language, previewSchedule, translate]);
   const timingLabels = { once: "scheduleOnceDatetimeLabel", interval: "scheduleIntervalMinutesLabel", daily: "scheduleDailyTimeLabel", cron: "scheduleCronExprLabel" } as const;
   return <>
     {showTitle ? <Text accessibilityRole="header" style={[styles.heading, { color: token("foreground") }]}>{t(draft.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")}</Text> : null}
     <Field testID="schedule-rule-title" token={token} label={t("scheduleRuleTitleLabel")} value={draft.title} onChangeText={title => change({ ...draft, title })} />
     <Field testID="schedule-rule-prompt" token={token} label={t("scheduleRulePromptLabel")} multiline value={draft.prompt} onChangeText={prompt => change({ ...draft, prompt })} />
-    <View style={styles.actions}>{(Object.keys(triggerKeys) as RuleDraft["kind"][]).map(kind => <Action key={kind} token={token} testID={`schedule-kind-${kind}`}
+    <View style={styles.actions}>{mode.kinds.map(kind => <Action key={kind} token={token} testID={`schedule-kind-${kind}`}
       label={t(triggerKeys[kind])} selected={draft.kind === kind} onPress={() => {
         if (kind === draft.kind) return;
         previousTiming.current[draft.kind] = draft.timing;
-        const defaultTiming = kind === "once" ? draftFor().timing : kind === "interval" ? "15" : kind === "daily" ? "08:00" : "0 8 * * *";
-        change({ ...draft, kind, timing: previousTiming.current[kind] ?? defaultTiming });
+        change({ ...draft, kind, timing: previousTiming.current[kind] ?? defaultTimingFor(kind) });
       }} />)}</View>
     {draft.kind === "once" ? <View style={styles.actions}>{([ [5,"scheduleDelay5m"], [15,"scheduleDelay15m"], [30,"scheduleDelay30m"], [60,"scheduleDelay1h"] ] as const)
-      .map(([minutes,key]) => <Action key={minutes} token={token} label={t(key)} onPress={() => change({ ...draft, timing: localMinute(new Date(Date.now() + minutes * 60_000)) })} />)}</View> : null}
-    <Field testID="schedule-rule-trigger" token={token} label={t(timingLabels[draft.kind])} value={draft.timing} onChangeText={timing => change({ ...draft, timing })} />
+      .map(([minutes,key]) => <Action key={minutes} token={token} label={t(key)} selected={draft.timing === localMinute(new Date(Date.now() + minutes * 60_000))}
+        onPress={() => change({ ...draft, timing: localMinute(new Date(Date.now() + minutes * 60_000)) })} />)}</View> : null}
+    {draft.kind === "interval" ? <View style={styles.actions}>{INTERVAL_PRESET_MINUTES.map(minutes =>
+      <Action key={minutes} token={token} label={t("scheduleIntervalPreset", { minutes })} selected={draft.timing.trim() === String(minutes)}
+        onPress={() => change({ ...draft, timing: String(minutes) })} />)}</View> : null}
+    {draft.kind === "daily" ? <View style={styles.actions}>{DAILY_TIME_PRESETS.map(time =>
+      <Action key={time} token={token} label={time} tabular selected={draft.timing.trim() === time}
+        onPress={() => change({ ...draft, timing: time })} />)}</View> : null}
+    <Field testID="schedule-rule-trigger" token={token} label={t(timingLabels[draft.kind])} value={draft.timing} onChangeText={timing => change({ ...draft, timing })}
+      placeholder={draft.kind === "once" ? "2030-01-01 08:00" : draft.kind === "daily" ? "08:00" : draft.kind === "interval" ? "15" : "0 8 * * *"} />
     {preview.length ? <Text testID="schedule-trigger-preview" selectable style={[{ color: token("muted-foreground") }, TABULAR_NUMBERS]}>{preview.join("\n")}</Text> : null}
-    {previewError ? <Text selectable style={{ color: token("foreground") }}>{previewError}</Text> : null}
-    <View style={styles.actions}>{([ ["check_only","schedulePolicyCheckOnly"], ["authorized_action","schedulePolicyAuthorizedAction"] ] as const).map(([policy,key]) =>
-      <Action key={policy} token={token} label={t(key)} selected={draft.policy === policy}
-        disabled={policyLocked} onPress={() => change({ ...draft, policy })} />)}</View>
-    {policyLocked ? <Text style={{ color: token("muted-foreground") }}>{t("schedulePolicyLockedNote")}</Text> : null}
+    {previewError ? <FeedbackLine token={token} tone="error" message={previewError.message} diagnostic={previewError.diagnostic}
+      testID="schedule-preview-error" labels={failureLabels} /> : null}
+    <View style={styles.actions}><Action token={token} testID="schedule-advanced-toggle"
+      label={mode.showAdvanced ? t("hideAdvanced") : t("advancedSettings")} selected={mode.showAdvanced}
+      disabled={mode.lockedOpen} onPress={() => setAdvanced(value => !value)} /></View>
+    {mode.showPolicy ? <>
+      <View style={styles.actions}>{([ ["check_only","schedulePolicyCheckOnly"], ["authorized_action","schedulePolicyAuthorizedAction"] ] as const).map(([policy,key]) =>
+        <Action key={policy} token={token} testID={`schedule-policy-${policy}`} label={t(key)} selected={draft.policy === policy}
+          disabled={policyLocked} onPress={() => change({ ...draft, policy })} />)}</View>
+      {policyLocked ? <Text style={{ color: token("muted-foreground") }}>{t("schedulePolicyLockedNote")}</Text> : null}
+    </> : null}
     <View style={styles.actions}><Action testID="schedule-save-rule" token={token} label={t(draft.id ? "scheduleSaveRule" : "scheduleCreateRuleBtn")} primary disabled={saving} onPress={() => save(draft)} />
       <Action token={token} label={t("cancel")} disabled={saving} onPress={cancel} /></View>
   </>;
@@ -436,11 +409,19 @@ function RuleForm({ token, t, draft, change, save, cancel, previewSchedule, lang
 function QuietForm({ token, t, draft, change, save, cancel, saving, showTitle }: FormTheme & {
   draft: QuietDraft; change: (draft: QuietDraft) => void; save: (draft: QuietDraft) => void; cancel: () => void;
 }) {
+  const everyDay = draft.days.length === 7;
+  const weekdays = draft.days.length === 5 && [1, 2, 3, 4, 5].every(day => draft.days.includes(day));
+  const weekend = draft.days.length === 2 && draft.days.includes(0) && draft.days.includes(6);
   return <>
     {showTitle ? <Text accessibilityRole="header" style={[styles.heading, { color: token("foreground") }]}>{t(draft.id ? "quietEditDialogTitle" : "quietAddDialogTitle")}</Text> : null}
     <Field token={token} label={t("quietLabelField")} value={draft.label} onChangeText={label => change({ ...draft, label })} />
-    <Field testID="quiet-start" token={token} label={t("quietStartField")} value={draft.start} onChangeText={start => change({ ...draft, start })} />
-    <Field testID="quiet-end" token={token} label={t("quietEndField")} value={draft.end} onChangeText={end => change({ ...draft, end })} />
+    <View style={styles.actions}>
+      <Action token={token} label={t("quietPresetEveryDay")} selected={everyDay} onPress={() => change({ ...draft, days: [0, 1, 2, 3, 4, 5, 6] })} />
+      <Action token={token} label={t("quietPresetWeekdays")} selected={weekdays} onPress={() => change({ ...draft, days: [1, 2, 3, 4, 5] })} />
+      <Action token={token} label={t("quietPresetWeekend")} selected={weekend} onPress={() => change({ ...draft, days: [0, 6] })} />
+    </View>
+    <Field testID="quiet-start" token={token} label={t("quietStartField")} placeholder="23:00" value={draft.start} onChangeText={start => change({ ...draft, start })} />
+    <Field testID="quiet-end" token={token} label={t("quietEndField")} placeholder="08:00" value={draft.end} onChangeText={end => change({ ...draft, end })} />
     <View style={styles.actions}>{dayKeys.map((key, day) => <Action key={key} token={token} label={t(key)} selected={draft.days.includes(day)}
       onPress={() => change({ ...draft, days: draft.days.includes(day) ? draft.days.filter(value => value !== day) : [...draft.days, day].sort() })} />)}</View>
     <View style={styles.actions}><Action testID="schedule-save-quiet" token={token} primary disabled={saving} label={t("quietSaveWindow")} onPress={() => save(draft)} />
@@ -451,6 +432,8 @@ function QuietForm({ token, t, draft, change, save, cancel, saving, showTitle }:
 const styles = StyleSheet.create({
   space: { flex: 1, gap: 12 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  autoFollow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fill: { flex: 1, gap: 2 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   nav: { gap: 2 },

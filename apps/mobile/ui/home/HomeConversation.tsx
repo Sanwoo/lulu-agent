@@ -296,7 +296,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
                 <View pointerEvents="box-none" style={[styles.windowBottom, { paddingBottom: insets.bottom,
                   paddingLeft: Math.max(0, insets.left - CONTENT_INSET),
                   paddingRight: Math.max(0, insets.right - CONTENT_INSET) }]}>
-                  {replyCapsule || modelSetup ? <View style={{ paddingHorizontal: CONTENT_INSET, gap: 8 }}>
+                  {replyCapsule || modelSetup ? <View style={{ paddingHorizontal: CONTENT_INSET, gap: 8, alignItems: "center" }}>
                     {replyCapsule}{modelSetup}
                   </View> : null}
                   <Dock

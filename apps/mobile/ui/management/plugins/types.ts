@@ -15,4 +15,6 @@ export type PluginSettingsProps = SpaceTheme & {
   busy: boolean;
   wide: boolean;
   language: AppLocale;
+  /** 插件详情页的“高级与诊断”折叠状态；默认 false。 */
+  advanced: boolean;
 };

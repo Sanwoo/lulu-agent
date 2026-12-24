@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Canvas, Path } from "@shopify/react-native-skia";
 import { PLUGIN_CATEGORIES, type PluginCategory, type PluginDependencyStatus, type PluginSnapshot } from "../../../shared/plugin-api";
 import type { PluginOutput, PluginOutputBuffer } from "../../../shared/plugin-output";
-import { describeHostError, type BusinessClient } from "../../client";
-import { Action, NavRow, PageHeader, SelectRow, Workbench, type SelectOption, type SpaceTheme } from "../controls";
+import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
+import { Action, FeedbackLine, NavRow, PageHeader, Section, SelectRow, Toggle, Workbench, type SelectOption, type SpaceTheme } from "../controls";
 import { CodexSettings } from "./CodexSettings";
 import type { PluginUiAction } from "./types";
 import { VisionSettings } from "./VisionSettings";
@@ -140,7 +140,8 @@ function PluginDetail({ token, labels, translate, client, plugin, output, wide, 
   onInspect: (id: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [failureState, setFailureState] = useState<FailurePresentation>();
+  const [advanced, setAdvanced] = useState(false);
   const operation = useRef<symbol | undefined>(undefined);
   const id = plugin.id;
   const run = async (input: Parameters<PluginUiAction>[0]) => {
@@ -148,7 +149,7 @@ function PluginDetail({ token, labels, translate, client, plugin, output, wide, 
     const token = Symbol();
     operation.current = token;
     setBusy(true);
-    setError("");
+    setFailureState(undefined);
     try {
       const result = await client.pluginControl({ ...input, id });
       if (operation.current === token) {
@@ -156,9 +157,9 @@ function PluginDetail({ token, labels, translate, client, plugin, output, wide, 
         setBusy(false);
       }
       return result;
-    } catch (failure) {
+    } catch (error) {
       if (operation.current === token) {
-        setError(describeHostError(failure));
+        setFailureState(presentFailure(error, translate));
         operation.current = undefined;
         setBusy(false);
       }
@@ -166,8 +167,15 @@ function PluginDetail({ token, labels, translate, client, plugin, output, wide, 
     }
   };
   const t = createTranslator(translate);
-  const failure = plugin.lastError;
-  const settings = { token, labels, translate, plugin, output, client, run, busy, wide, language };
+  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
+  const lastFailure = plugin.lastError ? presentFailure(plugin.lastError, translate) : undefined;
+  const settings = { token, labels, translate, plugin, output, client, run, busy, wide, language, advanced };
+  const renderDependency = (dependency: PluginDependencyStatus, keyPrefix: string) => {
+    const label = `${dependency.providerName?.[language] ?? dependency.service} ${dependency.versionRange} · ${dependencyLabel(dependency, language, t)}`;
+    const provider = dependency.providerPluginId;
+    return provider ? <Action key={`${keyPrefix}-${dependency.service}`} token={token} label={label} onPress={() => onInspect(provider)} />
+      : <Text key={`${keyPrefix}-${dependency.service}`} style={{ color: token("muted-foreground") }}>{label}</Text>;
+  };
 
   return <>
     <View style={styles.detailHead}>
@@ -175,24 +183,34 @@ function PluginDetail({ token, labels, translate, client, plugin, output, wide, 
         {wide ? <Text accessibilityRole="header" style={[styles.detailTitle, { color: token("foreground") }]}>
           {plugin.manifest.name[language]}
         </Text> : null}
-        <Text style={{ color: token("muted-foreground"), fontSize: 13 }}>{`${t(pluginStatus(plugin))} · ${plugin.version}`}</Text>
+        <Text style={{ color: token("muted-foreground"), fontSize: 13 }}>{t(pluginStatus(plugin))}</Text>
         <Text style={{ color: token("muted-foreground"), fontSize: 13, lineHeight: 18 }}>{plugin.manifest.summary[language]}</Text>
       </View>
       {plugin.manifest.builtinCore ? <Text style={{ color: token("muted-foreground"), fontSize: 12 }}>{t("pluginBuiltinCoreBadge")}</Text> :
-        <Action token={token} testID="plugin-toggle" role="switch" checked={plugin.enabled} label={t(plugin.enabled ? "pluginEnabled" : "pluginDisabled")}
-          disabled={busy} onPress={() => void run({ type: "enable", enabled: !plugin.enabled })} />}
+        <View style={styles.enableRow}>
+          <Text style={{ color: token("muted-foreground"), fontSize: 12 }}>{t("pluginEnableLabel")}</Text>
+          <Toggle token={token} testID="plugin-toggle" accessibilityLabel={t("pluginEnableLabel")} value={plugin.enabled} disabled={busy}
+            onValueChange={enabled => void run({ type: "enable", enabled })} />
+        </View>}
     </View>
-    {error || failure ? <Text selectable accessibilityLiveRegion="polite" style={{ color: token("foreground") }}>
-      {error || `${failure?.stage} · ${failure?.code ?? ""} · ${translate(failure?.reason ?? "")}`}
-    </Text> : null}
-    {plugin.dependencies.length > 0 ? <View style={styles.actions}>
-      {plugin.dependencies.map(dependency => {
-        const label = `${dependency.providerName?.[language] ?? dependency.service} ${dependency.versionRange} · ${dependencyLabel(dependency, language, t)}`;
-        const provider = dependency.providerPluginId;
-        return provider ? <Action key={dependency.service} token={token} label={label} onPress={() => onInspect(provider)} />
-          : <Text key={dependency.service} style={{ color: token("muted-foreground") }}>{label}</Text>;
-      })}
+    {failureState || lastFailure ? <FeedbackLine token={token} tone="error"
+      message={(failureState ?? lastFailure)!.message}
+      diagnostic={(failureState ?? lastFailure)!.diagnostic}
+      testID="plugin-error" labels={failureLabels} /> : null}
+    {plugin.dependencies.filter(dependency => !dependency.satisfied).length > 0 ? <View style={styles.actions}>
+      {plugin.dependencies.filter(dependency => !dependency.satisfied).map(dependency => renderDependency(dependency, "missing"))}
     </View> : null}
+    <Action token={token} testID="plugin-advanced-toggle" label={advanced ? t("hideAdvanced") : t("advancedSettings")}
+      selected={advanced} onPress={() => setAdvanced(value => !value)} />
+    {advanced ? <Section token={token} divider title={t("pluginAdvanced")} description={t("pluginAdvancedDescription")}>
+      <Text style={{ color: token("muted-foreground"), fontSize: 13 }}>{t("pluginVersion", { version: plugin.version })}</Text>
+      {plugin.dependencies.filter(dependency => dependency.satisfied).length > 0 ? <>
+        <Text style={{ color: token("muted-foreground"), fontSize: 13 }}>{t("pluginDependencies")}</Text>
+        <View style={styles.actions}>
+          {plugin.dependencies.filter(dependency => dependency.satisfied).map(dependency => renderDependency(dependency, "ready"))}
+        </View>
+      </> : null}
+    </Section> : null}
     {visible ? <PluginErrorBoundary token={token} label={t("pluginViewCrashedTitle")} retry={t("pluginViewRetry")}>
       {id === "codex" ? <CodexSettings {...settings} /> : id === "vision-person-tracker" ? <VisionSettings {...settings} />
         : id === "undercover" ? <UndercoverSettings {...settings} /> : null}
@@ -225,5 +243,6 @@ const styles = StyleSheet.create({
   detailHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
   detailHeadText: { flex: 1, minWidth: 0, gap: 4 },
   detailTitle: { fontSize: 19, fontWeight: "500", letterSpacing: 0 },
+  enableRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   crash: { gap: 12 },
 });

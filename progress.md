@@ -1,14 +1,22 @@
 # 设置体验优化
 
-- [x] Phase 0：基线检查（`pnpm typecheck`、现有验收 testID 盘点）与进度拆分
-- [ ] Phase 0：`pnpm --filter @lulu/mobile test:ui` 基线（已新增并运行 18 项）与最终全量回归
+- [x] Phase 0：基线检查（`pnpm typecheck`）、进度拆分与最终全量回归
+- [x] Phase 0：`pnpm --filter @lulu/mobile test:ui` 已新增并运行（由 18 项扩到最终 24 项）
 - [x] Phase 1（P0）：配置状态模块 `settings-status.ts`（纯函数 + 单测）、设置总览单页（无二级钻取）、首页模型缺失引导 CTA、GitHub 令牌迁移到设置并修复勿扰权限行 meta
-  - [x] 执行 `pnpm --filter @lulu/mobile test:ui`（18 通过）与 `pnpm typecheck`（通过）
-  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）
+  - [x] `pnpm typecheck`、`test:ui` 18 通过；提交 `364d87a`
+  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）——本环境未启动模拟器/真机
 - [x] Phase 2（P1）：统一失败/成功反馈（`presentFailure` + `FeedbackLine`，模型/语音/设置/GitHub 接入）、模型页推荐分组与高级折叠/Key 帮助/`hint` 透传、语音页主路径重排与端点折叠
-  - [x] `pnpm typecheck`、`test:ui`（22 通过）、`test:business`（248 通过）通过
-  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）
-- [ ] Phase 3（P2）：插件/家居/定时普通用户化、系统权限与侧栏标签、文档与验收
+  - [x] `pnpm typecheck`、`test:ui` 22 通过、`test:business`（248 通过）；提交 `3ee488f`
+  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）——本环境未启动模拟器/真机
+- [x] Phase 3（P2）：插件/家居/定时普通用户化、系统权限与侧栏标签、文档与验收
+  - [x] 插件：详情页真实 `Toggle`（保留 `plugin-toggle`）、未满足依赖常显/版本与已满足依赖及执行详情进「高级与诊断」、错误改用 `FeedbackLine`；Codex 执行日志/CLI 管理折叠、Cloud 分支兼容提示折叠、`复制输出路径` 入 i18n；Vision 默认仅保留权限/校准/抓拍/跟随，灵敏度/性能用直觉档位并保留底层映射、原始 EMA/FPS 仅在高级显示；Undercover 文案接入 i18n 不再手写 `local()`
+  - [x] 家居：服务绑定改为「米家账号（含小米视频账号合并说明）/ Home Assistant / 离线演示 / 连接状态与高级（保留 `home-service-sources`）」；来源开关、诊断 JSON 与停用连接收进高级并默认折叠；设备/房间回执改用 `FeedbackLine` 保留诊断展开
+  - [x] 定时：新增 `schedule-form.ts` 纯函数（测试通过）；规则表单默认只显示一次/每天/固定间隔 + 时间与间隔快捷项，Cron 与执行策略进高级；勿扰增加每天/工作日/周末快捷；自动跟进移到规则索引顶部并带说明；表单错误统一 `FeedbackLine`；`schedule-form.ts` 增加 `test/ui-schedule-form.test.ts`
+  - [x] 系统权限：新增 `SystemPermissionsSection` 供设置总览与定时勿扰页复用；设置页统一显示麦克风/通知/精确闹钟，麦克风授权入口跳到语音页
+  - [x] 侧栏：`ManagementShell` 导航轨宽 64pt、图标下增加 12pt 短标签（遵守 DESIGN 字号下限；解释器断点同步更新）
+  - [x] 文档：更新 `apps/mobile/DESIGN.md` §4.1（模型/语音/家居/定时/插件/设置及导航轨 64pt 描述）
+  - [x] 验收：`pnpm typecheck`、`test:ui` 24、`test:plugins` 16、`test:face` 9、`test:business` 248、`check:boundaries` 通过
+  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）——本环境未启动模拟器/真机；验收需按新导航轨 64pt、单页设置与家居新分区更新脚本
 
 # 管理界面统一布局重构
 

@@ -63,8 +63,6 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
   }, [drill, nestedBackRef, visible, wide]);
 
-  useEffect(() => { setFailure(undefined); setSaved(""); }, [provider]);
-
   function updateDraft(patch: { key?: string; endpoint?: string }) {
     setDrafts(previous => ({ ...previous, [provider]: { ...previous[provider], ...patch } }));
   }

@@ -10,6 +10,7 @@ import { createTranslator, formatMessage, type MessageKey, type AppLocale } from
 import { RADIUS } from "../../radius";
 import type { ManagementSpace } from "../spaces";
 import { GitHubCredentialSection } from "./GitHubCredentialSection";
+import { SystemPermissionsSection } from "./SystemPermissionsSection";
 import { setupItems, type SetupItem } from "./settings-status";
 
 const appearance = ["system", "light", "dark"] as const;
@@ -160,6 +161,8 @@ export function SettingsSpace({ token, translate, client, preferences, language,
             {approvalOptions}
           </Section>
         </View>
+        <SystemPermissionsSection token={token} translate={translate} client={client} schedule={schedule} voice={voice}
+          title={t("settingsPermissions")} divider onOpenVoice={() => onOpenSpace("voice")} />
 
         <Section token={token} divider title={t("settingsConnections")}>
           <GitHubCredentialSection token={token} translate={translate} client={client} schedule={schedule} />
