@@ -40,11 +40,9 @@ function isFailureRecord(error: unknown): error is RuntimeFailure | AgentFailure
 
 /** 把宿主错误拆成用户说明与完整诊断，不丢弃任何原始失败阶段或错误码。 */
 export function presentFailure(error: unknown, translate: (message: string) => string = text => text): FailurePresentation {
-  if (error instanceof HostError) {
-    return { message: translate(error.reason), diagnostic: failureMessage(error, translate) };
-  }
-  if (isFailureRecord(error)) {
-    return { message: translate(error.reason), diagnostic: failureMessage(error, translate) };
+  if (error instanceof HostError || isFailureRecord(error)) {
+    const failure = error as RuntimeFailure | AgentFailureInfo;
+    return { message: translate(failure.reason), diagnostic: failureMessage(failure, translate) };
   }
   const code = typeof error === "object" && error !== null && "code" in error
     && (typeof error.code === "string" || typeof error.code === "number")

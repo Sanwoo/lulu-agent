@@ -90,10 +90,10 @@ export function GitHubCredentialSection({ token, translate, schedule, client }: 
       </View>
     </> : null}
     {pending && !feedback?.message ? <FeedbackLine token={token} tone="info"
-      message={pending === "verify" ? t("githubPatVerifying") : t("saving")} testID="settings-github-pending" /> : null}
+      message={pending === "verify" ? t("githubPatVerifying") : t("saving")} testID="settings-github-pending" t={t} /> : null}
     {feedback?.message ? <FeedbackLine token={token} tone={feedback.tone} message={feedback.message}
       diagnostic={feedback.diagnostic} testID="settings-github-feedback"
-      labels={{ show: t("showDiagnostics"), hide: t("hideDiagnostics") }} /> : null}
+      t={t} /> : null}
   </Section>;
 }
 

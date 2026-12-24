@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Alert, Platform, StyleSheet, Text, View } from "react-native";
-import type { QuietHoursWindow, ScheduleRule, ScheduleTrigger } from "@lulu/runtime/schedule";
+import type { QuietHoursWindow, ScheduleRule } from "@lulu/runtime/schedule";
 import type { ScheduleControl, ScheduleView } from "../../../shared/protocol";
 import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
-import { Action, FeedbackLine, Field, NavRow, PageHeader, Section, SelectRow, type SelectOption, type SpaceTheme, Toggle, Workbench } from "../controls";
-import { createTranslator, type MessageKey, type Translator, type AppLocale, formatMessage } from "../../../shared/i18n/messages";
+import { Action, FailureLine, Field, NavRow, PageHeader, Section, SelectRow, type SelectOption, type SpaceTheme, Toggle, Workbench } from "../controls";
+import { createTranslator, type Translator, type AppLocale, formatMessage } from "../../../shared/i18n/messages";
 import { TABULAR_NUMBERS, TEXT } from "../../font";
 import { SystemPermissionsSection } from "../settings/SystemPermissionsSection";
 import {
@@ -42,7 +42,6 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   const savingForm = useRef(false);
   const [quietNow, setQuietNow] = useState(view.isQuietNow);
   const t = createTranslator(translate);
-  const errorLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   function reportError(message: string) { setError({ message, diagnostic: message }); }
   const foreground = token("foreground");
   const muted = token("muted-foreground");
@@ -59,8 +58,6 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   const narrowDetail = !wide && Boolean(editRule || editQuiet || selected || quietSystem || selectedQuiet);
   const panelKey = `${tab}:${editRule ? `rule-edit:${editRule.id ?? "new"}:${formSerial}` : editQuiet ? `quiet-edit:${editQuiet.id ?? "new"}:${formSerial}`
     : tab === "rules" ? selectedId ?? "list" : quietSystem ? "system" : selectedQuietId ?? "list"}`;
-  const compactFormTitle = editRule ? t(editRule.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")
-    : editQuiet ? t(editQuiet.id ? "quietEditDialogTitle" : "quietAddDialogTitle") : "";
   const drillTitle = editRule ? t(editRule.id ? "scheduleEditRuleTitle" : "scheduleCreateRuleTitle")
     : editQuiet ? t(editQuiet.id ? "quietEditDialogTitle" : "quietAddDialogTitle")
     : tab === "rules" ? (selected?.title || t("scheduleUntitledRule"))
@@ -327,8 +324,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
         label={t(tab === "rules" ? "scheduleNewRule" : "scheduleAddQuietWindow")}
         onPress={() => tab === "rules" ? openRuleForm() : openQuietForm()} />
     } />}
-    {error ? <FeedbackLine token={token} tone="error" message={error.message} diagnostic={error.diagnostic}
-      testID="schedule-error" labels={errorLabels} /> : null}
+    <FailureLine token={token} failure={error} testID="schedule-error" t={t} />
     <Workbench wide={wide} token={token} active={narrowDetail} hideDrillHeader={compactEditor}
       indexScrollKey={`schedules:${tab}:${filter}`} detailScrollKey={panelKey}
       onBack={() => {
@@ -354,7 +350,6 @@ function RuleForm({ token, t, translate, draft, change, save, cancel, previewSch
   const [advanced, setAdvanced] = useState(false);
   const previousTiming = useRef<Partial<Record<RuleDraft["kind"], string>>>({});
   const mode = ruleFormMode({ advanced, draft, policyLocked });
-  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   useEffect(() => {
     setPreview([]);
     setPreviewError(undefined);
@@ -390,12 +385,11 @@ function RuleForm({ token, t, translate, draft, change, save, cancel, previewSch
     <Field testID="schedule-rule-trigger" token={token} label={t(timingLabels[draft.kind])} value={draft.timing} onChangeText={timing => change({ ...draft, timing })}
       placeholder={draft.kind === "once" ? "2030-01-01 08:00" : draft.kind === "daily" ? "08:00" : draft.kind === "interval" ? "15" : "0 8 * * *"} />
     {preview.length ? <Text testID="schedule-trigger-preview" selectable style={[{ color: token("muted-foreground") }, TABULAR_NUMBERS]}>{preview.join("\n")}</Text> : null}
-    {previewError ? <FeedbackLine token={token} tone="error" message={previewError.message} diagnostic={previewError.diagnostic}
-      testID="schedule-preview-error" labels={failureLabels} /> : null}
+    <FailureLine token={token} failure={previewError} testID="schedule-preview-error" t={t} />
     {mode.lockedOpen ? null : <View style={styles.actions}><Action token={token} testID="schedule-advanced-toggle"
       label={mode.showAdvanced ? t("hideAdvanced") : t("advancedSettings")} selected={mode.showAdvanced}
       onPress={() => setAdvanced(value => !value)} /></View>}
-    {mode.showPolicy ? <>
+    {mode.showAdvanced ? <>
       <View style={styles.actions}>{([ ["check_only","schedulePolicyCheckOnly"], ["authorized_action","schedulePolicyAuthorizedAction"] ] as const).map(([policy,key]) =>
         <Action key={policy} token={token} testID={`schedule-policy-${policy}`} label={t(key)} selected={draft.policy === policy}
           disabled={policyLocked} onPress={() => change({ ...draft, policy })} />)}</View>
@@ -416,7 +410,7 @@ function QuietForm({ token, t, draft, change, save, cancel, saving, showTitle }:
     {showTitle ? <Text accessibilityRole="header" style={[styles.heading, { color: token("foreground") }]}>{t(draft.id ? "quietEditDialogTitle" : "quietAddDialogTitle")}</Text> : null}
     <Field token={token} label={t("quietLabelField")} value={draft.label} onChangeText={label => change({ ...draft, label })} />
     <View style={styles.actions}>
-      <Action token={token} label={t("quietPresetEveryDay")} selected={everyDay} onPress={() => change({ ...draft, days: [0, 1, 2, 3, 4, 5, 6] })} />
+      <Action token={token} label={t("quietEveryDay")} selected={everyDay} onPress={() => change({ ...draft, days: [0, 1, 2, 3, 4, 5, 6] })} />
       <Action token={token} label={t("quietPresetWeekdays")} selected={weekdays} onPress={() => change({ ...draft, days: [1, 2, 3, 4, 5] })} />
       <Action token={token} label={t("quietPresetWeekend")} selected={weekend} onPress={() => change({ ...draft, days: [0, 6] })} />
     </View>

@@ -4,7 +4,7 @@ import { Canvas, Path } from "@shopify/react-native-skia";
 import { PLUGIN_CATEGORIES, type PluginCategory, type PluginDependencyStatus, type PluginSnapshot } from "../../../shared/plugin-api";
 import type { PluginOutput, PluginOutputBuffer } from "../../../shared/plugin-output";
 import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
-import { Action, FeedbackLine, NavRow, PageHeader, Section, SelectRow, Toggle, Workbench, type SelectOption, type SpaceTheme } from "../controls";
+import { Action, FailureLine, NavRow, PageHeader, Section, SelectRow, Toggle, Workbench, type SelectOption, type SpaceTheme } from "../controls";
 import { CodexSettings } from "./CodexSettings";
 import type { PluginUiAction } from "./types";
 import { VisionSettings } from "./VisionSettings";
@@ -30,7 +30,7 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [id, setId] = useState<string>();
-  const t = createTranslator(translate);
+  const t = useMemo(() => createTranslator(translate), [translate]);
   const match = query.trim().toLocaleLowerCase();
   const categories = useMemo(
     () => PLUGIN_CATEGORIES.filter(category => plugins.some(plugin => plugin.category === category)),
@@ -40,8 +40,10 @@ export function PluginsSpace({ token, labels, translate, plugins, pluginOutput, 
     { id: "all", label: t("pluginCategoryAll"), testID: "plugin-filter-all" },
     ...categories.map(category => ({ id: category, label: t(categoryLabels[category]), testID: `plugin-filter-${category}` })),
   ];
-  const cards = plugins.filter(plugin => (filter === "all" || filter === plugin.category) && [plugin.id, plugin.manifest.name[language],
-    plugin.manifest.summary[language], t(categoryLabels[plugin.category])].some(value => value.toLocaleLowerCase().includes(match)));
+  const cards = useMemo(() => plugins.filter(plugin => (filter === "all" || filter === plugin.category)
+    && [plugin.id, plugin.manifest.name[language], plugin.manifest.summary[language],
+      t(categoryLabels[plugin.category])].some(value => value.toLocaleLowerCase().includes(match))),
+  [filter, language, match, plugins, t]);
   const selected = plugins.find(plugin => plugin.id === id) ?? (wide ? cards[0] : undefined);
   const back = () => setId(undefined);
   const narrowDetail = !wide && Boolean(selected);
@@ -167,7 +169,6 @@ function PluginDetail({ token, labels, translate, client, plugin, output, wide, 
     }
   };
   const t = createTranslator(translate);
-  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   const lastFailure = plugin.lastError ? presentFailure(plugin.lastError, translate) : undefined;
   const settings = { token, labels, translate, plugin, output, client, run, busy, wide, language, advanced };
   const renderDependency = (dependency: PluginDependencyStatus, keyPrefix: string) => {
@@ -193,10 +194,7 @@ function PluginDetail({ token, labels, translate, client, plugin, output, wide, 
             onValueChange={enabled => void run({ type: "enable", enabled })} />
         </View>}
     </View>
-    {failureState || lastFailure ? <FeedbackLine token={token} tone="error"
-      message={(failureState ?? lastFailure)!.message}
-      diagnostic={(failureState ?? lastFailure)!.diagnostic}
-      testID="plugin-error" labels={failureLabels} /> : null}
+    <FailureLine token={token} failure={failureState ?? lastFailure} testID="plugin-error" t={t} />
     {plugin.dependencies.filter(dependency => !dependency.satisfied).length > 0 ? <View style={styles.actions}>
       {plugin.dependencies.filter(dependency => !dependency.satisfied).map(dependency => renderDependency(dependency, "missing"))}
     </View> : null}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import type { ScheduleView, StartupSnapshot } from "../../../shared/protocol";
 import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
-import { Action, FeedbackLine, Section, type SpaceTheme } from "../controls";
+import { Action, FailureLine, Section, type SpaceTheme } from "../controls";
 import { createTranslator } from "../../../shared/i18n/messages";
 import { voicePermissionNotice } from "../voice/voice-permission";
 
@@ -22,7 +22,6 @@ export function SystemPermissionsSection({ token, translate, client, schedule, v
   const t = createTranslator(translate);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FailurePresentation>();
-  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   const foreground = token("foreground");
   const muted = token("muted-foreground");
   const notification = notificationKeys[schedule.notification as keyof typeof notificationKeys] ?? "schedulePermUnavailable";
@@ -76,8 +75,7 @@ export function SystemPermissionsSection({ token, translate, client, schedule, v
       <Action token={token} testID="system-permission-alarm-settings" label={t("scheduleOpenSystemSettings")} disabled={busy}
         onPress={() => void act(() => client.scheduleControl({ type: "exactAlarm" }))} />
     </View> : null}
-    {failure ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
-      testID="system-permission-error" labels={failureLabels} /> : null}
+    <FailureLine token={token} failure={failure} testID="system-permission-error" t={t} />
   </Section>;
 }
 

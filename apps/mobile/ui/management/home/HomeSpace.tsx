@@ -6,7 +6,7 @@ import { formatTileSpanDimensions, packBentoTiles, parseTileSpanDimensions, reso
 import type { HomeControl, HomeView } from "../../../shared/protocol";
 import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
 import { CameraMonitor } from "./CameraMonitor";
-import { Action, FeedbackLine, IndexCaption, NavRow, PageHeader, Toggle, Workbench, type SpaceTheme } from "../controls";
+import { Action, FailureLine, IndexCaption, NavRow, PageHeader, Toggle, Workbench, type SpaceTheme } from "../controls";
 import { DeviceControls, HomeCardControls } from "./HomeDeviceControls";
 import { HomeServices, type HomeServiceSection } from "./HomeServices";
 import { VideoLogin } from "./VideoLogin";
@@ -38,7 +38,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   const [gridWidth, setGridWidth] = useState(0);
   const [region, setRegion] = useState(view.configuration.region);
   const [failure, setFailure] = useState<FailurePresentation>();
-  const [receipts, setReceipts] = useState<Record<string, { text: string; diagnostic?: string }>>({});
+  const [receipts, setReceipts] = useState<Record<string, Required<FailurePresentation>>>({});
   const [busy, setBusy] = useState(false);
   const currentAction = useRef<symbol | undefined>(undefined);
   const deviceActions = useRef(new Set<symbol>());
@@ -47,7 +47,6 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
   const foreground = token("foreground");
   const muted = token("muted-foreground");
   const t = createTranslator(translate);
-  const feedbackLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   const rooms = view.dashboard?.rooms ?? [];
   const room = rooms.find(item => item.id === roomId);
   const editing = Boolean(room && room.id === editingRoom);
@@ -121,8 +120,8 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
     return () => { if (nestedBackRef.current === back) nestedBackRef.current = undefined; };
   }, [visible, wide, drill, editing, inspectId, selected?.id, tab, view.video.signingIn, view.video.login.attempt, nestedBackRef]);
 
-  function showReceipt(id: string, receipt: string, diagnostic?: string) {
-    setReceipts(items => ({ ...items, [id]: { text: receipt, diagnostic } }));
+  function showReceipt(id: string, message: string, diagnostic?: string) {
+    setReceipts(items => ({ ...items, [id]: { message, diagnostic: diagnostic ?? message } }));
   }
 
   async function perform(input: HomeControl, receiptId?: string) {
@@ -356,8 +355,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
         <Action token={token} label={t("homeRoomTurnOffAll")} disabled={busy || !room.roomPowerEntities.turnOffIds.length}
           onPress={() => void perform({ type: "room.power", roomId: room.id, on: false }, room.id)} />
       </View>
-      {receipts[room.id] ? <FeedbackLine token={token} tone="info" message={receipts[room.id].text}
-        diagnostic={receipts[room.id].diagnostic} testID={`home-room-receipt-${room.id}`} labels={feedbackLabels} /> : null}
+      <FailureLine token={token} failure={receipts[room.id]} tone="info" testID={`home-room-receipt-${room.id}`} t={t} />
     </> : null}
     {room?.environment.length ? <View style={styles.actions}>{room.environment.map(item =>
       <Text key={item.key} style={[{ color: muted }, TABULAR_NUMBERS]}>{`${item.label} ${item.value}`}</Text>)}</View> : null}
@@ -431,8 +429,7 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
       connectionId={view.connection.connectionId} onLogin={startVideo} /> : null}
     <DeviceControls {...{ token, labels, translate }} appliance={selected} disabled={busy || !selected.online}
       send={(id, domain, service, data) => void device(selected.id, id, domain, service, data)} />
-    {receipts[selected.id] ? <FeedbackLine token={token} tone="info" message={receipts[selected.id].text}
-      diagnostic={receipts[selected.id].diagnostic} testID="home-receipt" labels={feedbackLabels} /> : null}
+    <FailureLine token={token} failure={receipts[selected.id]} tone="info" testID="home-receipt" t={t} />
   </> : null;
 
   const drillTitle = tab === "services"
@@ -449,14 +446,13 @@ export function HomeSpace({ token, labels, translate, view, client, wide, visibl
       <Action token={token} label={labels.refresh} disabled={busy || view.loading || view.signingIn || view.configuration.mode === "disabled"}
         onPress={() => void perform({ type: "connect" })} />
     } />}
-    {displayFailure ? <FeedbackLine token={token} tone="error" message={displayFailure.message} diagnostic={displayFailure.diagnostic}
-      testID="home-error" labels={feedbackLabels} /> : null}
+    <FailureLine token={token} failure={displayFailure} testID="home-error" t={t} />
     <Workbench wide={wide} token={token} active={narrowDetail}
       indexScrollKey={`home-index:${tab}`} detailScrollKey={detailKey}
       onBack={closeDetail} backLabel={drillBackLabel} drillTitle={drillTitle}
       index={index}
       detail={tab === "services"
-        ? <HomeServices {...{ token, labels, translate, view, language, busy, region, setRegion, perform }} section={section}
+        ? <HomeServices {...{ token, labels, translate, view, busy, region, setRegion, perform }} section={section}
           narrowDetail={narrowDetail} visible={visible && (wide || drill)} onStartVideo={startVideo} onEnableDemo={enableDemo} />
         : selected && !editing ? deviceDetail : grid} />
   </View>;

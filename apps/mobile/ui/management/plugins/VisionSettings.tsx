@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, Text, View, type ViewProps } from "react-native";
 import type { VisionPersonTrackerCommand, VisionPersonTrackerState } from "../../../shared/plugin-public/vision";
 import { presentFailure, type FailurePresentation } from "../../client";
-import { Action, FeedbackLine, Section, Toggle } from "../controls";
+import { Action, FailureLine, Section, Toggle } from "../controls";
 import type { PluginSettingsProps } from "./types";
 import { RADIUS } from "../../radius";
 import { createTranslator, type MessageKey } from "../../../shared/i18n/messages";
@@ -15,12 +15,12 @@ export const DeviceCameraPreview = requireNativeViewManager<ViewProps & { sessio
 
 const sensitivityOptions: ReadonlyArray<{ value: number; key: MessageKey }> = [
   { value: 0.25, key: "visionSensitivityStable" },
-  { value: 0.45, key: "visionSensitivityBalanced" },
+  { value: 0.45, key: "visionBalanced" },
   { value: 0.75, key: "visionSensitivityResponsive" },
 ];
 const performanceOptions: ReadonlyArray<{ value: number; key: MessageKey }> = [
   { value: 4, key: "visionPerformanceEco" },
-  { value: 6, key: "visionPerformanceBalanced" },
+  { value: 6, key: "visionBalanced" },
   { value: 10, key: "visionPerformanceSmooth" },
 ];
 
@@ -32,7 +32,6 @@ export function VisionSettings({ token, translate, plugin, client, run, busy, ad
   const t = createTranslator(translate);
   const color = token("foreground");
   const muted = token("muted-foreground");
-  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   const calibrationOpen = Boolean(state.calibrationPreviewOpen);
   const sessionId = calibrationOpen ? state.previewSessionId : undefined;
   const displayed = viewState?.sessionId === sessionId ? viewState : undefined;
@@ -51,14 +50,7 @@ export function VisionSettings({ token, translate, plugin, client, run, busy, ad
   const tracking = state.primaryTarget;
   const thumb = state.lastPortrait;
   const rawProblem = displayed?.failure || state.lastError || "";
-  const problem = failure
-    ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
-      testID="vision-error" labels={failureLabels} />
-    : rawProblem
-      ? <FeedbackLine token={token} tone="error" message={translate(rawProblem)}
-        diagnostic={rawProblem.startsWith("@lulu:") ? undefined : rawProblem}
-        testID="vision-error" labels={failureLabels} />
-      : null;
+  const problemFailure: FailurePresentation | undefined = failure ?? (rawProblem ? presentFailure(rawProblem, translate) : undefined);
 
   return <View style={styles.sections}>
     <Section token={token} title={t("visionFrontCameraCalibration")}>
@@ -84,7 +76,7 @@ export function VisionSettings({ token, translate, plugin, client, run, busy, ad
         <Action token={token} label={t("visionCapturePortrait")} disabled={disabled || state.permission === "unavailable"}
           onPress={() => void command({ type: "capture_portrait" })} />
       </View>
-      {problem}
+      <FailureLine token={token} failure={problemFailure} testID="vision-error" t={t} />
       {displayed?.width ? <Text style={{ color: muted }}>{`${displayed.width} × ${displayed.height}`}</Text> : null}
       {thumb ? <Image source={{ uri: thumb.dataUri }} style={styles.portrait} resizeMode="contain" accessibilityLabel={t("visionTemporaryPortrait")} /> : null}
     </Section>

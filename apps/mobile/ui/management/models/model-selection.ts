@@ -42,14 +42,6 @@ export function groupModelBrands(catalog: LlmCatalogSnapshot): ModelBrandGroups 
   return groups;
 }
 
-export interface ModelFieldInput {
-  isCustom: boolean;
-  connected: boolean;
-  advanced: boolean;
-  modelCount: number;
-  hasSavedOrDefaultModel: boolean;
-}
-
 export interface ModelFieldVisibility {
   /** 自定义兼容端点需要协议 Select、端点与默认模型 ID 作为主流程字段；内置服务商对应字段收进高级。 */
   showProtocolSelect: boolean;
@@ -63,7 +55,9 @@ export interface ModelFieldVisibility {
   showBaseUrlRecord: boolean;
 }
 
-export function modelFieldVisibility({ isCustom, connected, advanced, modelCount, hasSavedOrDefaultModel }: ModelFieldInput): ModelFieldVisibility {
+export function modelFieldVisibility({ isCustom, connected, advanced, modelCount, hasSavedOrDefaultModel }: {
+  isCustom: boolean; connected: boolean; advanced: boolean; modelCount: number; hasSavedOrDefaultModel: boolean;
+}): ModelFieldVisibility {
   const needsModelId = !isCustom && !connected && !hasSavedOrDefaultModel;
   return {
     showProtocolSelect: isCustom,

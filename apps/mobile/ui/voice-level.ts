@@ -15,8 +15,16 @@ function subscribe(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
+function noopSubscribe() {
+  return () => {};
+}
+
 function getSnapshot(): number {
   return level;
+}
+
+function getInactiveSnapshot(): number {
+  return 0;
 }
 
 export function publishVoiceLevel(value: number): void {
@@ -26,6 +34,7 @@ export function publishVoiceLevel(value: number): void {
   for (const listener of [...listeners]) listener();
 }
 
-export function useVoiceLevel(): number {
-  return useSyncExternalStore(subscribe, getSnapshot, () => 0);
+/** 不可见空间不订阅高频电平，避免 ~15Hz 声音事件驱动隐藏管理页面重渲染。 */
+export function useVoiceLevel(active = true): number {
+  return useSyncExternalStore(active ? subscribe : noopSubscribe, active ? getSnapshot : getInactiveSnapshot, getInactiveSnapshot);
 }

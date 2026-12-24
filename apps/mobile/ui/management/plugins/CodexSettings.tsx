@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import type { CodexPluginCommand, CodexPluginState } from "../../../shared/plugin-public/codex";
 import { presentFailure, type FailurePresentation } from "../../client";
-import { Action, FeedbackLine, Field, Section } from "../controls";
+import { Action, FailureLine, Field, Section } from "../controls";
 import type { PluginSettingsProps } from "./types";
 import { createTranslator } from "../../../shared/i18n/messages";
 
@@ -23,7 +23,6 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
   const t = createTranslator(translate);
   const color = token("foreground");
   const muted = token("muted-foreground");
-  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
   const accountStatus = !plugin.enabled ? "pluginDisabled" : authorizing ? "pluginAuthorizing" : signedIn ? "pluginSignedIn"
     : auth?.state === "unavailable" ? "pluginAccountUnavailable" : "pluginSignedOut";
   const command = (command: CodexPluginCommand) => run({ type: "command", command });
@@ -72,8 +71,7 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
         <Action token={token} label={t("pluginExecutionDetails")} selected={details} onPress={() => setDetails(value => !value)} />
         {details ? <>
           <Text selectable style={{ color: muted }}>{receipt ? `${receipt.stage} · ${receipt.state}${receipt.exitCode === null ? "" : ` · ${receipt.exitCode}`}` : t("pluginRecentNoRecord")}</Text>
-          {receiptFailure ? <FeedbackLine token={token} tone="error" message={receiptFailure.message} diagnostic={receiptFailure.diagnostic}
-            testID="codex-receipt-error" labels={failureLabels} /> : null}
+          <FailureLine token={token} failure={receiptFailure} testID="codex-receipt-error" t={t} />
           {(output?.stderr ?? receipt?.stderr) ? <Text selectable style={{ color: muted }}>{output?.stderr ?? receipt?.stderr}</Text> : null}
           {(output?.stdout ?? receipt?.stdout) ? <Text selectable style={{ color: muted }}>{output?.stdout ?? receipt?.stdout}</Text> : null}
           {receipt?.outputFiles ? <Action token={token} label={t("pluginCopyOutputPaths")} onPress={() => {
@@ -131,8 +129,7 @@ export function CodexSettings({ token, translate, plugin, output, client, run, b
       }} /> : null}
       {confirmation ? <Text accessibilityLiveRegion="polite" style={{ color }}>{confirmation}</Text> : null}
     </Section>
-    {failure ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
-      testID="codex-error" labels={failureLabels} /> : null}
+    <FailureLine token={token} failure={failure} testID="codex-error" t={t} />
   </View>;
 }
 

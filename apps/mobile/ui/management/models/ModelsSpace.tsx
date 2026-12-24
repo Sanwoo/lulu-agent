@@ -5,7 +5,7 @@ import {
 import type { CompatibleApiProtocol } from "@lulu/runtime/agent/llm-providers";
 import type { StartupSnapshot } from "../../../shared/protocol";
 import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
-import { Action, FeedbackLine, Field, IndexCaption, NavRow, PageHeader, Section, SelectRow, Workbench, type SpaceTheme } from "../controls";
+import { Action, FailureLine, Field, IndexCaption, NavRow, PageHeader, Section, SelectRow, Workbench, type SpaceTheme } from "../controls";
 import { fieldRevealOffset } from "./field-reveal";
 import { localizeModelCatalog, MODEL_LABELS } from "./model-catalog-display";
 import { channelForBrand, groupModelBrands, modelFieldVisibility, selectedBrand, selectedChannel } from "./model-selection";
@@ -240,7 +240,6 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
   const secondary = token("muted-foreground");
   const border = token("border");
   const t = createTranslator(translate);
-  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
 
   useEffect(() => {
     mounted.current = true;
@@ -393,8 +392,7 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
               ) : null}
             </>
           )}
-          {flowFailure ? <FeedbackLine token={token} tone="error" message={flowFailure.message}
-            diagnostic={flowFailure.diagnostic} testID={`model-flow-error-${providerId}`} labels={failureLabels} /> : null}
+          <FailureLine token={token} failure={flowFailure} testID={`model-flow-error-${providerId}`} t={t} />
           <Action token={token} label={flow.running ? labels.cancelAuthorization : labels.close}
             onPress={() => void cancelAuthorization(flow.requestId)} />
         </View>
@@ -443,8 +441,7 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
       setSelected(undefined);
     }} onFocus={onFocusField} /> : null}
     {authBlocks}
-    {failure ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
-      testID={`model-error-${providerId}`} labels={failureLabels} /> : null}
+    <FailureLine token={token} failure={failure} testID={`model-error-${providerId}`} t={t} />
 
     {/* 可枚举的配置项走记录行：标签 / 值 / 状态三列对齐，行高 44。
         认证动作放在它前面，保证首屏先看到「现在能做什么」。 */}
@@ -473,11 +470,8 @@ function ProviderSettings({ catalog, authorization, brand, channel, client, visi
         {active ? labels.activeForThisConversation
           : translate(formatMessage("activeModel", { model: catalog.active?.modelId }))}
       </Text> : null}
-      {channel.modelsFailure ? (() => {
-        const presentation = presentFailure(channel.modelsFailure, translate);
-        return <FeedbackLine token={token} tone="error" message={presentation.message} diagnostic={presentation.diagnostic}
-          testID={`model-list-error-${providerId}`} labels={failureLabels} />;
-      })() : null}
+      <FailureLine token={token} failure={channel.modelsFailure ? presentFailure(channel.modelsFailure, translate) : undefined}
+        testID={`model-list-error-${providerId}`} t={t} />
       {!channel.models.length ? <Text style={{ color: secondary, fontSize: 13 }}>{refreshing ? labels.loadingOnlineModels
         : connected ? labels.noModelsReturnedEnterAModelId : labels.connectToLoadAvailableModels}</Text> : null}
       {channel.models.map(model => {

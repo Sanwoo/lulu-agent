@@ -113,7 +113,7 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
     setManage(next.manage);
     setSpace(next.space);
   }, []);
-  const navigate = (
+  const navigate = useCallback((
     kind: string,
     target: { manage: false } | { manage: true; space: ManagementSpace },
     update?: () => void,
@@ -128,18 +128,19 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
       });
     }
     update?.();
-  };
-  const home = () => navigate("back_home", { manage: false });
-  const selectSpace = (target: ManagementSpace) => navigate("switch_space", { manage: true, space: target });
-  const openTask = (taskId: string) => navigate("open_task", { manage: true, space: "tasks" }, () => setFocusTask({ id: taskId }));
-  const newConversation = () => navigate("back_home", { manage: false }, () => {
+  }, [applyNavigation]);
+  const home = useCallback(() => navigate("back_home", { manage: false }), [navigate]);
+  const selectSpace = useCallback((target: ManagementSpace) => navigate("switch_space", { manage: true, space: target }), [navigate]);
+  const openTask = useCallback((taskId: string) => navigate("open_task", { manage: true, space: "tasks" },
+    () => setFocusTask({ id: taskId })), [navigate]);
+  const newConversation = useCallback(() => navigate("back_home", { manage: false }, () => {
     setResetComposeDraft(false);
     setComposeRequest(value => value + 1);
-  });
-  const continueConversation = () => navigate("back_home", { manage: false }, () => {
+  }), [navigate]);
+  const continueConversation = useCallback(() => navigate("back_home", { manage: false }, () => {
     setResetComposeDraft(true);
     setComposeRequest(value => value + 1);
-  });
+  }), [navigate]);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme();

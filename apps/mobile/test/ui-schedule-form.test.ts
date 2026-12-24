@@ -27,17 +27,15 @@ test("schedule drafts round-trip once, interval, daily and cron triggers", () =>
 
 test("rule form mode hides cron and policy until advanced, but keeps existing complex rules open", () => {
   assert.deepEqual(ruleFormMode({ advanced: false, draft: { kind: "daily", policy: "check_only" }, policyLocked: false }), {
-    showAdvanced: false, kinds: ["once", "daily", "interval"], showPolicy: false, lockedOpen: false,
+    showAdvanced: false, kinds: ["once", "daily", "interval"], lockedOpen: false,
   });
   const advanced = ruleFormMode({ advanced: true, draft: { kind: "daily", policy: "authorized_action" }, policyLocked: false });
   assert.equal(advanced.showAdvanced, true);
-  assert.equal(advanced.showPolicy, true);
   assert.deepEqual(advanced.kinds, ["once", "daily", "interval", "cron"]);
   const cron = ruleFormMode({ advanced: false, draft: { kind: "cron", policy: "check_only" }, policyLocked: false });
   assert.equal(cron.showAdvanced, true);
   assert.equal(cron.lockedOpen, true);
-  assert.equal(cron.showPolicy, true);
   const locked = ruleFormMode({ advanced: false, draft: { kind: "daily", policy: "authorized_action" }, policyLocked: true });
   assert.equal(locked.lockedOpen, true);
-  assert.equal(locked.showPolicy, true);
+  assert.equal(locked.showAdvanced, true);
 });

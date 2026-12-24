@@ -2,7 +2,6 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { MIOT_REGIONS, type MiotRegion } from "@lulu/contracts";
 import { HOME_SOURCE_IDS } from "@lulu/home-devices";
-import type { AppLocale } from "../../../shared/i18n/messages";
 import type { HomeControl, HomeView } from "../../../shared/protocol";
 import { createTranslator } from "../../../shared/i18n/messages";
 import { Action, Field, Section, SelectRow, Toggle, type SpaceTheme } from "../controls";
@@ -28,7 +27,7 @@ const regionLabels: Record<MiotRegion, keyof SpaceTheme["labels"]> = {
  */
 export function HomeServices({ view, section, visible, narrowDetail, translate, busy, region, setRegion, perform, onStartVideo, onEnableDemo,
   token, labels }: SpaceTheme & {
-  view: HomeView; section: HomeServiceSection; visible: boolean; narrowDetail: boolean; language: AppLocale; busy: boolean; region: MiotRegion;
+  view: HomeView; section: HomeServiceSection; visible: boolean; narrowDetail: boolean; busy: boolean; region: MiotRegion;
   setRegion: (region: MiotRegion) => void;
   perform: (input: HomeControl, receiptId?: string) => Promise<boolean>;
   onStartVideo: () => void; onEnableDemo: () => void;

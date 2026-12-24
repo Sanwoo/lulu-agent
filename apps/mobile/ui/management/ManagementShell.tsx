@@ -1,5 +1,5 @@
 import type { AppLocale } from "../../shared/i18n/messages";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementRef, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementRef, type ReactNode } from "react";
 import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
 import type { StartupSnapshot } from "../../shared/protocol";
@@ -17,7 +17,7 @@ import { VoiceSpace } from "./voice/VoiceSpace";
 import { RADIUS } from "../radius";
 import { formatMessage } from "../../shared/i18n/messages";
 
-import { MANAGEMENT_SPACES, type ManagementSpace } from "./spaces";
+import type { ManagementSpace } from "./spaces";
 export type { ManagementSpace } from "./spaces";
 
 /**
@@ -31,6 +31,11 @@ function useVisitedSpaces() {
   }, []);
   return [visited, visit] as const;
 }
+
+// 已访问的空间常驻挂载；memo 让隐藏页面跳过无关快照事件的重渲染。
+const MemoModels = memo(ModelsSpace), MemoVoice = memo(VoiceSpace), MemoTasks = memo(TasksSpace);
+const MemoSchedules = memo(SchedulesSpace), MemoSettings = memo(SettingsSpace);
+const MemoHome = memo(HomeSpace), MemoPlugins = memo(PluginsSpace);
 
 export function ManagementShell({ visible, active, insets, width, client, snapshot, activity, space, selectSpace, onBack, onNewConversation,
   focusSchedule, focusTask, focusPlugin, onTask, onContinue, notice,
@@ -91,11 +96,11 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
   const scheduleWarning = snapshot.schedule.interactions.length > 0 || snapshot.schedule.rules.some(rule => rule.state === "unconfirmed");
   const scheduleActive = snapshot.schedule.rules.some(rule => rule.state === "running" || (rule.state === "active" && rule.enabled));
   const faceDot = [styles.faceDot, { backgroundColor: token("eye-core") }];
-  function openSpace(target: ManagementSpace) {
+  const openSpace = useCallback((target: ManagementSpace) => {
     if (target === "voice" && !snapshot.voice) return;
     Keyboard.dismiss();
     selectSpace(target);
-  }
+  }, [selectSpace, snapshot.voice]);
   const rail = (target: ManagementSpace, label: string, testID: string, options?: {
     onPress?: () => void; indicator?: "verified" | "warning"; indicatorLabel?: string;
   }) => (
@@ -142,34 +147,34 @@ export function ManagementShell({ visible, active, insets, width, client, snapsh
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "android" ? "padding" : undefined}>
         <View style={styles.content}>
           {spaceVisible("models") || visited.models ? <Page visible={spaceVisible("models")}>
-            <ModelsSpace {...{ token, labels, translate, wide, client, notice, nestedBackRef }} visible={spaceVisible("models")}
+            <MemoModels {...{ token, labels, translate, wide, client, notice, nestedBackRef }} visible={spaceVisible("models")}
               catalog={snapshot.models} authorization={snapshot.modelAuthorization} />
           </Page> : null}
           {snapshot.voice && (spaceVisible("voice") || visited.voice) ? (
             <Page visible={spaceVisible("voice")}>
-              <VoiceSpace {...{ token, labels, translate, wide, client, nestedBackRef }} voice={snapshot.voice} visible={spaceVisible("voice")} />
+              <MemoVoice {...{ token, labels, translate, wide, client, nestedBackRef }} voice={snapshot.voice} visible={spaceVisible("voice")} />
             </Page>
           ) : null}
           {spaceVisible("tasks") || visited.tasks ? (
             <Page visible={spaceVisible("tasks")}>
-              <TasksSpace {...{ token, labels, translate, language, wide, client, onNewConversation }} visible={spaceVisible("tasks")}
+              <MemoTasks {...{ token, labels, translate, language, wide, client, onNewConversation }} visible={spaceVisible("tasks")}
                 initial={snapshot.tasks} live={snapshot.foregroundTask} change={activity} nestedBackRef={nestedBackRef} focusTask={focusTask} />
             </Page>
           ) : null}
           {spaceVisible("schedules") || visited.schedules ? <Page visible={spaceVisible("schedules")}>
-            <SchedulesSpace {...{ token, labels, translate, wide, client, onTask, onContinue, language, nestedBackRef }} visible={spaceVisible("schedules")}
+            <MemoSchedules {...{ token, labels, translate, wide, client, onTask, onContinue, language, nestedBackRef }} visible={spaceVisible("schedules")}
               view={snapshot.schedule} focus={focusSchedule} onFormOpenChange={setSchedulesFormOpen} />
           </Page> : null}
           {spaceVisible("settings") || visited.settings ? <Page visible={spaceVisible("settings")}>
-            <SettingsSpace {...{ token, labels, translate, client }} preferences={snapshot.preferences} language={language}
+            <MemoSettings {...{ token, labels, translate, client }} preferences={snapshot.preferences} language={language}
               visible={spaceVisible("settings")} schedule={snapshot.schedule} models={snapshot.models} voice={snapshot.voice}
               home={snapshot.home} onOpenSpace={openSpace} />
           </Page> : null}
           {spaceVisible("home") || visited.home ? <Page visible={spaceVisible("home")}>
-            <HomeSpace {...{ token, labels, translate, wide, client, active, language, nestedBackRef, notice }} visible={spaceVisible("home")} view={snapshot.home} />
+            <MemoHome {...{ token, labels, translate, wide, client, active, language, nestedBackRef, notice }} visible={spaceVisible("home")} view={snapshot.home} />
           </Page> : null}
           {spaceVisible("plugins") || visited.plugins ? <Page visible={spaceVisible("plugins")}>
-            <PluginsSpace {...{ token, labels, translate, wide, client, language, nestedBackRef, focusPlugin }} visible={spaceVisible("plugins")} plugins={snapshot.plugins} pluginOutput={snapshot.pluginOutput} />
+            <MemoPlugins {...{ token, labels, translate, wide, client, language, nestedBackRef, focusPlugin }} visible={spaceVisible("plugins")} plugins={snapshot.plugins} pluginOutput={snapshot.pluginOutput} />
           </Page> : null}
         </View>
       </KeyboardAvoidingView>

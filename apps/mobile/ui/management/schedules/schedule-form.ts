@@ -60,7 +60,6 @@ export function triggerFor(draft: RuleDraft): ScheduleTrigger {
 export interface RuleFormMode {
   showAdvanced: boolean;
   kinds: RuleDraft["kind"][];
-  showPolicy: boolean;
   lockedOpen: boolean;
 }
 
@@ -71,7 +70,6 @@ export function ruleFormMode(input: { advanced: boolean; draft: Pick<RuleDraft, 
   return {
     showAdvanced,
     kinds: showAdvanced ? ["once", "daily", "interval", "cron"] : ["once", "daily", "interval"],
-    showPolicy: showAdvanced,
     lockedOpen,
   };
 }

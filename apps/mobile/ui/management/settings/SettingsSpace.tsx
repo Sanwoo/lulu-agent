@@ -4,7 +4,7 @@ import type { AppPreferences, PreferenceUpdate } from "../../../shared/preferenc
 import type { StartupSnapshot } from "../../../shared/protocol";
 import { presentFailure, type FailurePresentation, type BusinessClient } from "../../client";
 import {
-  FeedbackLine, NavRow, PageHeader, Section, SelectRow, Toggle, type SpaceTheme,
+  FailureLine, FeedbackLine, NavRow, PageHeader, Section, SelectRow, Toggle, type SpaceTheme,
 } from "../controls";
 import { createTranslator, formatMessage, type MessageKey, type AppLocale } from "../../../shared/i18n/messages";
 import { RADIUS } from "../../radius";
@@ -20,6 +20,10 @@ const approvals: ReadonlyArray<{ id: AppPreferences["taskApprovalMode"]; title: 
   { id: "local_auto", title: "taskApprovalLocalAuto", detail: "taskApprovalLocalAutoDescription" },
   { id: "yolo", title: "taskApprovalYolo", detail: "taskApprovalYoloDescription" },
 ] as const;
+const setupStateLabels: Record<SetupItem["state"], MessageKey> = {
+  ready: "setupReady", needs_setup: "setupNeedsSetup", optional: "setupOptional",
+  attention: "setupAttention", unavailable: "setupUnavailable",
+};
 
 type SaveState =
   | { kind: "idle" }
@@ -44,7 +48,6 @@ export function SettingsSpace({ token, translate, client, preferences, language,
   const foreground = token("foreground");
   const muted = token("muted-foreground");
   const items = setupItems({ models, voice, home });
-  const feedbackLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
 
   function update(change: PreferenceUpdate) {
     if (operation.current) return;
@@ -66,14 +69,10 @@ export function SettingsSpace({ token, translate, client, preferences, language,
   }
 
   function statusMeta(item: SetupItem): string {
-    if (item.state === "ready") {
-      return item.id === "models" && models.active
-        ? `${t("setupReady")} · ${models.active.modelId}` : t("setupReady");
+    if (item.state === "ready" && item.id === "models" && models.active) {
+      return `${t("setupReady")} · ${models.active.modelId}`;
     }
-    if (item.state === "needs_setup") return t("setupNeedsSetup");
-    if (item.state === "optional") return t("setupOptional");
-    if (item.state === "attention") return t("setupAttention");
-    return t("setupUnavailable");
+    return t(setupStateLabels[item.state]);
   }
 
   function statusTitle(item: SetupItem): string {
@@ -90,13 +89,12 @@ export function SettingsSpace({ token, translate, client, preferences, language,
 
   const feedback = saveState.kind === "failed"
     ? <View testID="preference-error">
-      <FeedbackLine token={token} tone="error" message={saveState.failure.message}
-        diagnostic={saveState.failure.diagnostic} testID="settings-feedback" labels={feedbackLabels} />
+      <FailureLine token={token} failure={saveState.failure} testID="settings-feedback" t={t} />
     </View>
     : saveState.kind === "saved"
-      ? <FeedbackLine token={token} tone="success" message={t("settingsSaved")} testID="settings-feedback" />
+      ? <FeedbackLine token={token} tone="success" message={t("settingsSaved")} testID="settings-feedback" t={t} />
       : saveState.kind === "pending"
-        ? <FeedbackLine token={token} tone="info" message={t("saving")} testID="settings-feedback" />
+        ? <FeedbackLine token={token} tone="info" message={t("saving")} testID="settings-feedback" t={t} />
         : null;
 
   const approvalOptions = approvals.map(({ id, title, detail }) => {
@@ -123,7 +121,7 @@ export function SettingsSpace({ token, translate, client, preferences, language,
           <View style={styles.nav}>
             {items.map(item => <NavRow key={item.id} token={token} testID={`settings-status-${item.id}`}
               title={statusTitle(item)} meta={statusMeta(item)} disabled={item.state === "unavailable"}
-              onPress={() => { if (item.state !== "unavailable") onOpenSpace(item.target); }} />)}
+              onPress={() => { if (item.state !== "unavailable") onOpenSpace(item.id); }} />)}
           </View>
         </Section>
 

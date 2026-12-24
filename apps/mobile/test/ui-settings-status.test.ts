@@ -60,18 +60,18 @@ function snapshot(overrides: {
 
 test("settings overview derives model, voice and home states from the snapshot", () => {
   assert.deepEqual(setupItems(snapshot()), [
-    { id: "models", target: "models", state: "needs_setup" },
-    { id: "voice", target: "voice", state: "unavailable" },
-    { id: "home", target: "home", state: "optional" },
+    { id: "models", state: "needs_setup" },
+    { id: "voice", state: "unavailable" },
+    { id: "home", state: "optional" },
   ]);
   assert.deepEqual(setupItems(snapshot({ active: true, voice: "ready", home: "healthy" })), [
-    { id: "models", target: "models", state: "ready" },
-    { id: "voice", target: "voice", state: "ready" },
-    { id: "home", target: "home", state: "ready" },
+    { id: "models", state: "ready" },
+    { id: "voice", state: "ready" },
+    { id: "home", state: "ready" },
   ]);
-  assert.deepEqual(setupItems(snapshot({ voice: "no_key" }))[1], { id: "voice", target: "voice", state: "optional" });
-  assert.deepEqual(setupItems(snapshot({ voice: "no_permission" }))[1], { id: "voice", target: "voice", state: "attention" });
-  assert.deepEqual(setupItems(snapshot({ home: "attention" }))[2], { id: "home", target: "home", state: "attention" });
+  assert.deepEqual(setupItems(snapshot({ voice: "no_key" }))[1], { id: "voice", state: "optional" });
+  assert.deepEqual(setupItems(snapshot({ voice: "no_permission" }))[1], { id: "voice", state: "attention" });
+  assert.deepEqual(setupItems(snapshot({ home: "attention" }))[2], { id: "home", state: "attention" });
 });
 
 test("modelConfigured follows the active catalog selection", () => {

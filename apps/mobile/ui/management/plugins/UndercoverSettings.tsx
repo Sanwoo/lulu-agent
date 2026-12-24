@@ -55,7 +55,7 @@ export function UndercoverSettings({ plugin, run, busy, token, translate, langua
         t("undercoverEndConfirmTitle"),
         t("undercoverEndConfirmDesc"),
         [
-          { text: t("undercoverCancel"), style: "cancel" },
+          { text: t("cancel"), style: "cancel" },
           { text: t("undercoverBackToLobby"), style: "destructive", onPress: () => void send({ type: "abort_match_to_lobby" }) },
         ],
       );

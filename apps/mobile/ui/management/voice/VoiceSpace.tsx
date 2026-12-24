@@ -4,7 +4,7 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import { VOICE_PROVIDERS, defaultVoiceIdForProvider, voicePresetsForProvider } from "../models/doubao-voices";
 import type { VoiceControl, VoiceView } from "../../../shared/protocol";
 import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
-import { Action, FeedbackLine, Field, NavRow, PageHeader, Section, SelectRow, Workbench, type SpaceTheme } from "../controls";
+import { Action, FailureLine, FeedbackLine, Field, NavRow, PageHeader, Section, SelectRow, Workbench, type SpaceTheme } from "../controls";
 import { createTranslator, type MessageKey } from "../../../shared/i18n/messages";
 import { RADIUS } from "../../radius";
 import { useVoiceLevel } from "../../voice-level";
@@ -21,13 +21,13 @@ const providerHelp: Record<string, MessageKey> = {
   moss: "voiceProviderHelpMoss",
   openai: "voiceProviderHelpOpenai",
 };
+const WAVE_RATIOS = [0.14, 0.24, 0.52, 0.34, 0.82, 0.56, 1, 0.56, 0.82, 0.34, 0.52, 0.24, 0.14] as const;
 
 export function VoiceSpace({ token, labels, translate, voice, client, wide, visible, nestedBackRef }: SpaceTheme & {
   voice: VoiceView; client: BusinessClient; wide: boolean; visible: boolean;
   nestedBackRef: RefObject<(() => void) | undefined>;
 }) {
   const { state, configuration } = voice;
-  const level = useVoiceLevel();
   const [failure, setFailure] = useState<FailurePresentation>();
   const [saved, setSaved] = useState("");
   const [saving, setSaving] = useState(false);
@@ -55,7 +55,6 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
   const narrowDetail = !wide && drill;
   const showDetail = wide || drill;
   const configVisible = visible && showDetail;
-  const failureLabels = { show: t("showDiagnostics"), hide: t("hideDiagnostics") };
 
   useEffect(() => {
     if (!visible || wide || !drill) return;
@@ -70,12 +69,14 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
 
   async function apply(input: VoiceControl, success?: string) {
     if (savingRef.current) return;
-    savingRef.current = true;
     setFailure(undefined);
     setSaved("");
     const savingCredential = input.type === "provider" || input.type === "apiKey" || input.type === "voiceId"
       || input.type === "endpoint" || input.type === "clear";
-    if (savingCredential) setSaving(true);
+    if (savingCredential) {
+      savingRef.current = true;
+      setSaving(true);
+    }
     try {
       await client.voice(input);
       if (input.type === "apiKey") updateDraft({ key: "" });
@@ -83,28 +84,18 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
       if (success) setSaved(success);
     } catch (error) { setFailure(presentFailure(error, translate)); }
     finally {
-      savingRef.current = false;
-      if (savingCredential) setSaving(false);
+      if (savingCredential) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
   }
 
-  const problemLine = failure
-    ? <FeedbackLine token={token} tone="error" message={failure.message} diagnostic={failure.diagnostic}
-      testID="voice-error" labels={failureLabels} />
-    : runtimeError
-      ? <FeedbackLine token={token} tone="error" message={translate(runtimeError)}
-        diagnostic={runtimeError.startsWith("@lulu:") ? undefined : runtimeError}
-        testID="voice-error" labels={failureLabels} />
-      : null;
+  const problemFailure: FailurePresentation | undefined = failure ?? (runtimeError ? presentFailure(runtimeError, translate) : undefined);
 
   const index = <>
     <Text accessibilityRole="header" style={[styles.indexTitle, { color }]}>{labels.liveVoice}</Text>
-    <View style={[styles.wave, !wide && styles.compactWave]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {[0.14, 0.24, 0.52, 0.34, 0.82, 0.56, 1, 0.56, 0.82, 0.34, 0.52, 0.24, 0.14].map((ratio, i) => (
-        <View key={i} style={[styles.bar, { backgroundColor: token("accent-warm"),
-          height: Math.max(6, (wide ? 64 : 48) * ratio * Math.min(1, 0.28 + level * 0.72)) }]} />
-      ))}
-    </View>
+    <VoiceWave token={token} wide={wide} active={visible} />
     <Text testID="voice-status" accessibilityLiveRegion="polite" style={{ color }}>{previewing ? t("voicePreviewingStatus") : voiceStatus(state, labels)}</Text>
     {permissionNotice ? (
       <View testID="voice-permission-notice" style={styles.notice}>
@@ -134,7 +125,7 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
     ) : null}
     {canRetryVoiceWake(state, configuration.hasKey)
       ? <Action token={token} label={t("voiceRetryWake")} onPress={() => void apply({ type: "retryWake" })} /> : null}
-    {!showDetail && problemLine}
+    {!showDetail ? <FailureLine token={token} failure={problemFailure} testID="voice-error" t={t} /> : null}
     {!wide ? <NavRow token={token} testID="voice-config" title={t("voiceServiceConfiguration")}
       meta={translate(configuration.providerLabel)} selected={drill} onPress={() => setDrill(true)} /> : null}
     {state.userTranscript || state.transcript ? <View style={styles.content}>
@@ -146,8 +137,8 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
 
   const docsUrl = VOICE_PROVIDERS.find(option => option.id === provider)?.docsUrl;
   const detail = <>
-    {showDetail && problemLine}
-    {saved ? <FeedbackLine token={token} tone="success" message={saved} testID="voice-feedback" /> : null}
+    {showDetail ? <FailureLine token={token} failure={problemFailure} testID="voice-error" t={t} /> : null}
+    {saved ? <FeedbackLine token={token} tone="success" message={saved} testID="voice-feedback" t={t} /> : null}
     <Section token={token} title={narrowDetail ? undefined : t("voiceServiceConfiguration")}>
       <SelectRow token={token} testID="voice-provider" label={t("voiceProvider")}
         value={translate(configuration.providerLabel)} selectedId={provider} visible={configVisible} disabled={saving}
@@ -214,6 +205,17 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
         index={index} detail={detail} />
     </View>
   );
+}
+
+/** 仅波形订阅高频电平，避免声音事件驱动整个语音配置页重渲染。 */
+function VoiceWave({ token, wide, active }: { token: SpaceTheme["token"]; wide: boolean; active: boolean }) {
+  const level = useVoiceLevel(active);
+  return <View style={[styles.wave, !wide && styles.compactWave]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    {WAVE_RATIOS.map((ratio, i) => (
+      <View key={i} style={[styles.bar, { backgroundColor: token("accent-warm"),
+        height: Math.max(6, (wide ? 64 : 48) * ratio * Math.min(1, 0.28 + level * 0.72)) }]} />
+    ))}
+  </View>;
 }
 
 const styles = StyleSheet.create({

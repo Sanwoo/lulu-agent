@@ -17,7 +17,7 @@ import { Dealing, GameOver, RoundIntro, Speaking, VoteReveal, Voting, type GameV
 import { UndercoverRules } from "./UndercoverSettings";
 import { RADIUS } from "../../radius";
 
-export function useUndercoverStageSlots({ plugin, stage, token, language, client, onSettings }: PluginStageAdapterContext): PluginStageSlots {
+export function useUndercoverStageSlots({ plugin, token, language, client, onSettings }: PluginStageAdapterContext): PluginStageSlots {
   const state = plugin.state as unknown as UndercoverPublicState;
   const failure = plugin.lastError;
   const [menu, setMenu] = useState<"menu" | "companion" | "diagnostic">();
@@ -137,7 +137,7 @@ export const undercoverStageAdapter: PluginStageAdapter = {
 };
 
 function StagePhase(props: GameView & { client: BusinessClient }) {
-  const { state, token, language, send, busy, client } = props;
+  const { state, token, language } = props;
   const local = (zh: string, en: string) => language === "zh-CN" ? zh : en;
   switch (state.phase) {
     case "lobby":

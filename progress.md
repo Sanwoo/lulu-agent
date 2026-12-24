@@ -26,6 +26,22 @@
   - [ ] Android 真机/模拟器横屏验收未执行（本机无 `adb` 设备）
   - [ ] 未实跑路径（记录待后续）：系统权限失败回调运行时渲染、VoiceSpace 慢接口并发连点、真实凭据链路（GitHub 令牌校验/模型凭据/语音/家居账号）、其余 iOS 全量验收脚本用例
 
+# 设置体验优化 · 代码精简与性能优化
+
+- [x] 代码精简（保持功能/体验不变）：
+  - [x] 错误反馈收敛：新增 `FailureLine` 并让 `FeedbackLine` 直接接收 `Translator`，删除 10 处重复 `failureLabels/feedbackLabels/errorLabels` 声明与 20 处重复失败 JSX；合并 `presentFailure` 的两个相同分支
+  - [x] 清理冗余：删除 `SetupItem.target`、`RuleFormMode.showPolicy`、`ModelFieldInput`、未使用 imports/变量/解构参数（`ScheduleTrigger`/`MessageKey`/`compactFormTitle`/`MANAGEMENT_SPACES`/UndercoverStage 4 个参数），移除 HomeServices 未用 `language` prop
+  - [x] i18n 去重：`quietPresetEveryDay`→已有 `quietEveryDay`、`undercoverCancel`→已有 `cancel`、`visionSensitivityBalanced`/`visionPerformanceBalanced`→`visionBalanced`；删除未用 `settingsSections`、`pluginBackToList`
+  - [x] 净变化：源码净减约 28 行、含测试共净减约 30 行（`git diff --numstat`）
+- [x] 性能优化：
+  - [x] `ManagementShell` 对七个空间加 `React.memo`，App 的 `navigate/home/selectSpace/openTask/newConversation/continueConversation` 与 `openSpace` 改 `useCallback`；隐藏的常驻空间跳过无关快照事件重渲染（同时保留旧 `snapshot.voice` 守卫）
+  - [x] `VoiceSpace` 将波形拆为 `VoiceWave` 独立订阅，`useVoiceLevel(active)` 在空间不可见时停止订阅 ~15Hz 电平；可见时仅波形自身重渲染，不驱动整页重渲染
+  - [x] `PluginsSpace` 的 `t` 与过滤结果 `cards` 加 `useMemo`，避免 `pluginOutput` 更新时重复过滤；`App translate` 保持 `useMemo`
+  - [x] Voice/Vision 的原始错误改走 `presentFailure(raw, translate)` 统一生成消息/诊断；`VoiceSpace.savingRef` 仅对凭证保存类操作加锁，非凭证操作保持原并发行为
+- [x] 验证：`pnpm typecheck`、`test:ui` 24、`test:plugins` 16、`test:face` 9、`test:business` 248、`check:boundaries`、`git diff --check`、`swiftc -parse` 全部通过
+- [x] 独立验收子 agent 回归：PASS WITH CAVEATS；iOS 模拟器宽屏 956×440 与紧凑 568×320 实跑通过（设置状态/保存与语言切换、模型/语音高级折叠、插件 Toggle 切换与冷启、七空间 rail 导航与 memo 语言刷新、空间往返波形正常、紧凑单页与 60×44 导航轨）；发现的 `openSpace` 语音守卫与 `savingRef` 范围问题已修复并复测类型/单测
+- [ ] 未验证：高频 `voice.level` 的运行时订阅计数/profile 未单独量化；Android 与真实凭据链路仍未实跑
+
 # 管理界面统一布局重构
 
 - [x] 设计图与规范：`docs/plans/2026-12-17-management-layout-redesign.html`（七页面 + 窄屏回退，深浅主题预览）
