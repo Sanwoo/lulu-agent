@@ -25,7 +25,7 @@ export const MODEL_LABELS: {
     baidu: { label: formatMessage("runtimeBaiduBrand"), shortLabel: formatMessage("runtimeBaiduShort"), keyUrl: "https://console.bce.baidu.com/qianfan/ais/console/apiKey" },
     kimi: { label: "Kimi", shortLabel: "Kimi", keyUrl: "https://platform.moonshot.cn/console/api-keys" },
     minimax: { label: "MiniMax", shortLabel: "MiniMax", keyUrl: "https://platform.minimaxi.com/user-center/basic-information/interface-key" },
-    xiaomi: { label: formatMessage("runtimeXiaomiMimo"), shortLabel: formatMessage("runtimeXiaomi") },
+    xiaomi: { label: formatMessage("runtimeXiaomiMimo"), shortLabel: formatMessage("runtimeXiaomi"), keyUrl: "https://platform.xiaomimimo.com/" },
     zai: { label: formatMessage("runtimeZhipuZai"), shortLabel: formatMessage("runtimeZhipu"), keyUrl: "https://open.bigmodel.cn/usercenter/apikeys" },
     custom: { label: formatMessage("runtimeCompatibleApi"), shortLabel: formatMessage("runtimeCompatible") },
   },

@@ -4,20 +4,27 @@
 - [x] Phase 0：`pnpm --filter @lulu/mobile test:ui` 已新增并运行（由 18 项扩到最终 24 项）
 - [x] Phase 1（P0）：配置状态模块 `settings-status.ts`（纯函数 + 单测）、设置总览单页（无二级钻取）、首页模型缺失引导 CTA、GitHub 令牌迁移到设置并修复勿扰权限行 meta
   - [x] `pnpm typecheck`、`test:ui` 18 通过；提交 `364d87a`
-  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）——本环境未启动模拟器/真机
+  - [x] 阶段验收：由最终验收子 agent 统一在 iOS 模拟器宽屏/紧凑实跑与自动化测试覆盖（见 Phase 3 验收记录）
 - [x] Phase 2（P1）：统一失败/成功反馈（`presentFailure` + `FeedbackLine`，模型/语音/设置/GitHub 接入）、模型页推荐分组与高级折叠/Key 帮助/`hint` 透传、语音页主路径重排与端点折叠
   - [x] `pnpm typecheck`、`test:ui` 22 通过、`test:business`（248 通过）；提交 `3ee488f`
-  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）——本环境未启动模拟器/真机
+  - [x] 阶段验收：由最终验收子 agent 统一在 iOS 模拟器宽屏/紧凑实跑与自动化测试覆盖（见 Phase 3 验收记录）
 - [x] Phase 3（P2）：插件/家居/定时普通用户化、系统权限与侧栏标签、文档与验收
-  - [x] 插件：详情页真实 `Toggle`（保留 `plugin-toggle`）、未满足依赖常显/版本与已满足依赖及执行详情进「高级与诊断」、错误改用 `FeedbackLine`；Codex 执行日志/CLI 管理折叠、Cloud 分支兼容提示折叠、`复制输出路径` 入 i18n；Vision 默认仅保留权限/校准/抓拍/跟随，灵敏度/性能用直觉档位并保留底层映射、原始 EMA/FPS 仅在高级显示；Undercover 文案接入 i18n 不再手写 `local()`
+  - [x] 插件：详情页真实 `Toggle`（保留 `plugin-toggle`）、未满足依赖常显/版本与已满足依赖及执行详情进「高级与诊断」、错误改用 `FeedbackLine`；Codex 执行日志/CLI 管理折叠、Cloud 分支兼容提示折叠、`复制输出路径` 入 i18n；Vision 默认仅保留权限/校准/抓拍/跟随，灵敏度/性能用直觉档位并保留底层映射、原始 EMA/FPS 仅在高级显示；UndercoverSettings 文案接入 i18n 不再手写 `local()`（舞台/对局视图未在本次范围）
   - [x] 家居：服务绑定改为「米家账号（含小米视频账号合并说明）/ Home Assistant / 离线演示 / 连接状态与高级（保留 `home-service-sources`）」；来源开关、诊断 JSON 与停用连接收进高级并默认折叠；设备/房间回执改用 `FeedbackLine` 保留诊断展开
   - [x] 定时：新增 `schedule-form.ts` 纯函数（测试通过）；规则表单默认只显示一次/每天/固定间隔 + 时间与间隔快捷项，Cron 与执行策略进高级；勿扰增加每天/工作日/周末快捷；自动跟进移到规则索引顶部并带说明；表单错误统一 `FeedbackLine`；`schedule-form.ts` 增加 `test/ui-schedule-form.test.ts`
   - [x] 系统权限：新增 `SystemPermissionsSection` 供设置总览与定时勿扰页复用；设置页统一显示麦克风/通知/精确闹钟，麦克风授权入口跳到语音页
-  - [x] 侧栏：`ManagementShell` 导航轨宽 64pt、图标下增加 12pt 短标签（遵守 DESIGN 字号下限；解释器断点同步更新）
-  - [x] 文档：更新 `apps/mobile/DESIGN.md` §4.1（模型/语音/家居/定时/插件/设置及导航轨 64pt 描述）
+  - [x] 侧栏：`ManagementShell` 导航轨宽最终为 68pt、图标下增加 12pt 短标签（遵守 DESIGN 字号下限与英文 Schedules 宽度；解释器断点同步更新）
+  - [x] 文档：更新 `apps/mobile/DESIGN.md` §4.1（模型/语音/家居/定时/插件/设置及导航轨 68pt 描述）
   - [x] 独立子 agent 审查及修复：禁用无语音能力时的语音导航入口并守卫 `openSpace`；同步 iOS 验收脚本（模型/定时/语音先展开高级、Vision 新权限文案、插件 Toggle 改为状态断言、插件错误先展开诊断、删除 Toggle 旧标签断言）；移除导轨字号缩放保持 12pt 下限并更新注释；GitHub 校验/保存/清除改 `operation` ref 锁并显示校验中/保存中反馈；系统权限错误 testID 可复用（Schedules 保留 `schedule-error`）；Voice/Vision wire 错误不再把原始 `@lulu:` 当诊断；家居回执诊断保留 status/reasonCode/diagnostics JSON；设置页反馈补 `preference-error` 别名并把任务确认与系统权限收进“自动化与权限”分组；`App` translator 用 `useMemo` 稳定并补齐相关 effect 依赖；勿扰“每天”兼容空 days；锁定态规则隐藏不可用“收起高级设置”；HomeSpace 残留硬编码文案入 i18n；`navRowNested` 提到 44pt、`feedbackToggle` 加 `minWidth: 44`
   - [x] 验收：`pnpm typecheck`、`test:ui` 24、`test:plugins` 16、`test:face` 9、`test:business` 248、`check:boundaries` 通过；`swiftc -parse` 校验 iOS 验收脚本语法通过
-  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）——本环境未启动模拟器/真机；验收需按新导航轨 64pt、单页设置与家居新分区更新脚本
+  - [x] 独立验收子 agent 两轮验收（结论均 PASS WITH CAVEATS）：
+    - [x] 自动化与 i18n 一致性探针通过（catalog 240 / extra 308 / plugins 127 / runtime 117 中英键与占位符一致）
+    - [x] iOS 模拟器宽屏（iPhone 18 Pro Max 956×440）实跑：设置总览状态/保存反馈、模型服务商 4→13 与高级前后字段、Key 帮助、语音高级前后端点、插件/定时高级折叠、家居 4 分区、导航轨、首页模型 CTA；既有 `testPluginCatalogSearchFilterEnableDisableAndPermissionStates` 通过
+    - [x] iOS 模拟器紧凑（Display Zoom 568×320）实跑：单栏设置总览、语言切换与恢复、全英文导航、模型/语音/定时/家居新分区与高级流程、`settings-plugins` 可达；既有 `testCompactSevenManagementSpaces`、`testCompactModelAndScheduleCore`、`testConfigureCompactDisplayZoom` 通过
+    - [x] 第二轮复核修复：`Toggle` 改外层 Pressable（最小 44pt 热区 + 无障碍 switch，内层 `pointerEvents="none"` Switch）实测 frame 63×44 且点击切换 value 通过；`SystemPermissionsSection` 改 `onFailure` 回调使 Schedules 仅保留顶层 `schedule-error`、Settings 保留 `system-permission-error`；导轨 68pt/60pt 标签容纳英文 Schedules；小米 MiMo 补 `keyUrl` 并实测 Key 帮助出现；`rail-icons.ts`/progress 文案一致；VoiceSpace `savingRef` 重入锁
+    - [x] 第二轮复核命令：`pnpm typecheck`、`test:ui` 24、`test:plugins` 16、`test:face` 9、`test:business` 248、`check:boundaries`、`git diff --check`、`swiftc -parse` 通过；iOS 模拟器重新构建并跑新探针与既有插件用例通过
+  - [ ] Android 真机/模拟器横屏验收未执行（本机无 `adb` 设备）
+  - [ ] 未实跑路径（记录待后续）：系统权限失败回调运行时渲染、VoiceSpace 慢接口并发连点、真实凭据链路（GitHub 令牌校验/模型凭据/语音/家居账号）、其余 iOS 全量验收脚本用例
 
 # 管理界面统一布局重构
 

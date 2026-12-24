@@ -2,8 +2,10 @@
 
 ## 设置体验优化验收
 
-- [ ] 在 iOS/Android 横屏实包复验：设置单页总览（外观/语言/任务确认/重新显示首页引导与重启保持）、首页未配置模型提示的“配置模型”CTA、模型推荐分组/高级折叠/Key 帮助、语音端点高级折叠、插件高级与诊断、家居连接状态与高级、定时快捷项/高级 Cron、系统权限区块与导航轨 12pt 短标签。
-- [ ] 同步验收脚本：家居 `home-service-video` 已合并到 `home-service-account`，`home-service-sources` 改为「连接状态与高级」；设置页 `settings-appearance` / `settings-language` / `settings-task-approval` 保留为单页包裹节点；导航轨宽由 52pt 改为 64pt。
+- [x] iOS 模拟器横屏实跑（宽屏 956×440、紧凑 568×320）已由验收子 agent 覆盖设置单页总览、模型/语音/定时/插件/家居高级流程、首页配置模型 CTA、Toggle 44pt 热区与导航轨 68pt 标签。
+- [ ] Android 横屏实包复验（本机无 `adb`/设备）：同上流程与 `home-service-account` / `home-service-sources` 新分区。
+- [ ] 验收脚本同步记录：家居 `home-service-video` 已合并到 `home-service-account`，`home-service-sources` 改为「连接状态与高级」；设置页 `settings-appearance` / `settings-language` / `settings-task-approval` 保留为单页包裹节点；导航轨宽为 68pt。
+- [ ] 待补运行时路径：系统权限失败回调实际渲染、VoiceSpace 慢接口连点并发、真实凭据链路（GitHub/模型/语音/家居）与其余 iOS 全量验收脚本用例。
 
 ## 语音唤醒固定与麦克风权限
 

@@ -1,5 +1,5 @@
 import { TEXT } from "../../font";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { VOICE_PROVIDERS, defaultVoiceIdForProvider, voicePresetsForProvider } from "../models/doubao-voices";
 import type { VoiceControl, VoiceView } from "../../../shared/protocol";
@@ -31,6 +31,7 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
   const [failure, setFailure] = useState<FailurePresentation>();
   const [saved, setSaved] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [drill, setDrill] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, { key?: string; endpoint?: string }>>({});
@@ -68,7 +69,8 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
   }
 
   async function apply(input: VoiceControl, success?: string) {
-    if (saving) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setFailure(undefined);
     setSaved("");
     const savingCredential = input.type === "provider" || input.type === "apiKey" || input.type === "voiceId"
@@ -80,7 +82,10 @@ export function VoiceSpace({ token, labels, translate, voice, client, wide, visi
       if (input.type === "endpoint") updateDraft({ endpoint: undefined });
       if (success) setSaved(success);
     } catch (error) { setFailure(presentFailure(error, translate)); }
-    if (savingCredential) setSaving(false);
+    finally {
+      savingRef.current = false;
+      if (savingCredential) setSaving(false);
+    }
   }
 
   const problemLine = failure

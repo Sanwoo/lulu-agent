@@ -299,7 +299,7 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
   </> : label(t("scheduleSelectRuleHint"));
 
   const systemSections = <SystemPermissionsSection token={token} translate={translate} client={client} schedule={view}
-    title={t("scheduleNotificationPermission")} divider={Boolean(selectedQuiet)} errorTestID="schedule-error" />;
+    title={t("scheduleNotificationPermission")} divider={Boolean(selectedQuiet)} onFailure={setError} />;
 
   const quietDetail = editQuiet ? (
     <QuietForm key={editQuiet.id ?? "create"} draft={editQuiet} change={setEditQuiet} save={draft => void saveQuiet(draft)} cancel={() => setEditQuiet(undefined)}

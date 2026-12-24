@@ -206,13 +206,22 @@ export function Action({ label, token, onPress, disabled, selected, checked, rol
 }
 
 /** 主题开关。原生 Switch 在深色页面上是 iOS 绿，和陶土橙并排会读成两种强调色。 */
-export function Toggle({ token, ...props }: {
+export function Toggle({ token, value, onValueChange, disabled, testID, accessibilityLabel }: {
   token: TokenResolver; value: boolean; onValueChange: (value: boolean) => void;
   disabled?: boolean; testID?: string; accessibilityLabel?: string;
 }) {
+  // 原生 Switch 的视觉高度只有 28pt；外层 Pressable 补足 44pt 热区并承载
+  // testID / 无障碍 switch 语义，保证设置页、插件页与家居页的开关都满足热区规范。
   // 关态轨道交给平台默认：浅色主题的 `muted` 与页面背景只差 1.07:1，
   // 覆写后轨道几乎消失；开启态才染成陶土橙。拇指也保留系统默认（带阴影）。
-  return <Switch {...props} trackColor={{ true: token("accent-warm") }} />;
+  return <Pressable testID={testID} accessibilityRole="switch" accessibilityLabel={accessibilityLabel}
+    accessibilityState={{ disabled, checked: value }} disabled={disabled}
+    onPress={() => { if (!disabled) onValueChange(!value); }}
+    style={({ pressed }) => [styles.toggleHit, { opacity: disabled ? 0.48 : pressed ? 0.74 : 1 }]}>
+    <View pointerEvents="none">
+      <Switch value={value} disabled={disabled} trackColor={{ true: token("accent-warm") }} />
+    </View>
+  </Pressable>;
 }
 
 /** 下划线输入框：标签在上、输入值在下，没有圆角盒子。`mono` 用于端点与 ID。 */
@@ -355,6 +364,7 @@ const styles = StyleSheet.create({
   feedbackMessage: { fontSize: 13, lineHeight: 18 },
   feedbackToggle: { minHeight: 36, minWidth: 44, justifyContent: "center" },
   feedbackDetail: { fontSize: 12, lineHeight: 17 },
+  toggleHit: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   fieldLabel: { fontSize: 12, letterSpacing: 0 },
   input: { minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 0, paddingVertical: 8, fontSize: 15 },
   multiline: { minHeight: 88, paddingTop: 8, textAlignVertical: "top" },
