@@ -1,3 +1,13 @@
+# 全链路体验优化（继续）
+
+- [x] 首页错误与回复：错误胶囊只显示可理解原因，完整诊断保留在回复弹窗的“查看诊断”；正常回答在回复弹窗使用 `MarkdownReply` 渲染 Markdown（并 `useMemo` 缓存解析结果）
+- [x] 任务页/交互弹窗：任务列表与详情错误统一 `FailureLine`（`task-error`，保留诊断）；`TaskInteraction` 错误统一 `FailureLine`（`interaction-error`）；回答输入框增加占位文案（有选项时为“或输入其他回答（可选）”）；提交中主按钮显示“处理中…”防止重复点击无反馈
+- [x] 设置/语音反馈生命周期：设置保存成功 2.5s 自动收起、离开隐藏空间清空；语音保存成功 2.5s 自动收起、不可见时清空局部失败与已保存提示
+- [x] 定时：勿扰时段删除增加确认弹窗（与规则删除一致，中英文文案补齐）；规则/时段保存中按钮显示“正在保存…”
+- [x] 可访问性：App 启动失败页 Retry 按钮补充 `accessibilityLabel`
+- [x] 自动化回归：`pnpm typecheck`、`test:ui` 24、`test:business` 248、`test:plugins` 16、`test:face` 9、`check:boundaries`、`swiftc -parse` 通过
+- [ ] iOS 模拟器实跑回归（待验收子 agent）：首页错误胶囊与回复弹窗 Markdown/诊断、设置保存反馈自动收起与语言切换、语音页保存反馈、任务页与交互弹窗（若可构造）、定时勿扰删除确认
+
 # 设置体验优化
 
 - [x] Phase 0：基线检查（`pnpm typecheck`）、进度拆分与最终全量回归

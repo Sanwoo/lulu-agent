@@ -2,9 +2,9 @@ import type { AppLocale } from "../../../shared/i18n/messages";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ForegroundTaskView, StartupSnapshot, TaskDetails } from "../../../shared/protocol";
-import { describeHostError, type BusinessClient } from "../../client";
+import { presentFailure, type BusinessClient, type FailurePresentation } from "../../client";
 import { MarkdownReply } from "../../home/MarkdownReply";
-import { Action, IndexCaption, NavRow, PageHeader, Workbench, type SpaceTheme } from "../controls";
+import { Action, FailureLine, IndexCaption, NavRow, PageHeader, Workbench, type SpaceTheme } from "../controls";
 import { TABULAR_NUMBERS, TEXT } from "../../font";
 import { TaskActivity, TaskReceipts, TaskValue, taskTitle } from "./TaskActivity";
 import { createTranslator, formatMessage } from "../../../shared/i18n/messages";
@@ -27,7 +27,7 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   const [selected, setSelected] = useState<string>();
   const [details, setDetails] = useState<TaskDetails>();
   const [tab, setTab] = useState<"overview" | "execution" | "receipts">("overview");
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<FailurePresentation>();
   const [refresh, setRefresh] = useState(0);
   const foreground = token("foreground");
   const muted = token("muted-foreground");
@@ -35,7 +35,7 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   const empty = !page.items.length;
   const target = empty ? undefined : selected ?? (wide ? page.items[0]?.id : undefined);
   useEffect(() => {
-    if (focusTask) { setSelected(focusTask.id); setTab("overview"); setError(""); }
+    if (focusTask) { setSelected(focusTask.id); setTab("overview"); setFailure(undefined); }
   }, [focusTask]);
 
   useEffect(() => {
@@ -43,18 +43,18 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
     const operation = ++pageRequest.current;
     void client.taskPage(offset).then(result => {
       if (operation === pageRequest.current) setPage(result);
-    }, failure => { if (operation === pageRequest.current) setError(describeHostError(failure)); });
+    }, error => { if (operation === pageRequest.current) setFailure(presentFailure(error, translate)); });
     return () => { ++pageRequest.current; };
-  }, [client, offset, visible, change, refresh]);
+  }, [client, offset, translate, visible, change, refresh]);
 
   useEffect(() => {
     if (!visible || !target) return;
     let active = true;
     void client.taskDetails(target).then(result => {
       if (active) setDetails(result);
-    }, failure => { if (active) setError(describeHostError(failure)); });
+    }, error => { if (active) setFailure(presentFailure(error, translate)); });
     return () => { active = false; };
-  }, [client, target, visible, change, refresh]);
+  }, [client, target, translate, visible, change, refresh]);
 
   const detail = details?.id === target ? details : undefined;
   const result = detail && "result" in detail ? detail.result : undefined;
@@ -75,13 +75,13 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   }, [detailsVisible, nestedBackRef, visible, wide]);
 
   function newConversation() {
-    setError("");
-    void client.newConversation().then(onNewConversation, failure => setError(describeHostError(failure)));
+    setFailure(undefined);
+    void client.newConversation().then(onNewConversation, error => setFailure(presentFailure(error, translate)));
   }
 
   function turnPage(next: number) {
     ++pageRequest.current;
-    setError("");
+    setFailure(undefined);
     setSelected(undefined);
     setTab("overview");
     setOffset(next);
@@ -89,13 +89,13 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
 
   const header = narrowDetail ? null : <PageHeader title={labels.tasks} meta="Tasks" token={token} right={<>
     {empty ? null : <Action token={token} label={labels.newConversation} primary disabled={live.pending} onPress={newConversation} />}
-    <Action token={token} label={labels.refresh} onPress={() => { setError(""); setRefresh(value => value + 1); }} />
+    <Action token={token} label={labels.refresh} onPress={() => { setFailure(undefined); setRefresh(value => value + 1); }} />
   </>} />;
 
   if (empty) return (
     <View style={styles.space}>
       {header}
-      {error ? <Text selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{error}</Text> : null}
+      <FailureLine token={token} failure={failure} testID="task-error" t={t} />
       <ScrollView testID="task-list" style={styles.emptyList} contentContainerStyle={styles.emptyState}>
         <Text style={[styles.emptyTitle, { color: muted }]}>{labels.noTaskHistoryYet}</Text>
         <View style={styles.emptyAction}>
@@ -115,7 +115,7 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
         <NavRow key={item.id} token={token} testID={`task-record-${item.id}`} title={taskTitle(item, theme)}
           meta={`${stateLabel(item.state, labels)} · ${new Date(item.updatedAt).toLocaleString(language)}`}
           selected={target === item.id}
-          onPress={() => { setSelected(item.id); setTab("overview"); setError(""); }} />
+          onPress={() => { setSelected(item.id); setTab("overview"); setFailure(undefined); }} />
       ))}
     </View>
     {page.total > 10 ? <View style={styles.actions}>
@@ -136,7 +136,7 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
       {detail.error ? <TaskValue token={token} title={labels.traceError} value={translate(detail.error)} /> : null}
       {result?.answer ? <View style={styles.answer}>
         <Text accessibilityRole="header" style={{ color: foreground, fontWeight: "500" }}>{labels.taskAnswer}</Text>
-        <MarkdownReply token={token} reply={result.answer} onError={failure => setError(describeHostError(failure, translate))} />
+        <MarkdownReply token={token} reply={result.answer} onError={error => setFailure(presentFailure(error, translate))} />
       </View> :
         !detail.error && !directTool ? <Text style={{ color: muted }}>{labels.taskNoAnswer}</Text> : null}
       <TaskValue token={token} title={directTool ? labels.traceInput : labels.taskRequest} value={directTool ? directTool.input : detail.prompt} />
@@ -154,7 +154,7 @@ export function TasksSpace({ client, initial, live, visible, wide, token, labels
   return (
     <View style={styles.space}>
       {header}
-      {error ? <Text selectable accessibilityLiveRegion="polite" style={{ color: foreground }}>{error}</Text> : null}
+      <FailureLine token={token} failure={failure} testID="task-error" t={t} />
       <Workbench wide={wide} token={token} active={narrowDetail}
         indexTestID="task-list" indexScrollKey={`tasks-list:${offset}`} detailScrollKey={target ?? "tasks-none"}
         index={index} detail={detailContent}

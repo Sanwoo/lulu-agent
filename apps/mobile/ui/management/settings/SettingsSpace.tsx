@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 import type { AppPreferences, PreferenceUpdate } from "../../../shared/preferences";
 import type { StartupSnapshot } from "../../../shared/protocol";
@@ -48,6 +48,16 @@ export function SettingsSpace({ token, translate, client, preferences, language,
   const foreground = token("foreground");
   const muted = token("muted-foreground");
   const items = setupItems({ models, voice, home });
+
+  useEffect(() => {
+    if (!visible) setSaveState({ kind: "idle" });
+  }, [visible]);
+
+  useEffect(() => {
+    if (saveState.kind !== "saved") return;
+    const timer = setTimeout(() => setSaveState(current => current.kind === "saved" ? { kind: "idle" } : current), 2500);
+    return () => clearTimeout(timer);
+  }, [saveState.kind]);
 
   function update(change: PreferenceUpdate) {
     if (operation.current) return;

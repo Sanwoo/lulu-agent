@@ -1,12 +1,12 @@
 import { lexer, type MarkedToken } from "marked";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { TokenResolver } from "../face/face-drawing";
 import { RADIUS } from "../radius";
 import { MONO_FONT, TEXT } from "../font";
 
 export function MarkdownReply({ reply, token, onError }: { reply: string; token: TokenResolver; onError: (error: unknown) => void }) {
-  const document = lexer(reply) as MarkedToken[];
+  const document = useMemo(() => lexer(reply) as MarkedToken[], [reply]);
   const foreground = token("foreground");
   const border = token("border");
   const code = [styles.code, { backgroundColor: token("muted") }];

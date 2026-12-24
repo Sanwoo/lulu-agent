@@ -9,10 +9,12 @@ import type { AppLocale } from "../../shared/i18n/messages";
 import type { Labels } from "../../shared/i18n/catalog";
 import type { TokenResolver } from "../face/face-drawing";
 import type { ForegroundTaskView, ScheduleView, TaskHistoryPage, VoiceView } from "../../shared/protocol";
-import { describeHostError, failureMessage, restoreAndroidKeyboardFocus, type BusinessClient } from "../client";
+import { presentFailure, restoreAndroidKeyboardFocus, type BusinessClient, type FailurePresentation } from "../client";
+import { MarkdownReply } from "./MarkdownReply";
+import { FailureLine } from "../management/controls";
 import { voiceIsLive, voiceStatus } from "../voice-status";
 import { CONTENT_INSET, INFO_START_X_RATIO } from "../stage/window-layout";
-import { formatMessage } from "../../shared/i18n/messages";
+import { createTranslator, formatMessage } from "../../shared/i18n/messages";
 import { chatPath, exitPath, gearPath } from "./conversation-paths";
 import { liveVoiceControlType, resolveHomeVoiceGuide, shouldWakeGuideOpenVoice, wakeGuideText } from "./home-voice-guide";
 import { headerButtonSize, stageActionsGap, styles } from "./conversation-styles";
@@ -54,7 +56,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
   const [now, setNow] = useState(() => new Date());
   const [draft, setDraft] = useState("");
   const [responseOpen, setResponseOpen] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<FailurePresentation>();
   const [viewportHeight, setViewportHeight] = useState(Infinity);
   const lastTask = tasks.items[0];
   const submitting = useRef(false);
@@ -69,9 +71,12 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
   const compactReply = compactCompose && Platform.OS === "ios";
   const pill = { borderColor: border, backgroundColor: token("stage-pill-bg") };
   const taskResponse = task.failure ? translate(task.failure.reason) : task.reply;
+  const error = failure?.message ?? "";
   const { live, guideWillRender, voiceReply } = resolveHomeVoiceGuide({
     voice, wakeGuideDismissed, compose, hideDock, error, taskResponse, translate,
   });
+  const failureView = failure ?? (task.failure ? presentFailure(task.failure, translate) : undefined);
+  const t = createTranslator(translate);
   const response = error || voiceReply || taskResponse;
   const runningRequest = task.pending ? task.requestId : undefined;
   const runningTask = task.pending ? task.taskId : undefined;
@@ -114,7 +119,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
     lastComposeRequest.current = composeRequest;
     setCompose(true);
     if (resetComposeDraft) setDraft("");
-    setError("");
+    setFailure(undefined);
     returnFocusTag.current = null;
     setResponseOpen(false);
   }, [composeRequest, resetComposeDraft]);
@@ -123,8 +128,8 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
     if (responseOpen || returnFocusTag.current === null) return;
     const viewTag = returnFocusTag.current;
     returnFocusTag.current = null;
-    void restoreAndroidKeyboardFocus(viewTag).catch(failure => setError(describeHostError(failure)));
-  }, [responseOpen]);
+    void restoreAndroidKeyboardFocus(viewTag).catch(error => setFailure(presentFailure(error, translate)));
+  }, [responseOpen, translate]);
 
   function openResponse() {
     returnFocusTag.current = Platform.OS === "android" && replyOpenerFocused.current
@@ -134,22 +139,22 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
 
   function dismissWakeGuide() {
     if (!wakeGuideDismissed) void client.updatePreference({ key: "wakeGuideDismissed", value: true })
-      .catch(failure => setError(describeHostError(failure)));
+      .catch(error => setFailure(presentFailure(error, translate)));
   }
 
   async function send(behavior: "steer" | "followUp" = "steer") {
     const prompt = draft.trim();
     if (!prompt || (task.pending && !runningTask) || submitting.current) return;
     submitting.current = true;
-    setError("");
+    setFailure(undefined);
     try {
       if (runningTask) await client.sendMessage(runningTask, prompt, behavior);
       else await client.send(prompt, language);
       dismissWakeGuide();
       setDraft("");
       setCompose(false);
-    } catch (failure) {
-      setError(describeHostError(failure, translate));
+    } catch (error) {
+      setFailure(presentFailure(error, translate));
     }
     // 释放提交锁放在 try 之外：编译器无法降级 finally，而这里没有需要兜底的清理顺序。
     submitting.current = false;
@@ -158,13 +163,13 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
   function controlLiveVoice() {
     const type = liveVoiceControlType(voice);
     if (!type) return;
-    setError("");
-    void client.voice({ type }).catch(failure => setError(describeHostError(failure)));
+    setFailure(undefined);
+    void client.voice({ type }).catch(error => setFailure(presentFailure(error, translate)));
   }
 
   function pressWakeGuide() {
     if (!voice) return;
-    setError("");
+    setFailure(undefined);
     dismissWakeGuide();
     if (shouldWakeGuideOpenVoice(voice)) openVoice();
   }
@@ -195,7 +200,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
       </View>
     </Pressable>
   ) : null;
-  const modelSetup = !modelsConfigured && Boolean(error || task.failure) && !hideDock && (!compactCompose || compactReply)
+  const modelSetup = !modelsConfigured && Boolean(failure || task.failure) && !hideDock && (!compactCompose || compactReply)
     ? <StageButton testID="configure-model" token={token} primary label={translate(formatMessage("configureModel"))} action={configureModel} />
     : null;
 
@@ -222,7 +227,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
                 action={controlLiveVoice} /> : null}
               {runningRequest ? (
                 <Pressable testID="stop-task" accessibilityRole="button" accessibilityLabel={labels.stopTheCurrentTask}
-                  onPress={() => void client.stop(runningRequest).catch(failure => setError(describeHostError(failure)))} style={[styles.button, pill]}>
+                  onPress={() => void client.stop(runningRequest).catch(error => setFailure(presentFailure(error, translate)))} style={[styles.button, pill]}>
                   <View style={[styles.stop, { backgroundColor: foreground }]} />
                 </Pressable>
               ) : null}
@@ -304,9 +309,9 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
                     live={live} speaking={voice?.state.phase === "speaking"} hasVoice={Boolean(voice)} token={token} labels={labels}
                     inset={CONTENT_INSET}
                     onToggleCompose={() => setCompose(value => !value)} onDraft={setDraft}
-                    onSend={() => void send()} onFollowUp={() => void send("followUp")} onCloseCompose={() => { Keyboard.dismiss(); setCompose(false); setError(""); }}
+                    onSend={() => void send()} onFollowUp={() => void send("followUp")} onCloseCompose={() => { Keyboard.dismiss(); setCompose(false); setFailure(undefined); }}
                     onVoice={controlLiveVoice}
-                    onStop={() => runningRequest && void client.stop(runningRequest).catch(failure => setError(describeHostError(failure)))}
+                    onStop={() => runningRequest && void client.stop(runningRequest).catch(error => setFailure(presentFailure(error, translate)))}
                     canStop={Boolean(runningRequest)} onSettings={openSettings} />
                 </View>
               </View>
@@ -330,9 +335,11 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
             <View accessibilityViewIsModal style={[styles.panel, { backgroundColor: token("ask-bar-bg"), borderColor: border }]}>
               <Text accessibilityRole="header" style={[styles.title, { color: foreground }]}>{labels.lulusReply}</Text>
               <ScrollView style={styles.panelContent}>
-                <Text selectable style={[styles.subtitleText, { color: foreground }]}>
-                  {!error && !voiceReply && task.failure ? failureMessage(task.failure, translate) : response}
-                </Text>
+                {!failureView && !voiceReply && task.reply
+                  ? <MarkdownReply token={token} reply={task.reply} onError={error => setFailure(presentFailure(error, translate))} />
+                  : failureView
+                    ? <FailureLine token={token} failure={failureView} testID="reply-error" t={t} />
+                    : <Text selectable style={[styles.subtitleText, { color: foreground }]}>{response}</Text>}
               </ScrollView>
               <View style={styles.panelActions}>
                 <StageButton label={labels.close} token={token} action={() => setResponseOpen(false)} />

@@ -315,7 +315,7 @@ function Home({ acceptanceStageCrashSlot }: { acceptanceStageCrashSlot?: StageSl
           <ScrollView style={styles.errorScroll}>
             <Text selectable style={{ color: resolveToken("eye-core") }}>{state.error}</Text>
           </ScrollView>
-          <Pressable accessibilityRole="button" style={styles.retry} onPress={() => {
+          <Pressable accessibilityRole="button" accessibilityLabel={english ? "Retry" : "重试"} style={styles.retry} onPress={() => {
             setState({ phase: "loading" });
             retry(value => value + 1);
           }}>

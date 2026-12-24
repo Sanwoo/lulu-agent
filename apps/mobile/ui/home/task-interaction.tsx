@@ -3,10 +3,11 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, Tex
 import type { EdgeInsets } from "react-native-safe-area-context";
 import type { Labels } from "../../shared/i18n/catalog";
 import type { ForegroundTaskView } from "../../shared/protocol";
-import { describeHostError, type BusinessClient } from "../client";
+import { presentFailure, type BusinessClient, type FailurePresentation } from "../client";
 import { LANDSCAPE } from "../orientation";
 import { MONO_FONT } from "../font";
-import { formatMessage } from "../../shared/i18n/messages";
+import { createTranslator, formatMessage } from "../../shared/i18n/messages";
+import { FailureLine } from "../management/controls";
 import type { TokenResolver } from "../face/face-drawing";
 import { styles } from "./conversation-styles";
 import { StageButton } from "./stage-controls";
@@ -33,7 +34,7 @@ export function TaskInteraction({ client, task, stop, attribution, queueCount, i
 }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<Record<string, string[]>>({});
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<FailurePresentation>();
   const [pending, setPending] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(Infinity);
   const pendingAction = useRef(false);
@@ -47,6 +48,7 @@ export function TaskInteraction({ client, task, stop, attribution, queueCount, i
   const foreground = token("stage-fg");
   const muted = token("stage-muted");
   const border = token("stage-pill-border");
+  const t = createTranslator(translate);
   const canAnswer = questions.length > 0 && questions.every(question =>
     Boolean(selected[question.id]?.length) || Boolean(answers[question.id]?.trim()));
 
@@ -54,9 +56,9 @@ export function TaskInteraction({ client, task, stop, attribution, queueCount, i
     if (pendingAction.current) return;
     pendingAction.current = true;
     setPending(true);
-    setError("");
+    setFailure(undefined);
     try { await operation(); }
-    catch (failure) { setError(describeHostError(failure, translate)); }
+    catch (error) { setFailure(presentFailure(error, translate)); }
     pendingAction.current = false;
     setPending(false);
   }
@@ -134,19 +136,22 @@ export function TaskInteraction({ client, task, stop, attribution, queueCount, i
                         })}
                       </View>
                     ) : null}
-                    <TextInput accessibilityLabel={question.question} style={[styles.answer, { color: foreground, borderColor: border }]}
+                    <TextInput accessibilityLabel={question.question}
+                      placeholder={question.options?.length ? t("interactionOtherAnswerPlaceholder") : t("interactionAnswerPlaceholder")}
+                      placeholderTextColor={muted}
+                      style={[styles.answer, { color: foreground, borderColor: border }]}
                       keyboardAppearance="dark"
                       disableFullscreenUI value={answers[question.id] ?? ""} onChangeText={value => setAnswers(current => ({ ...current, [question.id]: value }))} />
                   </View>
                 ))}
-                {error ? <Text selectable style={{ color: foreground }} accessibilityLiveRegion="polite">{error}</Text> : null}
+                <FailureLine token={token} failure={failure} testID="interaction-error" t={t} />
               </ScrollView>
             </View>
             <View style={[styles.panelActions, compactQuestion && styles.compactQuestionActions]}>
               <StageButton label={approval ? labels.decline : labels.stopTask} token={token} disabled={pending}
                 action={approval ? () => respond(false) : cancel} />
-              <StageButton label={approval ? labels.allowOnce : labels.submitAnswer} token={token} primary
-                disabled={pending || (!approval && !canAnswer)}
+              <StageButton label={pending ? t("interactionSubmitting") : approval ? labels.allowOnce : labels.submitAnswer}
+                token={token} primary disabled={pending || (!approval && !canAnswer)}
                 action={() => respond(true)} />
             </View>
           </View>

@@ -308,12 +308,14 @@ export function SchedulesSpace({ token, labels, translate, view, client, wide, v
       <Toggle token={token} accessibilityLabel={selectedQuiet.label || t("quietWindowsHeader")} value={selectedQuiet.enabled}
         onValueChange={enabled => void perform({ type: "quiet.update", id: selectedQuiet.id, patch: { enabled } })} />
       <Action token={token} label={t("editEllipsis")} onPress={() => openQuietForm(selectedQuiet)} />
-      <Action token={token} label={t("delete")} onPress={() => {
-        const id = selectedQuiet.id;
-        void perform({ type: "quiet.remove", id }).then(done => {
-          if (done) setSelection(current => current === id ? undefined : current);
-        });
-      }} />
+      <Action token={token} label={t("delete")} onPress={() => Alert.alert(t("quietDeleteConfirmTitle"),
+        t("quietDeleteConfirmDesc"), [{ text: labels.cancel, style: "cancel" }, { text: t("delete"), style: "destructive",
+          onPress: () => {
+            const id = selectedQuiet.id;
+            void perform({ type: "quiet.remove", id }).then(done => {
+              if (done) setSelection(current => current === id ? undefined : current);
+            });
+          } }])} />
     </View>
     {systemSections}
   </> : systemSections;
@@ -395,7 +397,7 @@ function RuleForm({ token, t, translate, draft, change, save, cancel, previewSch
           disabled={policyLocked} onPress={() => change({ ...draft, policy })} />)}</View>
       {policyLocked ? <Text style={{ color: token("muted-foreground") }}>{t("schedulePolicyLockedNote")}</Text> : null}
     </> : null}
-    <View style={styles.actions}><Action testID="schedule-save-rule" token={token} label={t(draft.id ? "scheduleSaveRule" : "scheduleCreateRuleBtn")} primary disabled={saving} onPress={() => save(draft)} />
+    <View style={styles.actions}><Action testID="schedule-save-rule" token={token} label={saving ? t("saving") : t(draft.id ? "scheduleSaveRule" : "scheduleCreateRuleBtn")} primary disabled={saving} onPress={() => save(draft)} />
       <Action token={token} label={t("cancel")} disabled={saving} onPress={cancel} /></View>
   </>;
 }
@@ -418,7 +420,7 @@ function QuietForm({ token, t, draft, change, save, cancel, saving, showTitle }:
     <Field testID="quiet-end" token={token} label={t("quietEndField")} placeholder="08:00" value={draft.end} onChangeText={end => change({ ...draft, end })} />
     <View style={styles.actions}>{dayKeys.map((key, day) => <Action key={key} token={token} label={t(key)} selected={draft.days.includes(day)}
       onPress={() => change({ ...draft, days: draft.days.includes(day) ? draft.days.filter(value => value !== day) : [...draft.days, day].sort() })} />)}</View>
-    <View style={styles.actions}><Action testID="schedule-save-quiet" token={token} primary disabled={saving} label={t("quietSaveWindow")} onPress={() => save(draft)} />
+    <View style={styles.actions}><Action testID="schedule-save-quiet" token={token} primary disabled={saving} label={saving ? t("saving") : t("quietSaveWindow")} onPress={() => save(draft)} />
       <Action token={token} label={t("cancel")} disabled={saving} onPress={cancel} /></View>
   </>;
 }
