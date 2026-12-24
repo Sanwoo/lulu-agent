@@ -431,6 +431,7 @@ export class LlmModelManager {
           protocolLabel: ch.protocolLabel,
           authTypes: [...ch.authTypes] as Array<"api_key" | "oauth">,
           defaultModelId: ch.defaultModelId,
+          ...(ch.hint ? { hint: ch.hint } : {}),
           hasApiKey,
           hasOAuth,
           oauthExpiresAt,

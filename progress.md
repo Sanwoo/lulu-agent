@@ -5,7 +5,9 @@
 - [x] Phase 1（P0）：配置状态模块 `settings-status.ts`（纯函数 + 单测）、设置总览单页（无二级钻取）、首页模型缺失引导 CTA、GitHub 令牌迁移到设置并修复勿扰权限行 meta
   - [x] 执行 `pnpm --filter @lulu/mobile test:ui`（18 通过）与 `pnpm typecheck`（通过）
   - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）
-- [ ] Phase 2（P1）：统一失败/成功反馈、模型页降噪、语音页降噪
+- [x] Phase 2（P1）：统一失败/成功反馈（`presentFailure` + `FeedbackLine`，模型/语音/设置/GitHub 接入）、模型页推荐分组与高级折叠/Key 帮助/`hint` 透传、语音页主路径重排与端点折叠
+  - [x] `pnpm typecheck`、`test:ui`（22 通过）、`test:business`（248 通过）通过
+  - [ ] 补充阶段验收：iOS/Android 横屏界面实跑（宽屏 956×440，紧凑 568×320）
 - [ ] Phase 3（P2）：插件/家居/定时普通用户化、系统权限与侧栏标签、文档与验收
 
 # 管理界面统一布局重构

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { LlmBrandId } from "@lulu/runtime/agent/llm-providers";
 import type { LlmCatalogSnapshot, LlmChannelStatus } from "../shared/protocol/models";
 import { fieldRevealOffset } from "../ui/management/models/field-reveal";
-import { channelForBrand, selectedBrand, selectedChannel } from "../ui/management/models/model-selection";
+import { channelForBrand, groupModelBrands, modelFieldVisibility, selectedBrand, selectedChannel } from "../ui/management/models/model-selection";
 
 function channel(providerId: string): LlmChannelStatus {
   return {
@@ -44,6 +44,52 @@ test("switching brand lands on its active channel or its first channel", () => {
   assert.equal(channelForBrand(snapshot.brands[1], "xiaomi-token-plan-ams")?.providerId, "xiaomi-token-plan-ams");
   assert.equal(channelForBrand(snapshot.brands[0], "xiaomi-token-plan-cn")?.providerId, "openai");
   assert.equal(channelForBrand(snapshot.brands[0], undefined)?.providerId, "openai");
+});
+
+test("brand groups put configured first, keep recommendations visible, and fold the rest", () => {
+  const snapshot = catalog();
+  snapshot.brands[1].configured = true;
+  snapshot.brands.push({ brandId: "kimi", label: "Kimi", shortLabel: "Kimi", configured: false, channels: [channel("kimi-coding")] });
+  const groups = groupModelBrands(snapshot);
+  assert.deepEqual(groups.configured.map(brand => brand.brandId), ["xiaomi"]);
+  assert.deepEqual(groups.recommended.map(brand => brand.brandId), ["openai"]);
+  assert.deepEqual(groups.others.map(brand => brand.brandId), ["kimi"]);
+});
+
+test("provider field visibility keeps advanced fields folded and promotes a required model ID", () => {
+  assert.deepEqual(modelFieldVisibility({
+    isCustom: false, connected: false, advanced: false, modelCount: 0, hasSavedOrDefaultModel: false,
+  }), {
+    showProtocolSelect: false,
+    showEndpoint: false,
+    showDefaultModelField: false,
+    showModelIdInAuth: true,
+    showManualModelInModels: false,
+    showProtocolRecord: false,
+    showBaseUrlRecord: false,
+  });
+  const connected = modelFieldVisibility({
+    isCustom: false, connected: true, advanced: false, modelCount: 3, hasSavedOrDefaultModel: true,
+  });
+  assert.equal(connected.showModelIdInAuth, false);
+  assert.equal(connected.showManualModelInModels, false);
+  const connectedEmpty = modelFieldVisibility({
+    isCustom: false, connected: true, advanced: false, modelCount: 0, hasSavedOrDefaultModel: true,
+  });
+  assert.equal(connectedEmpty.showManualModelInModels, true);
+  const custom = modelFieldVisibility({
+    isCustom: true, connected: false, advanced: false, modelCount: 0, hasSavedOrDefaultModel: false,
+  });
+  assert.equal(custom.showProtocolSelect, true);
+  assert.equal(custom.showEndpoint, true);
+  assert.equal(custom.showDefaultModelField, true);
+  assert.equal(custom.showModelIdInAuth, false);
+  const advanced = modelFieldVisibility({
+    isCustom: false, connected: true, advanced: true, modelCount: 5, hasSavedOrDefaultModel: true,
+  });
+  assert.equal(advanced.showManualModelInModels, true);
+  assert.equal(advanced.showProtocolRecord, true);
+  assert.equal(advanced.showBaseUrlRecord, true);
 });
 
 test("field reveal leaves fully visible inputs alone", () => {

@@ -24,6 +24,10 @@ test("model display labels cover the runtime catalog instead of drifting", () =>
       assert.ok(channelLabels, `missing UI channel ${channel.providerId}`);
       assertLabel(channelLabels.label, channel.label);
       if (channelLabels.protocolLabel) assertLabel(channelLabels.protocolLabel, channel.protocolLabel);
+      if (channel.hint) {
+        assert.ok(channelLabels.hint, `missing UI hint ${channel.providerId}`);
+        assertLabel(channelLabels.hint, channel.hint);
+      }
     }
   }
 });

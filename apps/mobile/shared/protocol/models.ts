@@ -15,6 +15,8 @@ export interface LlmChannelStatus {
   label: string;
   baseUrl: string;
   protocolLabel: string;
+  /** 可选渠道说明（例如不同套餐的地址与用途差异），由目录透传、界面翻译后展示。 */
+  hint?: string;
   authTypes: Array<"api_key" | "oauth">;
   defaultModelId: string;
   hasApiKey: boolean;

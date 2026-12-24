@@ -105,7 +105,17 @@ export const runtimeZh = {
   "runtimeSiliconflowAggregatedApi": "聚合 API（手动填写模型 ID）",
   "runtimeOpenrouterAggregatedApi": "聚合 API",
   "runtimeTencentCompatibleApi": "OpenAI 兼容接口（手动填写模型 ID）",
-  "runtimeBaiduCompatibleApi": "v2 OpenAI 兼容接口（手动填写模型 ID）"
+  "runtimeBaiduCompatibleApi": "v2 OpenAI 兼容接口（手动填写模型 ID）",
+  "runtimeModelHintOpenai": "官方 API 与 ChatGPT 订阅共用此入口，可任选一种方式登录。",
+  "runtimeModelHintQwen": "Qwen / 阿里云百炼的 Token Plan 与按量 API 地址和模型不同，按账号开通的套餐选择。",
+  "runtimeModelHintQwenBailian": "百炼按量与 Token Plan 的地址和用途不同；模型 ID 由账号可用列表决定。",
+  "runtimeModelHintVolcengine": "火山方舟按量与各订阅套餐使用不同计费地址，按套餐选择。",
+  "runtimeModelHintVolcengineArk": "火山按量、Coding Plan 与 Agent Plan 是不同计费地址，不能靠改 URL 混用。",
+  "runtimeModelHintSiliconflow": "一个 Key 覆盖多个模型；按模型实际能力选择是否支持工具与图片。",
+  "runtimeModelHintTencentHunyuan": "混元按量与套餐共用此兼容地址，额度由腾讯云账号侧控制。",
+  "runtimeModelHintBaiduQianfan": "千帆 v2 与旧版 AK/SK 签名接口不同；这里只接受 API Key。",
+  "runtimeModelHintXiaomi": "小米 MiMo 的 API 渠道；按量、Token Plan 与不同地区的账户和地址不通用。",
+  "runtimeModelHintZai": "智谱 / Z.AI 的标准或 Coding Plan 渠道；地区和套餐的地址不同。"
 } as const;
 export const runtimeEn: Record<keyof typeof runtimeZh, string> = {
   "runtimeOfficialApiChatgptSubscription": "Official API / ChatGPT subscription",
@@ -214,5 +224,15 @@ export const runtimeEn: Record<keyof typeof runtimeZh, string> = {
   "runtimeSiliconflowAggregatedApi": "Aggregated API (enter model ID manually)",
   "runtimeOpenrouterAggregatedApi": "Aggregated API",
   "runtimeTencentCompatibleApi": "OpenAI-compatible API (enter model ID manually)",
-  "runtimeBaiduCompatibleApi": "v2 OpenAI-compatible API (enter model ID manually)"
+  "runtimeBaiduCompatibleApi": "v2 OpenAI-compatible API (enter model ID manually)",
+  "runtimeModelHintOpenai": "Official API and ChatGPT subscription share this entry; pick either sign-in method.",
+  "runtimeModelHintQwen": "Qwen / Alibaba Cloud Bailian Token Plan and pay-as-you-go APIs use different addresses and models; choose by your plan.",
+  "runtimeModelHintQwenBailian": "Bailian pay-as-you-go and Token Plan use different addresses and purposes; model IDs depend on what your account exposes.",
+  "runtimeModelHintVolcengine": "Volcengine Ark pay-as-you-go and subscription plans use different billing addresses; choose by your plan.",
+  "runtimeModelHintVolcengineArk": "Volcengine pay-as-you-go, Coding Plan, and Agent Plan are different billing endpoints and cannot be mixed by changing the URL.",
+  "runtimeModelHintSiliconflow": "One key covers many models; pick by whether the model supports tools and images.",
+  "runtimeModelHintTencentHunyuan": "Hunyuan pay-as-you-go and plans share this compatible endpoint; quota is managed in your Tencent Cloud account.",
+  "runtimeModelHintBaiduQianfan": "Qianfan v2 differs from the legacy AK/SK-signed API; this entry accepts an API key only.",
+  "runtimeModelHintXiaomi": "Xiaomi MiMo API channels: pay-as-you-go, Token Plan, and regional accounts use different addresses.",
+  "runtimeModelHintZai": "Zhipu / Z.AI standard and Coding Plan channels use different addresses by region and plan."
 };
