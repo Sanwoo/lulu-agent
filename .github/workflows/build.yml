@@ -77,12 +77,25 @@ jobs:
             echo "ANDROID_SDK_ROOT=$SDK"
             echo "ANDROID_NDK_HOME=$SDK/ndk/28.2.13676358"
           } >> "$GITHUB_ENV"
+      - name: Install Linux shell build prerequisites
+        shell: bash
+        run: |
+          if ! command -v shasum >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y perl
+          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter './packages/*' -r --if-present build
       - name: Build unsigned release APK
         env:
           LULU_ANDROID_UNSIGNED: "1"
-        run: pnpm --filter @lulu/mobile dev:android:device --build-only
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! pnpm --filter @lulu/mobile dev:android:device --build-only 2>&1 | tee build-android.log; then
+            echo "::error title=Android build failed::$(tail -n 20 build-android.log | tr '\n' ' ' | sed 's/%/%25/g' | head -c 900)"
+            exit 1
+          fi
       - name: Collect artifacts
         run: |
           mkdir -p artifacts/android
