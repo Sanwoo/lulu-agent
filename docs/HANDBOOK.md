@@ -205,9 +205,9 @@ Android Maestro 覆盖启动、管理空间、七空间入口和每页首屏标�
 当前流水线不配置发布签名、不构建商店签名包，也不上传 TestFlight / Play；产生的是未签名验证产物。
 
 - `.github/workflows/quality.yml`（分支 push、PR、手动）：Node/JS 契约全量测试；桌面 Rust host 与 node-compat 测试；iOS 目标的 Rust `cargo check` + Swift/ObjC 语法检查；Android 目标的 Rust `cargo check` + Java 桥接源码编译。Android SDK/NDK、sherpa-onnx 与依赖缓存由 Actions 自动准备。
-- `.github/workflows/build.yml`（`main` push、`v*` tag、手动）：
+- `.github/workflows/build.yml`（`master` push、`v*` tag、手动）：
   - Android：以 `LULU_ANDROID_UNSIGNED=1` 生成未签名 Release APK（不进入 APK 签名配置），上传为 `android-unsigned` artifact。
-  - iOS：没有开发团队/描述文件时构建并上传 Simulator `.app` zip（`ios-simulator` artifact），在新建临时 iPhone Simulator 中安装并运行 `LooiAcceptance` 的干净容器/语音端点往返冒烟用例。
+  - iOS：没有开发团队/描述文件时在 arm64 `macos-latest` 构建并上传 Simulator `.app` zip（`ios-simulator` artifact），同 runner 内新建临时 iPhone Simulator 安装并运行 `LooiAcceptance` 的干净容器/语音端点往返冒烟用例。
   - `v*` tag：两个构建 job 成功后创建 GitHub Release，附未签名 APK、Simulator zip 与 `SHA256SUMS`。
 - 不自动化的部分：签名发布包、TestFlight/Play 上传、Android arm64 Maestro smoke、真机与性能测量仍需本地人工执行；拿到签名凭据后再在 release 流程中加入签名导出与商店分发。CI 不读取 `.env` 或任何真实模型/语音/观测密钥。
 
