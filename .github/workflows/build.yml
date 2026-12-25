@@ -65,15 +65,13 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then
             SDKMANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort | tail -1)"
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           if [ ! -d "$SDK/ndk/28.2.13676358" ]; then
             "$SDKMANAGER" --install "ndk;28.2.13676358" >/dev/null
           fi
-          for api in 36 37; do
-            if [ ! -d "$SDK/platforms/android-$api" ]; then
-              "$SDKMANAGER" --install "platforms;android-$api" "build-tools;$api.0.0" >/dev/null
-            fi
-          done
+          if [ ! -d "$SDK/platforms/android-37.0" ] || [ ! -d "$SDK/build-tools/37.0.0" ]; then
+            "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" >/dev/null
+          fi
           {
             echo "ANDROID_HOME=$SDK"
             echo "ANDROID_SDK_ROOT=$SDK"
