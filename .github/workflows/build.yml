@@ -161,12 +161,17 @@ jobs:
             echo "::error title=iOS build failed::$(tail -n 20 build-ios.log | tr '\n' ' ' | sed 's/%/%25/g' | head -c 900)"
             exit 1
           fi
-      - name: Package simulator app
+      - name: Package simulator app and acceptance project
         run: |
           APP="apps/mobile/generated/ios/derived/Build/Products/Release-iphonesimulator/Lulu.app"
           test -d "$APP"
           mkdir -p artifacts/ios
           ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/ios/Lulu-ios-simulator.zip
+          brew install xcodegen
+          (cd apps/mobile/acceptance/ios && xcodegen generate)
+          ditto -c -k --sequesterRsrc --keepParent \
+            apps/mobile/acceptance/ios/LooiAcceptance.xcodeproj \
+            artifacts/ios/LooiAcceptance.xcodeproj.zip
           ls -lh artifacts/ios
       - uses: actions/upload-artifact@v4
         with:
@@ -191,6 +196,8 @@ jobs:
         run: |
           ditto -x -k artifacts/ios/Lulu-ios-simulator.zip extracted
           test -d extracted/Lulu.app
+          ditto -x -k artifacts/ios/LooiAcceptance.xcodeproj.zip apps/mobile/acceptance/ios
+          test -d apps/mobile/acceptance/ios/LooiAcceptance.xcodeproj
           UDID="$(node --input-type=module -e '
             import { execFileSync } from "node:child_process";
             const list = JSON.parse(execFileSync("xcrun", ["simctl", "list", "-j"], { encoding: "utf8" }));
