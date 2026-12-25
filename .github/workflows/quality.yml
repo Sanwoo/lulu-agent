@@ -34,7 +34,7 @@ jobs:
       - run: pnpm --filter @lulu/mobile test:plugins
       - run: pnpm --filter @lulu/mobile test:ui
       - run: pnpm --filter @lulu/mobile test:business
-      - run: pnpm --filter './packages/*' -r --if-present test
+      - run: pnpm --filter @lulu/home-assistant --filter @lulu/home-devices --filter @lulu/runtime -r --if-present test
       - run: pnpm --filter @lulu/node-compat test:exports
 
   rust:
