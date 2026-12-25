@@ -33,13 +33,15 @@ ${anchor}`);
   config = withAppBuildGradle(config, mod => {
     let contents = mod.modResults.contents;
     const signingPath = 'providers.environmentVariable("LULU_ANDROID_SIGNING_PROPERTIES").orNull';
+    const unsignedBuild = 'providers.environmentVariable("LULU_ANDROID_UNSIGNED").orNull == "1"';
     const signingConfigs = "    signingConfigs {";
-    const releaseSigning = /(^        release \{[\s\S]*?^            signingConfig )signingConfigs\.debug/m;
+    const releaseSigning = /(^        release \{[\s\S]*?^            )signingConfig signingConfigs\.debug/m;
     if (!contents.includes(signingPath)) {
       if (!contents.includes(signingConfigs) || !releaseSigning.test(contents)) {
         throw new Error("Cannot configure release signing in the generated Android app Gradle file");
       }
       contents = contents.replace(signingConfigs, `    def signingPath = ${signingPath}
+    def unsignedBuild = ${unsignedBuild}
     signingConfigs {
         if (signingPath != null) {
             release {
@@ -51,7 +53,11 @@ ${anchor}`);
                 keyAlias credentials.getProperty("keyAlias")
                 keyPassword credentials.getProperty("keyPassword")
             }
-        }`).replace(releaseSigning, "$1signingPath == null ? signingConfigs.debug : signingConfigs.release");
+        }`).replace(releaseSigning, `$1if (signingPath != null) {
+                signingConfig signingConfigs.release
+            } else if (!unsignedBuild) {
+                signingConfig signingConfigs.debug
+            }`)
     }
     // `reactNativeArchitectures` 只作用于 RN/Expo 自己的 NDK 构建；预编译 AAR 里带的
     // 其它 ABI 仍会进包。`abiFilters` 才是对全部依赖生效的那道约束。

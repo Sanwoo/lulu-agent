@@ -2,7 +2,9 @@ name: quality
 
 on:
   push:
+    branches: ["**"]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: quality-${{ github.ref }}
@@ -57,3 +59,123 @@ jobs:
       - run: pnpm --filter @lulu/mobile test:host
       - run: pnpm --filter @lulu/node-compat test:rust
       - run: pnpm --filter @lulu/node-compat test
+
+  ios-check:
+    name: iOS compile check
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+          cache: pnpm
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile/host -> target
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/lulu/sherpa-onnx/v1.12.26
+          key: sherpa-v1.12.26-ios-${{ hashFiles('apps/mobile/scripts/prepare-sherpa-kws.mjs') }}
+          restore-keys: sherpa-v1.12.26-
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare sherpa-onnx iOS assets
+        run: node --import tsx apps/mobile/scripts/prepare-sherpa-kws.mjs ios
+      - run: pnpm --filter './packages/*' -r --if-present build
+      - name: Rust host (iOS cfg)
+        shell: bash
+        run: |
+          export SDKROOT="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          export LULU_SHERPA_CACHE_DIR="$HOME/.cache/lulu/sherpa-onnx/v1.12.26"
+          cargo check --locked --manifest-path apps/mobile/host/Cargo.toml --target x86_64-apple-ios
+      - name: Swift and Objective-C syntax checks
+        shell: bash
+        run: |
+          xcrun swiftc -parse \
+            apps/mobile/modules/lulu-host/ios/DeviceCameraPreviewView.swift \
+            apps/mobile/modules/lulu-host/ios/LuluHostLifecycle.swift \
+            apps/mobile/modules/lulu-host/ios/LuluHostModule.swift \
+            apps/mobile/acceptance/ios/LooiAcceptance/LooiAcceptance.swift
+          SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
+          for source in \
+            apps/mobile/host/native/FetchSession.m \
+            apps/mobile/host/native/ios/*.m; do
+            xcrun clang -fsyntax-only -fobjc-arc -fblocks -x objective-c \
+              -isysroot "$SDKROOT" -target arm64-apple-ios16.4 "$source"
+          done
+
+  android-check:
+    name: Android compile check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile/host -> target
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/lulu/sherpa-onnx/v1.12.26
+          key: sherpa-v1.12.26-android-${{ hashFiles('apps/mobile/scripts/prepare-sherpa-kws.mjs') }}
+          restore-keys: sherpa-v1.12.26-
+      - name: Ensure Android SDK and NDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort | tail -1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          if [ ! -d "$SDK/ndk/28.2.13676358" ]; then
+            "$SDKMANAGER" --install "ndk;28.2.13676358" >/dev/null
+          fi
+          for api in 36 37; do
+            if [ ! -d "$SDK/platforms/android-$api" ]; then
+              "$SDKMANAGER" --install "platforms;android-$api" "build-tools;$api.0.0" >/dev/null
+            fi
+          done
+          {
+            echo "ANDROID_HOME=$SDK"
+            echo "ANDROID_SDK_ROOT=$SDK"
+            echo "ANDROID_NDK_HOME=$SDK/ndk/28.2.13676358"
+          } >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare sherpa-onnx Android assets
+        run: node --import tsx apps/mobile/scripts/prepare-sherpa-kws.mjs android
+      - run: pnpm --filter './packages/*' -r --if-present build
+      - name: Rust host (Android cfg)
+        shell: bash
+        run: |
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          export LULU_SHERPA_CACHE_DIR="$HOME/.cache/lulu/sherpa-onnx/v1.12.26"
+          export CC_aarch64_linux_android="$TOOLCHAIN/bin/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$TOOLCHAIN/bin/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/bin/aarch64-linux-android24-clang"
+          export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--target=aarch64-linux-android24 --sysroot=$TOOLCHAIN/sysroot"
+          cargo check --locked --manifest-path apps/mobile/host/Cargo.toml --target aarch64-linux-android
+      - name: Compile Android Java sources
+        shell: bash
+        run: |
+          JAR="$(ls "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)"
+          mkdir -p "$RUNNER_TEMP/java-check"
+          javac -cp "$JAR" -d "$RUNNER_TEMP/java-check" apps/mobile/host/native/android/*.java

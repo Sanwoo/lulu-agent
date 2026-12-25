@@ -1,0 +1,214 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android unsigned release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile/host -> target
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/lulu/sherpa-onnx/v1.12.26
+          key: sherpa-v1.12.26-android-${{ hashFiles('apps/mobile/scripts/prepare-sherpa-kws.mjs') }}
+          restore-keys: sherpa-v1.12.26-
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/lulu-linux
+          key: lulu-linux-android-${{ hashFiles('apps/mobile/host/native/linux/sources.lock.json', 'apps/mobile/host/native/linux/*.patch', 'apps/mobile/scripts/prepare-linux-shell.mjs') }}
+          restore-keys: lulu-linux-android-
+      - uses: actions/cache@v4
+        with:
+          path: apps/mobile/generated/cargo-android
+          key: cargo-android-${{ hashFiles('apps/mobile/host/Cargo.lock', 'apps/mobile/host/Cargo.toml', 'apps/mobile/scripts/prepare-android.mts') }}
+          restore-keys: cargo-android-
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.json', 'apps/mobile/expo-plugins/android-host.cjs') }}
+          restore-keys: gradle-
+      - name: Ensure Android SDK and NDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort | tail -1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          if [ ! -d "$SDK/ndk/28.2.13676358" ]; then
+            "$SDKMANAGER" --install "ndk;28.2.13676358" >/dev/null
+          fi
+          for api in 36 37; do
+            if [ ! -d "$SDK/platforms/android-$api" ]; then
+              "$SDKMANAGER" --install "platforms;android-$api" "build-tools;$api.0.0" >/dev/null
+            fi
+          done
+          {
+            echo "ANDROID_HOME=$SDK"
+            echo "ANDROID_SDK_ROOT=$SDK"
+            echo "ANDROID_NDK_HOME=$SDK/ndk/28.2.13676358"
+          } >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter './packages/*' -r --if-present build
+      - name: Build unsigned release APK
+        env:
+          LULU_ANDROID_UNSIGNED: "1"
+        run: pnpm --filter @lulu/mobile dev:android:device --build-only
+      - name: Collect artifacts
+        run: |
+          mkdir -p artifacts/android
+          cp apps/mobile/android/app/build/outputs/apk/release/*.apk artifacts/android/
+          ls -lh artifacts/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-unsigned
+          path: artifacts/android
+          retention-days: 14
+
+  ios:
+    name: iOS simulator app and acceptance smoke
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+          cache: pnpm
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile/host -> target
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/lulu/sherpa-onnx/v1.12.26
+          key: sherpa-v1.12.26-ios-${{ hashFiles('apps/mobile/scripts/prepare-sherpa-kws.mjs') }}
+          restore-keys: sherpa-v1.12.26-
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/lulu-linux
+          key: lulu-linux-ios-${{ hashFiles('apps/mobile/host/native/linux/sources.lock.json', 'apps/mobile/host/native/linux/*.patch', 'apps/mobile/scripts/prepare-linux-shell.mjs') }}
+          restore-keys: lulu-linux-ios-
+      - uses: actions/cache@v4
+        with:
+          path: apps/mobile/generated/cargo-ios
+          key: cargo-ios-${{ hashFiles('apps/mobile/host/Cargo.lock', 'apps/mobile/host/Cargo.toml', 'apps/mobile/scripts/prepare-ios.mts') }}
+          restore-keys: cargo-ios-
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.json', 'apps/mobile/modules/lulu-host/ios/LuluHost.podspec') }}
+          restore-keys: pods-
+      - name: Install iOS build prerequisites
+        run: |
+          brew install meson ninja llvm lld libarchive
+          command -v pod >/dev/null || brew install cocoapods
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter './packages/*' -r --if-present build
+      - name: Build simulator app (no distribution signing)
+        run: pnpm --filter @lulu/mobile dev:ios:simulator --build-only
+      - name: Package simulator app
+        run: |
+          APP="apps/mobile/generated/ios/derived/Build/Products/Release-iphonesimulator/Lulu.app"
+          test -d "$APP"
+          mkdir -p artifacts/ios
+          ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/ios/Lulu-ios-simulator.zip
+          ls -lh artifacts/ios
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator
+          path: artifacts/ios
+          retention-days: 14
+      - name: Boot fresh iPhone simulator
+        id: simulator
+        shell: bash
+        run: |
+          UDID="$(node --input-type=module -e '
+            import { execFileSync } from "node:child_process";
+            const list = JSON.parse(execFileSync("xcrun", ["simctl", "list", "-j"], { encoding: "utf8" }));
+            const runtimes = list.runtimes.filter(r => r.isAvailable && r.platform === "iOS");
+            runtimes.sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }));
+            const runtime = runtimes.at(-1);
+            const types = list.devicetypes.filter(t => t.productFamily === "iPhone" && !t.name.includes("SE") && !t.name.includes("Air"));
+            const type = types.find(t => /^iPhone \d+ Pro$/.test(t.name)) ?? types[0];
+            if (!runtime || !type) throw new Error("No available iPhone simulator runtime/device type");
+            console.log(execFileSync("xcrun", ["simctl", "create", "LuluAcceptanceCI", type.identifier, runtime.identifier], { encoding: "utf8" }).trim());
+          ')"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" apps/mobile/generated/ios/derived/Build/Products/Release-iphonesimulator/Lulu.app
+      - name: Run iOS acceptance smoke
+        run: |
+          xcodebuild \
+            -project apps/mobile/acceptance/ios/LooiAcceptance.xcodeproj \
+            -scheme LooiAcceptance \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath apps/mobile/generated/acceptance-ios \
+            -only-testing:LooiAcceptance/LooiAcceptance/testWakeGuideDismissalPersistsAcrossRelaunch \
+            -only-testing:LooiAcceptance/LooiAcceptance/testVoiceEndpointOverridePersistsAndClears \
+            test
+      - name: Remove simulator
+        if: always()
+        shell: bash
+        run: |
+          xcrun simctl shutdown "${{ steps.simulator.outputs.udid }}" >/dev/null 2>&1 || true
+          xcrun simctl delete "${{ steps.simulator.outputs.udid }}" >/dev/null 2>&1 || true
+
+  release:
+    name: Publish unsigned artifacts to GitHub Release
+    needs: [android, ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Create release with checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find release-assets -type f -print0 | sort -z | xargs -0 sha256sum > release-assets/SHA256SUMS
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          find release-assets -type f -print0 | xargs -0 gh release upload "$GITHUB_REF_NAME" --clobber

@@ -53,6 +53,7 @@ pnpm --filter @lulu/mobile test:host
 | `ANDROID_HOME`、`ANDROID_NDK_HOME`、`JAVA_HOME` | Android 构建工具链 |
 | `IOS_DEVELOPMENT_TEAM` | iPhone 真机签名团队；模拟器构建不需要 |
 | `LULU_BUNDLE_CODEX` | 设为 `1` 时把 Codex CLI 打进安装包；默认不带，插件首次启用时按锁定版本下载 |
+| `LULU_ANDROID_UNSIGNED` | 仅用于无签名 CI 构建；设为 `1` 时 Release APK 不配置签名（产物不可安装），本地默认仍自动使用调试签名 |
 | `VOICE_PROVIDER` | 首次安装的默认实时语音服务商（`doubao` / `moss` / `openai`），应用内选择优先 |
 | `LULU_DEBUG_TELEMETRY` | 设为 `1` 时，**仅**本地开发包会带上 Langfuse 凭据 |
 | `LANGFUSE_BASE_URL`、`LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY` | 本地 Langfuse 观测后端；仅 `pnpm dev:ios:simulator`、Android 的 `--variant debug` 和 `pnpm build:runtime --dev` 会读取，其余构建一律替换为空串 |

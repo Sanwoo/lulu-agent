@@ -198,11 +198,22 @@ Android Maestro 覆盖启动、管理空间、七空间入口和每页首屏标�
 
 真机发布前至少检查：横屏冷启动与首页；七个管理空间逐页进入返回；主题、语言切换并重启保持；模型凭据与失败回执；语音权限、待机/聆听/说话/打断；任务停止、失败原因、终端输出与产物；定时规则、勿扰与通知；插件启停、依赖和详情；家居控制、离线演示与摄像头；后台/锁屏/通知恢复。iOS 额外检查签名、Keychain、权限拒绝与 iSH；Android 额外检查升级安装、Keystore、权限、通知与精确闹钟、PRoot 和厂商 ROM。
 
-测试截图与临时证据保存在仓库外；可复现的性能测量报告与合并日志例外，保存在 `docs/perf/` 并随文档入库。CI `.github/workflows/quality.yml` 只覆盖 JS 与契约，不含原生构建、设备或真机测试。
+测试截图与临时证据保存在仓库外；可复现的性能测量报告与合并日志例外，保存在 `docs/perf/` 并随文档入库。
+
+## CI/CD
+
+当前流水线不配置发布签名、不构建商店签名包，也不上传 TestFlight / Play；产生的是未签名验证产物。
+
+- `.github/workflows/quality.yml`（分支 push、PR、手动）：Node/JS 契约全量测试；桌面 Rust host 与 node-compat 测试；iOS 目标的 Rust `cargo check` + Swift/ObjC 语法检查；Android 目标的 Rust `cargo check` + Java 桥接源码编译。Android SDK/NDK、sherpa-onnx 与依赖缓存由 Actions 自动准备。
+- `.github/workflows/build.yml`（`main` push、`v*` tag、手动）：
+  - Android：以 `LULU_ANDROID_UNSIGNED=1` 生成未签名 Release APK（不进入 APK 签名配置），上传为 `android-unsigned` artifact。
+  - iOS：没有开发团队/描述文件时构建并上传 Simulator `.app` zip（`ios-simulator` artifact），在新建临时 iPhone Simulator 中安装并运行 `LooiAcceptance` 的干净容器/语音端点往返冒烟用例。
+  - `v*` tag：两个构建 job 成功后创建 GitHub Release，附未签名 APK、Simulator zip 与 `SHA256SUMS`。
+- 不自动化的部分：签名发布包、TestFlight/Play 上传、Android arm64 Maestro smoke、真机与性能测量仍需本地人工执行；拿到签名凭据后再在 release 流程中加入签名导出与商店分发。CI 不读取 `.env` 或任何真实模型/语音/观测密钥。
 
 ## 决策与约束
 
-- 远端 CI 只跑 JS 与契约；当前工作区没有 remote，workflow 未在远端触发过，本地已按同样顺序在干净 checkout 上跑通。
+- CI 在远端运行 JS/Rust/平台编译门禁与未签名构建产物发布；本地已按同样顺序验证 iOS/Android 构建与 iOS 冒烟用例。Android 设备冒烟、性能测量和带签名发布仍是有意保留的手工步骤。
 - Linux 桌面凭据存储需要 Secret Service 与默认集合；当前开发机没有该环境，只保留 `--ignored` 用例，不伪造结果。
 - 仓库内文档与 podspec 指向 `https://github.com/GrinZero/lulu`；实际改名是账号侧动作。
 - Android AAB 用 `LULU_ANDROID_SIGNING_PROPERTIES` 注入 keystore 属性，`targetSdk 36`、仅 `arm64-v8a`。仓库不含上传密钥，临时测试密钥不能用于商店。

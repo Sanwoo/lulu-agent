@@ -437,3 +437,12 @@
   - `039c0f5` UI 可达路径的 `.js` 后缀导入在 Metro 下无法解析（B11 引入的 `translate.ts` 首当其冲）。
   - `e2ffd85` 启动读取 `voiceConversationId` 时被 Rust 凭据槽白名单拒绝。
 - [ ] 未覆盖：真实语音 provider 链路与系统音频抢占/电话中断；Android 构建与 Java 清单枚举；`LooiAcceptance` XCTest 全量走查。这些留待真机或 Android 模拟器单独执行。
+
+
+## CI/CD 补全（2026-12-25，无发布签名）
+
+- [x] `.github/workflows/quality.yml`：保留 JS/Rust 门禁，新增 macOS `ios-check`（`x86_64-apple-ios` Rust 检查 + Swift/ObjC 语法检查）与 `android-check`（`aarch64-linux-android` Rust 检查 + Java 桥接 `javac`），补 sherpa/NDK 基础环境缓存
+- [x] `.github/workflows/build.yml`：`main` / `v*` tag / 手动构建未签名 Android Release APK（`LULU_ANDROID_UNSIGNED=1`）与 iOS Simulator `.app`，上传 artifact；iOS 新建临时模拟器运行两个干净容器冒烟 XCUITest；tag 成功后创建 GitHub Release 附产物与 `SHA256SUMS`
+- [x] `expo-plugins/android-host.cjs` 支持 `LULU_ANDROID_UNSIGNED=1` 跳过 Release 签名配置（默认行为不变）；本地实跑 `dev:android:device --build-only` 产出 `app-release-unsigned.apk`（BUILD SUCCESSFUL，1m52s）
+- [x] 本地验证：`typecheck`、`test:business` 248、Swift/ObjC 语法检查、`x86_64-apple-ios` cargo check、iOS 冒烟用例 `testWakeGuideDismissalPersistsAcrossRelaunch` + `testVoiceEndpointOverridePersistsAndClears`（新模拟器 2/2 通过）
+- [x] 有意保留为手工：签名 iOS/Android 发布包、TestFlight/Play 上传、Android arm64 Maestro smoke、真机/性能测量
