@@ -108,7 +108,7 @@ jobs:
           retention-days: 14
 
   ios:
-    name: iOS simulator app and acceptance smoke
+    name: iOS simulator build (unsigned)
     runs-on: macos-latest
     timeout-minutes: 120
     steps:
@@ -154,7 +154,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter './packages/*' -r --if-present build
       - name: Build simulator app (no distribution signing)
-        run: pnpm --filter @lulu/mobile dev:ios:simulator --build-only
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! pnpm --filter @lulu/mobile dev:ios:simulator --build-only 2>&1 | tee build-ios.log; then
+            echo "::error title=iOS build failed::$(tail -n 20 build-ios.log | tr '\n' ' ' | sed 's/%/%25/g' | head -c 900)"
+            exit 1
+          fi
       - name: Package simulator app
         run: |
           APP="apps/mobile/generated/ios/derived/Build/Products/Release-iphonesimulator/Lulu.app"
@@ -167,10 +173,24 @@ jobs:
           name: ios-simulator
           path: artifacts/ios
           retention-days: 14
+
+  ios-acceptance:
+    name: iOS acceptance smoke
+    needs: [ios]
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-simulator
+          path: artifacts/ios
       - name: Boot fresh iPhone simulator
         id: simulator
         shell: bash
         run: |
+          ditto -x -k artifacts/ios/Lulu-ios-simulator.zip extracted
+          test -d extracted/Lulu.app
           UDID="$(node --input-type=module -e '
             import { execFileSync } from "node:child_process";
             const list = JSON.parse(execFileSync("xcrun", ["simctl", "list", "-j"], { encoding: "utf8" }));
@@ -185,17 +205,22 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" apps/mobile/generated/ios/derived/Build/Products/Release-iphonesimulator/Lulu.app
+          xcrun simctl install "$UDID" extracted/Lulu.app
       - name: Run iOS acceptance smoke
+        shell: bash
         run: |
-          xcodebuild \
+          set -o pipefail
+          if ! xcodebuild \
             -project apps/mobile/acceptance/ios/LooiAcceptance.xcodeproj \
             -scheme LooiAcceptance \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
             -derivedDataPath apps/mobile/generated/acceptance-ios \
             -only-testing:LooiAcceptance/LooiAcceptance/testWakeGuideDismissalPersistsAcrossRelaunch \
             -only-testing:LooiAcceptance/LooiAcceptance/testVoiceEndpointOverridePersistsAndClears \
-            test
+            test 2>&1 | tee acceptance.log; then
+            echo "::error title=iOS acceptance failed::$(tail -n 25 acceptance.log | tr '\n' ' ' | sed 's/%/%25/g' | head -c 900)"
+            exit 1
+          fi
       - name: Remove simulator
         if: always()
         shell: bash
@@ -205,7 +230,7 @@ jobs:
 
   release:
     name: Publish unsigned artifacts to GitHub Release
-    needs: [android, ios]
+    needs: [android, ios, ios-acceptance]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
