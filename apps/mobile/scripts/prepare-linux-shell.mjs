@@ -50,8 +50,10 @@ export async function prepareLinuxShell(target, buildEnvironment = process.env) 
     const result = spawnSync("which", [tool], { encoding: "utf8", env: { ...process.env, PATH: `/opt/homebrew/opt/lld/bin:${process.env.PATH}` } });
     if (result.status !== 0) throw new Error(`Missing Linux Shell build prerequisite: ${tool}`);
   }
-  const llvm = "/opt/homebrew/opt/llvm/bin";
-  const archive = "/opt/homebrew/opt/libarchive";
+  const prefixResult = spawnSync("brew", ["--prefix"], { encoding: "utf8" });
+  const brewPrefix = prefixResult.status === 0 ? prefixResult.stdout.trim() : "/opt/homebrew";
+  const llvm = join(brewPrefix, "opt/llvm/bin");
+  const archive = join(brewPrefix, "opt/libarchive");
   if (ios && (!existsSync(join(llvm, "clang")) || !existsSync(join(archive, "lib/libarchive.dylib"))))
     throw new Error("iSH requires Homebrew llvm and libarchive");
   const ndk = buildEnvironment.ANDROID_NDK_HOME ?? join(homedir(), "Library/Android/sdk/ndk/28.2.13676358");
@@ -126,7 +128,7 @@ export async function prepareLinuxShell(target, buildEnvironment = process.env) 
       const alreadyApplied = spawnSync("git", ["apply", "--reverse", "--check", patch], { cwd: ish, stdio: "ignore" }).status === 0;
       if (!alreadyApplied) run("git", ["apply", patch], { cwd: ish });
     }
-    const env = { ...process.env, PATH: `${llvm}:/opt/homebrew/opt/lld/bin:${process.env.PATH}`, PKG_CONFIG_PATH: `${archive}/lib/pkgconfig` };
+    const env = { ...process.env, PATH: `${llvm}:${join(brewPrefix, "opt/lld/bin")}:${process.env.PATH}`, PKG_CONFIG_PATH: `${archive}/lib/pkgconfig` };
     run("git", ["submodule", "update", "--init", "deps/libapps"], { cwd: ish });
     if (!existsSync(join(ish, "build-ios/libish.a")) || !existsSync(join(ish, "build-ios-sim/libish.a")))
       run("bash", [join(upstream, "deps/build_ish.sh"), "release", "--all"], { env });
