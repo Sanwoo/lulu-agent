@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 // One decoded pixel buffer serves both optional preview and on-demand JPEG.
 @interface LCCameraMedia : NSObject {
@@ -16,6 +17,7 @@
     CMVideoFormatDescriptionRef _format;
     CVPixelBufferRef _latest;
     NSMutableDictionary<NSNumber *, NSData *> *_parameters;
+    NSMutableData *_payload;
     uint64_t _frames;
     int64_t _lastPts, _receivedAt;
     int32_t _width, _height, _error;
@@ -24,6 +26,25 @@
 }
 - (void)close;
 @end
+
+static uintptr_t LCRealtimeMs(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
+        return (uintptr_t)((double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6);
+    }
+    return (uintptr_t)(NSDate.date.timeIntervalSince1970 * 1000);
+}
+
+static NSArray<NSNumber *> *LCCodecParameterTypes(uint32_t codec) {
+    static NSArray<NSNumber *> *hevc = nil;
+    static NSArray<NSNumber *> *avc = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        hevc = @[@32, @33, @34];
+        avc = @[@7, @8];
+    });
+    return codec == 5 ? hevc : avc;
+}
 
 static NSArray<NSData *> *LCNals(const uint8_t *bytes, size_t length) {
     NSMutableArray *out = [NSMutableArray array];
@@ -107,7 +128,7 @@ static void LCDecoded(void *context, void *source, OSStatus status, VTDecodeInfo
 - (instancetype)init {
     if ((self=[super init])) {
         _queue=dispatch_queue_create("com.lulu.camera.decode",DISPATCH_QUEUE_SERIAL);
-        _lock=[NSLock new]; _parameters=[NSMutableDictionary new];
+        _lock=[NSLock new]; _parameters=[NSMutableDictionary new]; _payload=[NSMutableData new];
     }
     return self;
 }
@@ -236,7 +257,7 @@ int32_t lulu_camera_media_feed(void *handle, uint32_t codec, const uint8_t *byte
             if (parameter && ![self->_parameters[@(type)] isEqual:unit]) { self->_parameters[@(type)]=unit; changed=YES; }
             vcl |= codec==5 ? type<=31 : (type==1 || type==5);
         }
-        NSArray<NSNumber *> *types=codec==5 ? @[@32,@33,@34] : @[@7,@8];
+        NSArray<NSNumber *> *types=LCCodecParameterTypes(codec);
         for (NSNumber *type in types) if (!self->_parameters[type]) return;
         if (changed || !self->_decoder) {
             if (self->_decoder) {
@@ -259,7 +280,8 @@ int32_t lulu_camera_media_feed(void *handle, uint32_t codec, const uint8_t *byte
             VTSessionSetProperty(self->_decoder,kVTDecompressionPropertyKey_RealTime,kCFBooleanTrue);
         }
         if (!vcl) return;
-        NSMutableData *payload=[NSMutableData data];
+        NSMutableData *payload=self->_payload;
+        [payload setLength:0];
         for (NSData *unit in units) { uint32_t size=CFSwapInt32HostToBig((uint32_t)unit.length); [payload appendBytes:&size length:4]; [payload appendData:unit]; }
         CMBlockBufferRef block=NULL; CMSampleBufferRef sample=NULL;
         error=CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault,NULL,payload.length,kCFAllocatorDefault,NULL,0,payload.length,0,&block);
@@ -269,7 +291,7 @@ int32_t lulu_camera_media_feed(void *handle, uint32_t codec, const uint8_t *byte
             CMSampleTimingInfo timing={kCMTimeInvalid,CMTimeMake(timestamp,1000),kCMTimeInvalid}; size_t size=payload.length;
             error=CMSampleBufferCreateReady(kCFAllocatorDefault,block,self->_format,1,1,&timing,1,&size,&sample);
             if (!error) {
-                uintptr_t receivedAt=(uintptr_t)(NSDate.date.timeIntervalSince1970*1000);
+                uintptr_t receivedAt=LCRealtimeMs();
                 error=VTDecompressionSessionDecodeFrame(self->_decoder,sample,kVTDecodeFrame_EnableAsynchronousDecompression,(void *)receivedAt,NULL);
             }
         }

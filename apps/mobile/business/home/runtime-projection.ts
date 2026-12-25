@@ -1,6 +1,5 @@
 import type { JsonObject } from "@lulu/contracts";
 import type { ApplianceControlPrimitive, HomeSourceId } from "@lulu/home-devices";
-import type { AppLocale } from "../../shared/i18n/messages.js";
 import { createBareStageError } from "../../shared/stage-error.js";
 
 /** 家居能力到语音/工具协议的投影。 */

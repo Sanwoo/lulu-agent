@@ -1,17 +1,6 @@
 //! Deterministic, zero-dependency baseline JFIF encoder for diagnostic and headless camera sessions.
 //! Produces 100% spec-compliant ITU-T T.81 / JFIF 1.01 grayscale JPEG streams with exact 8x8 DCT/Huffman blocks.
 
-const ZIGZAG: [usize; 64] = [
-    0, 1, 5, 6, 14, 15, 27, 28,
-    2, 4, 7, 13, 16, 26, 29, 42,
-    3, 8, 12, 17, 25, 30, 41, 43,
-    9, 11, 18, 24, 31, 40, 44, 53,
-    10, 19, 23, 32, 39, 45, 52, 54,
-    20, 22, 33, 38, 46, 51, 55, 60,
-    21, 34, 37, 47, 50, 56, 59, 61,
-    35, 36, 48, 49, 57, 58, 62, 63,
-];
-
 // ITU-T T.81 Annex K.3 Luminance DC Huffman table (bits[1..=16] and values)
 const STD_DC_LUMINANCE_NRCODES: [u8; 16] = [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0];
 const STD_DC_LUMINANCE_VALUES: [u8; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -58,22 +47,28 @@ impl BitWriter {
     }
 }
 
-fn build_dc_huffman_lut() -> [(u16, u8); 12] {
+const fn build_dc_huffman_lut() -> [(u16, u8); 12] {
     let mut lut = [(0u16, 0u8); 12];
     let mut code = 0u16;
     let mut idx = 0usize;
-    for (i, &count) in STD_DC_LUMINANCE_NRCODES.iter().enumerate() {
+    let mut i = 0usize;
+    while i < STD_DC_LUMINANCE_NRCODES.len() {
+        let mut remaining = STD_DC_LUMINANCE_NRCODES[i];
         let len = (i + 1) as u8;
-        for _ in 0..count {
+        while remaining > 0 {
             let sym = STD_DC_LUMINANCE_VALUES[idx] as usize;
             lut[sym] = (code, len);
             code += 1;
             idx += 1;
+            remaining -= 1;
         }
         code <<= 1;
+        i += 1;
     }
     lut
 }
+
+const DC_LUT: [(u16, u8); 12] = build_dc_huffman_lut();
 
 fn encode_dc_diff(writer: &mut BitWriter, diff: i16, dc_lut: &[(u16, u8); 12]) {
     if diff == 0 {
@@ -111,7 +106,6 @@ pub fn encode_sample_jpeg(facing: &str, max_dimension: i32, seq: u64) -> (Vec<u8
     let facing_seed: u64 = if facing == "back" { 97 } else { 31 };
     let sample_face = super::build_sample_faces(facing, seq).into_iter().next();
 
-    let dc_lut = build_dc_huffman_lut();
     let mut scan = BitWriter::new((mcu_cols * mcu_rows * 2) as usize + 64);
     let mut prev_dc: i16 = 0;
 
@@ -165,7 +159,7 @@ pub fn encode_sample_jpeg(facing: &str, max_dimension: i32, seq: u64) -> (Vec<u8
             let dc = luma.clamp(32, 220) - 128; // [-96..92], fits easily in DC category <= 7
             let diff = dc - prev_dc;
             prev_dc = dc;
-            encode_dc_diff(&mut scan, diff, &dc_lut);
+            encode_dc_diff(&mut scan, diff, &DC_LUT);
             // Write AC EOB (1-bit code `0`)
             scan.write_bits(0, 1);
         }
@@ -184,11 +178,8 @@ pub fn encode_sample_jpeg(facing: &str, max_dimension: i32, seq: u64) -> (Vec<u8
         0x00, 0x00,
     ]);
     // DQT (Table 0, 8-bit precision, uniform quantizer = 8 in zigzag order)
-    out.extend_from_slice(&[0xFF, 0xDB, 0x00, 67, 0x00]);
-    for &zz in &ZIGZAG {
-        let _ = zz;
-        out.push(8);
-    }
+    out.extend_from_slice(&[0xFF, 0xDB, 0x00, 0x43, 0x00]);
+    out.extend_from_slice(&[8u8; 64]);
     // SOF0 (Baseline DCT, 8-bit, 1 grayscale component)
     out.extend_from_slice(&[
         0xFF,

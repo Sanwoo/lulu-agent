@@ -53,6 +53,19 @@ const TICK_INTERVAL_MS = 20;
 const MAX_NOTICE_QUEUE = 8;
 const MAX_SEEN_NOTICE_IDS = 128;
 
+type VoiceStatePatch = Partial<
+  Pick<
+    VoiceState,
+    | "phase"
+    | "muted"
+    | "transcript"
+    | "userTranscript"
+    | "purpose"
+    | "activeVoiceId"
+    | "error"
+  >
+>;
+
 export interface LiveVoiceSessionOptions {
   apiKey: string;
   voiceId: string;
@@ -96,20 +109,7 @@ export interface LiveVoiceSessionOptions {
   isQuietHoursNow?: () => boolean;
   onConversationActivity?: () => void;
   redactSecrets?: (text: string) => string;
-  onStatePatch: (
-    patch: Partial<
-      Pick<
-        VoiceState,
-        | "phase"
-        | "muted"
-        | "transcript"
-        | "userTranscript"
-        | "purpose"
-        | "activeVoiceId"
-        | "error"
-      >
-    >,
-  ) => void;
+  onStatePatch: (patch: VoiceStatePatch) => void;
   onAudioLevel?: (level: number) => void;
   onSessionComplete: () => void;
   onSessionError: (errorMessage: string, failure?: ReturnType<typeof describeVoiceFailure>) => void;
@@ -537,10 +537,6 @@ export class LiveVoiceSession {
     this.options.onAudioLevel?.(0);
   }
 
-  private previewSample(): string {
-    return previewSample(this.options.previewText, this.conversationLanguage);
-  }
-
   private renderInstructions(): string {
     return renderLiveInstructions({
       purpose: this.purpose,
@@ -755,20 +751,7 @@ export class LiveVoiceSession {
     this.applyTurnInput({ kind: "audio-done-cleared" });
   }
 
-  private publish(
-    patch: Partial<
-      Pick<
-        VoiceState,
-        | "phase"
-        | "muted"
-        | "transcript"
-        | "userTranscript"
-        | "purpose"
-        | "activeVoiceId"
-        | "error"
-      >
-    >,
-  ): void {
+  private publish(patch: VoiceStatePatch): void {
     if (this.disposed) return;
     this.options.onStatePatch(patch);
   }
@@ -914,26 +897,23 @@ export class LiveVoiceSession {
         case "append-audio": {
           const event = effect.event;
           const activeTurnId = event.turnId ?? this.turns.currentTurnId;
+          const identity = {
+            responseId: event.responseId,
+            turnId: activeTurnId,
+            chunkId: event.chunkId,
+          };
           const result = event.pcmBytes
             ? this.audioPipeline.appendOutputPcm(
                 event.pcmBytes,
                 event.itemId,
                 event.contentIndex,
-                {
-                  responseId: event.responseId,
-                  turnId: activeTurnId,
-                  chunkId: event.chunkId,
-                },
+                identity,
               )
             : this.audioPipeline.appendOutputBase64(
                 event.pcmBase64,
                 event.itemId,
                 event.contentIndex,
-                {
-                  responseId: event.responseId,
-                  turnId: activeTurnId,
-                  chunkId: event.chunkId,
-                },
+                identity,
               );
           if (result === "overflow") {
             this.interrupt();
@@ -1028,7 +1008,7 @@ export class LiveVoiceSession {
       return true;
     }
     if (this.purpose === "preview") {
-      const sample = this.previewSample();
+      const sample = previewSample(this.options.previewText, this.conversationLanguage);
       const previewFrames = this.options.protocol.encodePreviewSpeech
         ? this.options.protocol.encodePreviewSpeech(sample)
         : this.options.protocol.encodeProactiveSpeech({ spokenText: sample });

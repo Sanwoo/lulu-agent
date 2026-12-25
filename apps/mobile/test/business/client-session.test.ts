@@ -6,10 +6,7 @@ import type {
   HomeControl,
   StartupSnapshot,
 } from "../../shared/protocol/index.js";
-import {
-  ClientSession,
-  type ClientSessionOptions,
-} from "../../quickjs-host/client/session.js";
+import { ClientSession } from "../../quickjs-host/client/session.js";
 import type { ClientCommandHandlers } from "../../quickjs-host/client/commands.js";
 
 const NOW = Date.parse("2026-12-02T12:00:00.000Z");

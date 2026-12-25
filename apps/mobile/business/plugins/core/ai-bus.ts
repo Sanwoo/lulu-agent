@@ -411,6 +411,28 @@ export class DualLoopAiBus {
     return dispatch(0, initialDraft);
   }
 
+  private registerScoped<T>(
+    set: Set<T>,
+    record: T,
+    scope: EffectScope,
+    hooks?: { onAdd?: () => void; onRemove?: () => void },
+  ): Dispose {
+    set.add(record);
+    hooks?.onAdd?.();
+    let removed = false;
+    const remove = () => {
+      if (removed) return;
+      removed = true;
+      set.delete(record);
+      hooks?.onRemove?.();
+    };
+    const detach = scope.onDispose(remove);
+    return () => {
+      detach();
+      remove();
+    };
+  }
+
   createScopedCapability(manifest: PluginManifest, defaultScope: EffectScope): PluginAiCapability | undefined {
     const hasAnyAiPermission = manifest.permissions.some((p) => p.startsWith("ai."));
     if (!hasAnyAiPermission) return undefined;
@@ -453,62 +475,28 @@ export class DualLoopAiBus {
           mode: overlay.mode,
           instructions: overlay.instructions,
         };
-        this.personas.add(record);
-        this.notifyAmbientChanged();
-        let removed = false;
-        const remove = () => {
-          if (removed) return;
-          removed = true;
-          this.personas.delete(record);
-          this.notifyAmbientChanged();
-        };
-        const detach = scope.onDispose(remove);
-        return () => {
-          detach();
-          remove();
-        };
+        return this.registerScoped(this.personas, record, scope, {
+          onAdd: () => this.notifyAmbientChanged(),
+          onRemove: () => this.notifyAmbientChanged(),
+        });
       },
 
       useTurnAssembler: (middleware, scope = defaultScope): Dispose => {
         assertPermission(manifest, "ai.context", "plugin.ai.useTurnAssembler");
         const record: RegisteredAssembler = { pluginId: manifest.id, fn: middleware };
-        this.assemblers.add(record);
-        const remove = () => {
-          this.assemblers.delete(record);
-        };
-        const detach = scope.onDispose(remove);
-        return () => {
-          detach();
-          remove();
-        };
+        return this.registerScoped(this.assemblers, record, scope);
       },
 
       interceptUserTurn: (guard, scope = defaultScope): Dispose => {
         assertPermission(manifest, "ai.intercept", "plugin.ai.interceptUserTurn");
         const record: RegisteredUserGuard = { pluginId: manifest.id, fn: guard };
-        this.userGuards.add(record);
-        const remove = () => {
-          this.userGuards.delete(record);
-        };
-        const detach = scope.onDispose(remove);
-        return () => {
-          detach();
-          remove();
-        };
+        return this.registerScoped(this.userGuards, record, scope);
       },
 
       interceptToolCall: (guard, scope = defaultScope): Dispose => {
         assertPermission(manifest, "ai.intercept", "plugin.ai.interceptToolCall");
         const record: RegisteredToolGuard = { pluginId: manifest.id, fn: guard };
-        this.toolGuards.add(record);
-        const remove = () => {
-          this.toolGuards.delete(record);
-        };
-        const detach = scope.onDispose(remove);
-        return () => {
-          detach();
-          remove();
-        };
+        return this.registerScoped(this.toolGuards, record, scope);
       },
 
       useContribution: (contribution, scope = defaultScope): Dispose => {
@@ -519,25 +507,13 @@ export class DualLoopAiBus {
           taskTools: contribution.taskTools,
           skillPaths: contribution.skillPaths,
         };
-        const hasVoiceTools = Boolean(contribution.voiceTools && contribution.voiceTools.length > 0);
-        this.contributions.add(record);
-        if (hasVoiceTools) {
-          this.bridge.onVoiceToolsUpdated?.();
-        }
-        let removed = false;
-        const remove = () => {
-          if (removed) return;
-          removed = true;
-          this.contributions.delete(record);
-          if (hasVoiceTools) {
-            this.bridge.onVoiceToolsUpdated?.();
-          }
-        };
-        const detach = scope.onDispose(remove);
-        return () => {
-          detach();
-          remove();
-        };
+        const notifyVoiceTools = contribution.voiceTools && contribution.voiceTools.length > 0
+          ? () => this.bridge.onVoiceToolsUpdated?.()
+          : undefined;
+        return this.registerScoped(this.contributions, record, scope, {
+          onAdd: notifyVoiceTools,
+          onRemove: notifyVoiceTools,
+        });
       },
 
       speak: async (options) => {

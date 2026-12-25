@@ -1,4 +1,4 @@
-import { MIOT_REGIONS, type UserActionRef } from "@lulu/contracts";
+import { MIOT_REGIONS } from "@lulu/contracts";
 import { HOME_SOURCE_IDS } from "@lulu/home-devices";
 import type { PreferenceUpdate } from "../../shared/preferences.js";
 import type {
@@ -6,7 +6,6 @@ import type {
   BusinessClientCommand,
   ClientCommand,
   HomeControl,
-  ModelCredentialsInput,
   PluginControl,
   ScheduleControl,
   VoiceControl,

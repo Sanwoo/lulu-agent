@@ -376,7 +376,6 @@ public final class ScheduleBridge {
             String ruleId,
             String title,
             String body,
-            boolean silent,
             long triggerAtMs,
             boolean create) {
         Intent intent = new Intent(context, ScheduleAlarmReceiver.class);
@@ -385,7 +384,6 @@ public final class ScheduleBridge {
         intent.putExtra(EXTRA_RULE_ID, ruleId);
         intent.putExtra("title", title);
         intent.putExtra("body", body);
-        intent.putExtra("silent", silent);
         intent.putExtra("triggerAtMs", triggerAtMs);
         int flags = create
                 ? PendingIntent.FLAG_UPDATE_CURRENT
@@ -432,7 +430,7 @@ public final class ScheduleBridge {
         int cancelledCount = 0;
         for (String oldId : previousIds) {
             if (!nextIds.contains(oldId)) {
-                PendingIntent existing = buildAlarmPendingIntent(app, oldId, "", "", false, 0L, false);
+                PendingIntent existing = buildAlarmPendingIntent(app, oldId, "", "", 0L, false);
                 if (existing != null) {
                     am.cancel(existing);
                     existing.cancel();
@@ -448,10 +446,9 @@ public final class ScheduleBridge {
             String ruleId = item.optString("ruleId", "").trim();
             String title = item.optString("title", "").trim();
             String body = item.optString("body", "");
-            boolean silent = item.optBoolean("silent", false);
             long triggerAtMs = (long) item.optDouble("triggerAtMs", 0.0);
 
-            PendingIntent pi = buildAlarmPendingIntent(app, ruleId, title, body, silent, triggerAtMs, true);
+            PendingIntent pi = buildAlarmPendingIntent(app, ruleId, title, body, triggerAtMs, true);
             try {
                 if (exactAllowed) {
                     if (Build.VERSION.SDK_INT >= 23) {
@@ -480,7 +477,9 @@ public final class ScheduleBridge {
             }
         }
 
-        writeSyncedRuleIds(app, nextIds);
+        if (!nextIds.equals(previousIds)) {
+            writeSyncedRuleIds(app, nextIds);
+        }
         JSONObject res = new JSONObject();
         try {
             res.put("syncedCount", normalized.size());
@@ -498,7 +497,7 @@ public final class ScheduleBridge {
         if (app == null || ruleId == null || ruleId.trim().isEmpty()) return false;
         String cleanId = ruleId.trim();
         AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
-        PendingIntent existing = buildAlarmPendingIntent(app, cleanId, "", "", false, 0L, false);
+        PendingIntent existing = buildAlarmPendingIntent(app, cleanId, "", "", 0L, false);
         boolean hadPending = existing != null;
         if (existing != null && am != null) {
             am.cancel(existing);
@@ -651,7 +650,7 @@ public final class ScheduleBridge {
         if (app == null) {
             throw new IllegalStateException("ERR_SCHEDULE_ANDROID_UNAVAILABLE: Application context unavailable");
         }
-        return ScheduleKeepAliveService.configure(app, active, hasRunningCheck, (long) nextTriggerAtMs);
+        return ScheduleKeepAliveService.configure(app, active, hasRunningCheck);
     }
 
     static void recordKeepAliveSpan(Context context, long startMs, long endMs) {
@@ -675,8 +674,9 @@ public final class ScheduleBridge {
             String raw = prefs(context).getString(PREF_KEEPALIVE_SPANS, "[]");
             List<long[]> spans = readMergedSpansLocked(context, cutoff);
             JSONArray compacted = spansJson(spans);
-            if (raw == null || !compacted.toString().equals(raw)) {
-                prefs(context).edit().putString(PREF_KEEPALIVE_SPANS, compacted.toString()).commit();
+            String serialized = compacted.toString();
+            if (raw == null || !serialized.equals(raw)) {
+                prefs(context).edit().putString(PREF_KEEPALIVE_SPANS, serialized).commit();
             }
             long total = 0L;
             for (long[] span : spans) {

@@ -271,7 +271,8 @@ export class VoiceAudioPipeline {
         completesChunks: frame.completesChunks,
       });
     }
-    this.syncPlayback(audio.status().queuedPlaybackMs);
+    const queuedPlaybackMs = audio.status().queuedPlaybackMs;
+    this.syncPlayback(queuedPlaybackMs);
     for (const packet of audio.drainCapture()) {
       if (packet.sampleRate !== CAPTURE_SAMPLE_RATE || packet.pcm.length !== CAPTURE_FRAME_BYTES) {
         throw new Error("Invalid capture frame");
@@ -285,7 +286,7 @@ export class VoiceAudioPipeline {
       // 上行写队列变慢时最多保留 500ms；更老的麦克风帧已失去实时意义。
       this.captureFrames.splice(0, this.captureFrames.length - MAX_CAPTURE_FRAMES);
     }
-    const drained = this.outputFrames.length === 0 && audio.status().queuedPlaybackMs <= 0;
+    const drained = this.outputFrames.length === 0 && queuedPlaybackMs <= 0;
     return {
       peakLevel,
       drained,

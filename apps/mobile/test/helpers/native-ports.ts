@@ -11,7 +11,6 @@ import type {
 
 export class LifecycleCameraPort implements NativeDeviceCameraPort {
   readonly activeSessions = new Set<string>();
-  readonly foregroundCalls: boolean[] = [];
   stopAllCalls = 0;
   disposeCalls = 0;
   stopAllError: Error | undefined;
@@ -77,7 +76,6 @@ export class LifecycleCameraPort implements NativeDeviceCameraPort {
 
   setForeground(active: boolean): void {
     this.log.push(`${this.name}.setForeground:${active}`);
-    this.foregroundCalls.push(active);
   }
 
   stopAll(): void {
@@ -221,22 +219,18 @@ export class LifecycleLanPort implements NativeLanRoomPort {
 
 export class FakeNativeDeviceCamera implements NativeDeviceCameraPort {
   permissionState: "granted" | "denied" | "undetermined" | "unavailable" = "granted";
-  requestPermissionResult: "granted" | "denied" | "unavailable" = "granted";
-  foreground = true;
 
   readonly openCalls: Array<{
     facing: string;
     maxDimension: number;
     maxFps: number;
     requestedSessionId: string;
-    returnedSessionId: string;
   }> = [];
   readonly reconfigureCalls: Array<{
     sessionId: string;
     maxDimension: number;
     maxFps: number;
   }> = [];
-  readonly closeCalls: string[] = [];
   readonly activeSessions = new Map<
     string,
     { facing: string; maxDimension: number; maxFps: number; seq: number }
@@ -247,8 +241,8 @@ export class FakeNativeDeviceCamera implements NativeDeviceCameraPort {
   }
 
   async requestPermission(): Promise<string> {
-    this.permissionState = this.requestPermissionResult;
-    return this.requestPermissionResult;
+    this.permissionState = "granted";
+    return "granted";
   }
 
   async openSession(
@@ -263,7 +257,6 @@ export class FakeNativeDeviceCamera implements NativeDeviceCameraPort {
       maxDimension,
       maxFps,
       requestedSessionId: sessionId,
-      returnedSessionId: id,
     });
     this.activeSessions.set(id, { facing, maxDimension, maxFps, seq: 0 });
     return id;
@@ -320,14 +313,10 @@ export class FakeNativeDeviceCamera implements NativeDeviceCameraPort {
   }
 
   closeSession(sessionId: string): void {
-    if (this.activeSessions.delete(sessionId)) {
-      this.closeCalls.push(sessionId);
-    }
+    this.activeSessions.delete(sessionId);
   }
 
-  setForeground(active: boolean): void {
-    this.foreground = active;
-  }
+  setForeground(_active: boolean): void {}
 
   stopAll(): void {
     for (const id of [...this.activeSessions.keys()]) {

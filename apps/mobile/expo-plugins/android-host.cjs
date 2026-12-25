@@ -31,28 +31,15 @@ ${anchor}`);
     return mod;
   });
   config = withAppBuildGradle(config, mod => {
-    const source = mod.modResults.contents;
-    // `reactNativeArchitectures` 只作用于 RN/Expo 自己的 NDK 构建；预编译 AAR 里带的
-    // 其它 ABI 仍会进包。`abiFilters` 才是对全部依赖生效的那道约束。
-    if (!source.includes("abiFilters")) {
-      const defaultConfig = "    defaultConfig {";
-      if (!source.includes(defaultConfig)) throw new Error("Cannot configure Android ABI filters in the generated Gradle file");
-      const filters = ANDROID_ABIS.map(abi => `"${abi}"`).join(", ");
-      mod.modResults.contents = source.replace(defaultConfig, `${defaultConfig}
-        ndk { abiFilters ${filters} }`);
-    }
-    return mod;
-  });
-  config = withAppBuildGradle(config, mod => {
+    let contents = mod.modResults.contents;
     const signingPath = 'providers.environmentVariable("LULU_ANDROID_SIGNING_PROPERTIES").orNull';
     const signingConfigs = "    signingConfigs {";
     const releaseSigning = /(^        release \{[\s\S]*?^            signingConfig )signingConfigs\.debug/m;
-    const source = mod.modResults.contents;
-    if (source.includes(signingPath)) return mod;
-    if (!source.includes(signingConfigs) || !releaseSigning.test(source)) {
-      throw new Error("Cannot configure release signing in the generated Android app Gradle file");
-    }
-    mod.modResults.contents = source.replace(signingConfigs, `    def signingPath = ${signingPath}
+    if (!contents.includes(signingPath)) {
+      if (!contents.includes(signingConfigs) || !releaseSigning.test(contents)) {
+        throw new Error("Cannot configure release signing in the generated Android app Gradle file");
+      }
+      contents = contents.replace(signingConfigs, `    def signingPath = ${signingPath}
     signingConfigs {
         if (signingPath != null) {
             release {
@@ -65,6 +52,17 @@ ${anchor}`);
                 keyPassword credentials.getProperty("keyPassword")
             }
         }`).replace(releaseSigning, "$1signingPath == null ? signingConfigs.debug : signingConfigs.release");
+    }
+    // `reactNativeArchitectures` 只作用于 RN/Expo 自己的 NDK 构建；预编译 AAR 里带的
+    // 其它 ABI 仍会进包。`abiFilters` 才是对全部依赖生效的那道约束。
+    if (!contents.includes("abiFilters")) {
+      const defaultConfig = "    defaultConfig {";
+      if (!contents.includes(defaultConfig)) throw new Error("Cannot configure Android ABI filters in the generated Gradle file");
+      const filters = ANDROID_ABIS.map(abi => `"${abi}"`).join(", ");
+      contents = contents.replace(defaultConfig, `${defaultConfig}
+        ndk { abiFilters ${filters} }`);
+    }
+    mod.modResults.contents = contents;
     return mod;
   });
   return withAndroidManifest(config, mod => {

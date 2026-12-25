@@ -44,6 +44,12 @@ export type UndercoverRulesValidation =
     };
 
 export function validateUndercoverRules(rules: UndercoverRulesConfig): UndercoverRulesValidation {
+  const invalid = (reason: string): UndercoverRulesValidation => ({
+    valid: false,
+    stage: "validate_rules",
+    code: "ERR_UNDERCOVER_INVALID_RULES",
+    reason,
+  });
   const integerFields = [
     ["playerCount", rules.playerCount],
     ["undercoverCount", rules.undercoverCount],
@@ -52,71 +58,31 @@ export function validateUndercoverRules(rules: UndercoverRulesConfig): Undercove
   ] as const;
   for (const [field, value] of integerFields) {
     if (!Number.isInteger(value)) {
-      return {
-        valid: false,
-        stage: "validate_rules",
-        code: "ERR_UNDERCOVER_INVALID_RULES",
-        reason: `${field} 必须是整数（当前 ${String(value)}）`,
-      };
+      return invalid(`${field} 必须是整数（当前 ${String(value)}）`);
     }
   }
   if (rules.playerCount < UNDERCOVER_MIN_PLAYERS || rules.playerCount > UNDERCOVER_MAX_PLAYERS) {
-    return {
-      valid: false,
-      stage: "validate_rules",
-      code: "ERR_UNDERCOVER_INVALID_RULES",
-      reason: `人数必须在 ${UNDERCOVER_MIN_PLAYERS}–${UNDERCOVER_MAX_PLAYERS} 人之间（当前 ${rules.playerCount} 人）`,
-    };
+    return invalid(`人数必须在 ${UNDERCOVER_MIN_PLAYERS}–${UNDERCOVER_MAX_PLAYERS} 人之间（当前 ${rules.playerCount} 人）`);
   }
   if (rules.undercoverCount < 1 || rules.undercoverCount > UNDERCOVER_MAX_UNDERCOVER_COUNT) {
-    return {
-      valid: false,
-      stage: "validate_rules",
-      code: "ERR_UNDERCOVER_INVALID_RULES",
-      reason: `卧底人数必须在 1–${UNDERCOVER_MAX_UNDERCOVER_COUNT} 人之间（当前 ${rules.undercoverCount} 人）`,
-    };
+    return invalid(`卧底人数必须在 1–${UNDERCOVER_MAX_UNDERCOVER_COUNT} 人之间（当前 ${rules.undercoverCount} 人）`);
   }
   if (rules.blankCount < 0 || rules.blankCount > 1) {
-    return {
-      valid: false,
-      stage: "validate_rules",
-      code: "ERR_UNDERCOVER_INVALID_RULES",
-      reason: `白板人数只能是 0 或 1（当前 ${rules.blankCount} 人）`,
-    };
+    return invalid(`白板人数只能是 0 或 1（当前 ${rules.blankCount} 人）`);
   }
   if (rules.speechSeconds < UNDERCOVER_MIN_SPEECH_SECONDS || rules.speechSeconds > UNDERCOVER_MAX_SPEECH_SECONDS) {
-    return {
-      valid: false,
-      stage: "validate_rules",
-      code: "ERR_UNDERCOVER_INVALID_RULES",
-      reason: `发言时长必须在 ${UNDERCOVER_MIN_SPEECH_SECONDS}–${UNDERCOVER_MAX_SPEECH_SECONDS} 秒之间（当前 ${rules.speechSeconds} 秒）`,
-    };
+    return invalid(`发言时长必须在 ${UNDERCOVER_MIN_SPEECH_SECONDS}–${UNDERCOVER_MAX_SPEECH_SECONDS} 秒之间（当前 ${rules.speechSeconds} 秒）`);
   }
   if (rules.surfaceMode !== "on_device" && rules.surfaceMode !== "lan_companion") {
-    return {
-      valid: false,
-      stage: "validate_rules",
-      code: "ERR_UNDERCOVER_INVALID_RULES",
-      reason: `未知发词模式 ${String(rules.surfaceMode)}`,
-    };
+    return invalid(`未知发词模式 ${String(rules.surfaceMode)}`);
   }
   if (rules.wordLocale !== "zh-CN" && rules.wordLocale !== "en-US") {
-    return {
-      valid: false,
-      stage: "validate_rules",
-      code: "ERR_UNDERCOVER_INVALID_RULES",
-      reason: `未知词库语言 ${String(rules.wordLocale)}`,
-    };
+    return invalid(`未知词库语言 ${String(rules.wordLocale)}`);
   }
   const undercoverCamp = rules.undercoverCount + rules.blankCount;
   const civilianCount = rules.playerCount - undercoverCamp;
   if (civilianCount <= undercoverCamp) {
-    return {
-      valid: false,
-      stage: "validate_rules",
-      code: "ERR_UNDERCOVER_INVALID_RULES",
-      reason: `平民人数（${civilianCount}）必须严格多于卧底阵营人数（${undercoverCamp}）`,
-    };
+    return invalid(`平民人数（${civilianCount}）必须严格多于卧底阵营人数（${undercoverCamp}）`);
   }
   return { valid: true };
 }
@@ -161,11 +127,13 @@ export function readStoredUndercoverRules(storage: {
 }): UndercoverRulesConfig {
   const saved = storage.get<Partial<UndercoverRulesConfig>>("rules_v1");
   if (!saved || typeof saved !== "object") return { ...DEFAULT_UNDERCOVER_RULES };
+  const numberOr = (value: unknown, fallback: number) =>
+    typeof value === "number" ? value : fallback;
   return {
-    playerCount: typeof saved.playerCount === "number" ? saved.playerCount : DEFAULT_UNDERCOVER_RULES.playerCount,
-    undercoverCount: typeof saved.undercoverCount === "number" ? saved.undercoverCount : DEFAULT_UNDERCOVER_RULES.undercoverCount,
-    blankCount: typeof saved.blankCount === "number" ? saved.blankCount : DEFAULT_UNDERCOVER_RULES.blankCount,
-    speechSeconds: typeof saved.speechSeconds === "number" ? saved.speechSeconds : DEFAULT_UNDERCOVER_RULES.speechSeconds,
+    playerCount: numberOr(saved.playerCount, DEFAULT_UNDERCOVER_RULES.playerCount),
+    undercoverCount: numberOr(saved.undercoverCount, DEFAULT_UNDERCOVER_RULES.undercoverCount),
+    blankCount: numberOr(saved.blankCount, DEFAULT_UNDERCOVER_RULES.blankCount),
+    speechSeconds: numberOr(saved.speechSeconds, DEFAULT_UNDERCOVER_RULES.speechSeconds),
     surfaceMode:
       saved.surfaceMode === "lan_companion" || saved.surfaceMode === "on_device"
         ? saved.surfaceMode

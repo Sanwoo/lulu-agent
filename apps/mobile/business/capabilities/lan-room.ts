@@ -71,6 +71,22 @@ function isTerminalLanLoopError(error: unknown): boolean {
   return isTerminalPortError(error, LAN_TERMINAL_LOOP_ERROR_CODES);
 }
 
+function lanKernelError(
+  pluginId: string | undefined,
+  stage: string,
+  fallbackCode: string,
+  error: unknown,
+): PluginKernelError {
+  const failure = extractPluginFailure(error, stage, fallbackCode);
+  return new PluginKernelError({
+    stage: failure.stage,
+    code: failure.code !== undefined ? String(failure.code) : fallbackCode,
+    pluginId,
+    reason: failure.reason,
+    cause: error,
+  });
+}
+
 /**
  * Mediates foreground-bound local Wi-Fi HTTP companion rooms (`LanRoomHost`) for tabletop plugins.
  * Automatically tears down open sockets on `EffectScope` disposal, app backgrounding, or runtime close.
@@ -128,6 +144,16 @@ export class LanRoomBroker {
     }
   }
 
+  private updateRoomAddress(
+    record: ActiveRoomRecord,
+    updated: { readonly lanIpv4: string | null; readonly baseUrl: string; readonly port: number },
+    acceptPort = updated.port > 0,
+  ): void {
+    record.lanIpv4 = normalizeLanIpv4(updated.lanIpv4);
+    record.baseUrl = updated.baseUrl;
+    if (acceptPort) record.port = updated.port;
+  }
+
   async openRoom(options: {
     pluginId?: string;
     scope?: EffectScope;
@@ -168,14 +194,7 @@ export class LanRoomBroker {
     try {
       info = await this.port.openRoom(requestedId, options.preferredPort);
     } catch (error) {
-      const failure = extractPluginFailure(error, stage, "ERR_LAN_ROOM_OPEN_FAILED");
-      throw new PluginKernelError({
-        stage: failure.stage,
-        code: failure.code !== undefined ? String(failure.code) : "ERR_LAN_ROOM_OPEN_FAILED",
-        pluginId: options.pluginId,
-        reason: failure.reason,
-        cause: error,
-      });
+      throw lanKernelError(options.pluginId, stage, "ERR_LAN_ROOM_OPEN_FAILED", error);
     }
 
     // openRoom 是异步的；绑定完成前 scope、broker 或前台状态都可能变化，此时必须关闭刚打开的原生端口。
@@ -256,12 +275,7 @@ export class LanRoomBroker {
         }
         // 同步接口返回最后一次已知地址；需要失败阶段与码时使用 refreshAddressesAsync。
         try {
-          const updated = broker.port.refreshAddresses(record.roomId);
-          record.lanIpv4 = normalizeLanIpv4(updated.lanIpv4);
-          record.baseUrl = updated.baseUrl;
-          if (updated.port > 0) {
-            record.port = updated.port;
-          }
+          broker.updateRoomAddress(record, broker.port.refreshAddresses(record.roomId));
         } catch (error) { ignoreNativeCleanup("lan-room", error); }
         return { lanIpv4: record.lanIpv4, baseUrl: record.baseUrl };
       },
@@ -281,22 +295,10 @@ export class LanRoomBroker {
           ? `plugin:${record.pluginId}:lan.refreshAddresses`
           : "lan.refreshAddresses";
         try {
-          const updated = broker.port.refreshAddresses(record.roomId);
-          record.lanIpv4 = normalizeLanIpv4(updated.lanIpv4);
-          record.baseUrl = updated.baseUrl;
-          if (updated.port > 0) {
-            record.port = updated.port;
-          }
+          broker.updateRoomAddress(record, broker.port.refreshAddresses(record.roomId));
           return { lanIpv4: record.lanIpv4, baseUrl: record.baseUrl, port: record.port };
         } catch (error) {
-          const failure = extractPluginFailure(error, stage, "ERR_LAN_ROOM_REFRESH_FAILED");
-          throw new PluginKernelError({
-            stage: failure.stage,
-            code: failure.code !== undefined ? String(failure.code) : "ERR_LAN_ROOM_REFRESH_FAILED",
-            pluginId: record.pluginId,
-            reason: failure.reason,
-            cause: error,
-          });
+          throw lanKernelError(record.pluginId, stage, "ERR_LAN_ROOM_REFRESH_FAILED", error);
         }
       },
       async close(): Promise<void> {
@@ -348,9 +350,7 @@ export class LanRoomBroker {
           } catch (error) { ignoreNativeCleanup("lan-room", error); }
           return;
         }
-        record.port = info.port;
-        record.lanIpv4 = normalizeLanIpv4(info.lanIpv4);
-        record.baseUrl = info.baseUrl;
+        this.updateRoomAddress(record, info, true);
         record.suspendedByBackground = false;
         try {
           // 新 socket 建立后补发最后 revision，让仍持有旧快照的客户端重新同步。
@@ -362,14 +362,7 @@ export class LanRoomBroker {
         const stage = record.pluginId
           ? `plugin:${record.pluginId}:lan.rebind`
           : "lan.rebind";
-        const failure = extractPluginFailure(error, stage, "ERR_LAN_ROOM_REBIND_FAILED");
-        throw new PluginKernelError({
-          stage: failure.stage,
-          code: failure.code !== undefined ? String(failure.code) : "ERR_LAN_ROOM_REBIND_FAILED",
-          pluginId: record.pluginId,
-          reason: failure.reason,
-          cause: error,
-        });
+        throw lanKernelError(record.pluginId, stage, "ERR_LAN_ROOM_REBIND_FAILED", error);
       } finally {
         record.reopenPromise = undefined;
       }

@@ -1,6 +1,12 @@
 export const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
+export const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+export function check(condition: unknown, message: string): void {
+  if (!condition) throw new Error(message);
+}
+
 export interface WaitForOptions {
   intervalMs?: number;
   message?: string;

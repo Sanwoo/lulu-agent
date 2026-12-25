@@ -53,7 +53,7 @@ class CameraPreviewView: ExpoView {
     }
     guard let response else { return }
     defer { lulu_host_free_response(response) }
-    let data = Data(String(cString: response).utf8)
+    let data = Data(bytes: UnsafeRawPointer(response), count: Int(strlen(response)))
     do {
       if let state = try JSONSerialization.jsonObject(with: data) as? [String: Any] { onState(state) }
     } catch let error as NSError {

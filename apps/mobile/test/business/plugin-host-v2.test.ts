@@ -9,8 +9,6 @@ import { PluginHost } from "../../business/plugins/core/host.js";
 import { compareSemVer, parseSemVer, satisfiesSemVerRange } from "../../business/plugins/core/semver.js";
 import { makePluginManifest } from "../helpers/factories.js";
 
-const makeManifest = makePluginManifest;
-
 test("SemVer partial wildcards follow npm semantics for major-only, minor, and patch forms", () => {
   // `1` / `1.x` / `1.*` 表示整个主版本；`1.2` / `1.2.x` 收紧到同 minor；`1.2.3` 退化为精确匹配。
   for (const range of ["1", "1.x", "1.*", "1.X"]) {
@@ -37,16 +35,9 @@ test("SemVer partial wildcards follow npm semantics for major-only, minor, and p
     (err: unknown) => err instanceof PluginKernelError && err.code === "ERR_PLUGIN_INVALID_SEMVER",
   );
   // npm 只允许通配出现在尾部，`1.x.2` / `x.1` 是非法区间，必须报错而不是降级成 `1.x` / `*`。
-  for (const bad of ["1.x.2", "1.*.2", "x.1", "*.1.2", "x.x.2", "0.x.2"]) {
-    assert.throws(
-      () => satisfiesSemVerRange("1.5.0", bad),
-      (err: unknown) => err instanceof PluginKernelError && err.code === "ERR_PLUGIN_INVALID_SEMVER",
-      `${bad} should be rejected`,
-    );
-  }
   // 带前缀的错位通配同样 fail-closed；npm 会接受 `^1.x.2`，这里选择报错而不是放宽，
   // 仓库内没有这种写法，静默接受只会掩盖笔误。
-  for (const bad of ["^1.x.2", "~1.x.2"]) {
+  for (const bad of ["1.x.2", "1.*.2", "x.1", "*.1.2", "x.x.2", "0.x.2", "^1.x.2", "~1.x.2"]) {
     assert.throws(
       () => satisfiesSemVerRange("1.5.0", bad),
       (err: unknown) => err instanceof PluginKernelError && err.code === "ERR_PLUGIN_INVALID_SEMVER",
@@ -163,7 +154,7 @@ test("PluginHost migrates legacy plugin_settings table and invokes version migra
 
   // First boot at v1.0.0 imports legacy settings
   const defV1: PluginDefinition<{ speedMode: string }, never> = {
-    manifest: makeManifest("companion-cat", { version: "1.0.0", category: "vision_motion" }),
+    manifest: makePluginManifest("companion-cat", { version: "1.0.0", category: "vision_motion" }),
     initialState: (storage) => ({
       speedMode: storage.get<string>("legacySpeed") ?? "normal",
     }),
@@ -178,7 +169,7 @@ test("PluginHost migrates legacy plugin_settings table and invokes version migra
   let migratedPair: [string, string] | undefined;
   const lifecycle: string[] = [];
   const defV2: PluginDefinition<{ speedMode: string }, never> = {
-    manifest: makeManifest("companion-cat", { version: "2.0.0", category: "vision_motion" }),
+    manifest: makePluginManifest("companion-cat", { version: "2.0.0", category: "vision_motion" }),
     migrate: (fromVer, toVer, storage) => {
       lifecycle.push("migrate");
       migratedPair = [fromVer, toVer];
@@ -209,7 +200,7 @@ test("DAG topology rejects cycles and incompatible hard SemVer ranges with struc
   const db = new DatabaseSync(":memory:");
   try {
     const cycleA: PluginDefinition = {
-      manifest: makeManifest("alpha-node", {
+      manifest: makePluginManifest("alpha-node", {
         provides: [{ id: "alpha.svc", version: "1.0.0" }],
         dependencies: [{ service: "beta.svc", versionRange: "^1.0.0" }],
       }),
@@ -217,7 +208,7 @@ test("DAG topology rejects cycles and incompatible hard SemVer ranges with struc
       create: () => ({ async start() {} }),
     };
     const cycleB: PluginDefinition = {
-      manifest: makeManifest("beta-node", {
+      manifest: makePluginManifest("beta-node", {
         provides: [{ id: "beta.svc", version: "1.0.0" }],
         dependencies: [{ service: "alpha.svc", versionRange: "^1.0.0" }],
       }),
@@ -234,14 +225,14 @@ test("DAG topology rejects cycles and incompatible hard SemVer ranges with struc
     );
 
     const providerV1: PluginDefinition = {
-      manifest: makeManifest("vision-base", {
+      manifest: makePluginManifest("vision-base", {
         provides: [{ id: "vision.tracker", version: "1.2.0" }],
       }),
       initialState: () => ({}),
       create: () => ({ async start() {} }),
     };
     const consumerNeedsV2: PluginDefinition = {
-      manifest: makeManifest("tabletop-judge", {
+      manifest: makePluginManifest("tabletop-judge", {
         dependencies: [{ service: "vision.tracker", versionRange: "^2.0.0", optional: false }],
       }),
       initialState: () => ({}),
@@ -265,7 +256,7 @@ test("DAG boots providers before consumers, cascades waiting_dependency on disab
 
   // Register upper plugins BEFORE foundational provider to prove topological sorting
   const tabletopDef: PluginDefinition<{ trackedUser: string }, never> = {
-    manifest: makeManifest("tabletop-judge", {
+    manifest: makePluginManifest("tabletop-judge", {
       category: "games_social",
       permissions: ["stage.ui"],
       dependencies: [{ service: "vision.tracker", versionRange: "^1.1.0", optional: false }],
@@ -296,7 +287,7 @@ test("DAG boots providers before consumers, cascades waiting_dependency on disab
   };
 
   const softCompanionDef: PluginDefinition<{ enhanced: boolean }, never> = {
-    manifest: makeManifest("ambient-greeter", {
+    manifest: makePluginManifest("ambient-greeter", {
       category: "persona_expression",
       dependencies: [{ service: "vision.tracker", versionRange: "^1.0.0", optional: true }],
     }),
@@ -317,7 +308,7 @@ test("DAG boots providers before consumers, cascades waiting_dependency on disab
   };
 
   const visionProviderDef: PluginDefinition = {
-    manifest: makeManifest("vision-identity", {
+    manifest: makePluginManifest("vision-identity", {
       category: "vision_motion",
       provides: [{ id: "vision.tracker", version: "1.3.0" }],
     }),
@@ -384,7 +375,7 @@ test("DualLoopAiBus enforces permissions, Fail-Closed bail guards, and isolated 
   const bus = new DualLoopAiBus(() => "test-plugin");
 
   const unprivileged = bus.createScopedCapability(
-    makeManifest("no-intercept", { permissions: ["ai.context"] }),
+    makePluginManifest("no-intercept", { permissions: ["ai.context"] }),
     scope,
   )!;
   assert.throws(
@@ -394,7 +385,7 @@ test("DualLoopAiBus enforces permissions, Fail-Closed bail guards, and isolated 
   );
 
   const privileged = bus.createScopedCapability(
-    makeManifest("guard-plugin", { permissions: ["ai.context", "ai.intercept"] }),
+    makePluginManifest("guard-plugin", { permissions: ["ai.context", "ai.intercept"] }),
     scope,
   )!;
 
@@ -431,7 +422,7 @@ test("DualLoopAiBus enforces permissions, Fail-Closed bail guards, and isolated 
   });
 
   const fastCap = bus.createScopedCapability(
-    makeManifest("fast-plugin", { permissions: ["ai.context"] }),
+    makePluginManifest("fast-plugin", { permissions: ["ai.context"] }),
     scope,
   )!;
   fastCap.useTurnAssembler(async (draft, _signal, next) => {
@@ -479,7 +470,7 @@ test("PluginHost handles 3-tier A->B->C wake-up, #private service proxies, ensur
 
   let finishSlowStart!: () => void;
   const pluginA: PluginDefinition<{ note: string }, never> = {
-    manifest: makeManifest("tier-a", {
+    manifest: makePluginManifest("tier-a", {
       provides: [{ id: "svc.a", version: "1.0.0" }],
     }),
     initialState: (storage) => ({ note: storage.get<string>("note") ?? "init" }),
@@ -500,7 +491,7 @@ test("PluginHost handles 3-tier A->B->C wake-up, #private service proxies, ensur
   };
 
   const pluginB: PluginDefinition = {
-    manifest: makeManifest("tier-b", {
+    manifest: makePluginManifest("tier-b", {
       provides: [{ id: "svc.b", version: "1.0.0" }],
       dependencies: [{ service: "svc.a", versionRange: "^1.0.0" }],
     }),
@@ -515,7 +506,7 @@ test("PluginHost handles 3-tier A->B->C wake-up, #private service proxies, ensur
   };
 
   const pluginC: PluginDefinition<{ result: number }, never> = {
-    manifest: makeManifest("tier-c", {
+    manifest: makePluginManifest("tier-c", {
       dependencies: [{ service: "svc.b", versionRange: "^1.0.0" }],
     }),
     initialState: () => ({ result: 0 }),
@@ -568,11 +559,11 @@ test("DualLoopAiBus enforces monotonic tool guard severity and stage_persona idl
   const bus = new DualLoopAiBus(() => activeStagePlugin);
 
   const p1 = bus.createScopedCapability(
-    makeManifest("allow-plugin", { permissions: ["ai.context", "ai.intercept"] }),
+    makePluginManifest("allow-plugin", { permissions: ["ai.context", "ai.intercept"] }),
     scope,
   )!;
   const p2 = bus.createScopedCapability(
-    makeManifest("ask-plugin", { permissions: ["ai.context", "ai.intercept"] }),
+    makePluginManifest("ask-plugin", { permissions: ["ai.context", "ai.intercept"] }),
     scope,
   )!;
 
@@ -622,7 +613,7 @@ test("PluginHost enforces builtinCore always-enabled boot recovery and rejects d
   ).run("core-vision", 0, "1.0.0", "builtin", new Date().toISOString());
 
   const coreDef: PluginDefinition = {
-    manifest: makeManifest("core-vision", {
+    manifest: makePluginManifest("core-vision", {
       version: "1.1.0",
       builtinCore: true,
       activation: "startup",

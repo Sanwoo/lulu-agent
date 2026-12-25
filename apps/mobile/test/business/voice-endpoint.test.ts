@@ -1,33 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createOpenAiRealtimeProtocol, DEFAULT_VOICE_ENDPOINTS } from "@lulu/runtime/voice";
-import { VoiceRuntime, type VoiceAudioPort, type VoiceSocket } from "../../business/voice/index.js";
-
-function createAudio(): VoiceAudioPort {
-  return {
-    beginWake: () => 0, startWake: async () => true, requestPermission: () => "granted",
-    start: () => {}, stop: () => {}, enqueue: () => {}, clearPlayback: () => {}, setMuted: () => {},
-    setCaptureMode: () => {}, playReadyCue: () => {}, drainCapture: () => [],
-    status: () => ({ state: "running", permission: "granted", error: "", queuedPlaybackMs: 0,
-      captureMode: "idle", wakeWord: "", kwsReady: true }),
-  };
-}
-
-function createVault(initial?: unknown) {
-  const slots = new Map<string, string>();
-  if (initial !== undefined) slots.set("voice", JSON.stringify(initial));
-  return {
-    slots,
-    get: (key: string) => slots.get(key) ?? "",
-    set: (key: string, value: string) => { slots.set(key, value); },
-    remove: (key: string) => { slots.delete(key); },
-  };
-}
+import { VoiceRuntime, type VoiceSocket } from "../../business/voice/index.js";
+import { createVoiceVault } from "../helpers/factories.js";
+import { createPassiveAudio } from "../helpers/voice-async.js";
 
 test("providers default to their official endpoint when no override is saved", () => {
-  const vault = createVault({ apiKey: "key", providerId: "openai" });
+  const vault = createVoiceVault({ apiKey: "key", providerId: "openai" });
   const voice = new VoiceRuntime({
-    vault, audio: createAudio(), connect: async () => { throw new Error("not connected"); },
+    vault, audio: createPassiveAudio(), connect: async () => { throw new Error("not connected"); },
     onState: () => {}, canAutoStandby: () => false, protocol: createOpenAiRealtimeProtocol({}),
   });
   assert.equal(voice.configuration().endpoint, "");
@@ -36,11 +17,11 @@ test("providers default to their official endpoint when no override is saved", (
 });
 
 test("saved endpoint is per provider and reaches the handshake", async () => {
-  const vault = createVault({ apiKeys: { openai: "key" }, providerId: "openai" });
+  const vault = createVoiceVault({ apiKeys: { openai: "key" }, providerId: "openai" });
   const urls: string[] = [];
   const socket: VoiceSocket = { read: () => new Promise(() => {}), write: async () => {}, close: async () => {} };
   const voice = new VoiceRuntime({
-    vault, audio: createAudio(), onState: () => {}, canAutoStandby: () => false,
+    vault, audio: createPassiveAudio(), onState: () => {}, canAutoStandby: () => false,
     connect: async (url) => { urls.push(url); return socket; },
   });
   voice.configureEndpoint("ws://127.0.0.1:8765/v1");
@@ -65,9 +46,9 @@ test("saved endpoint is per provider and reaches the handshake", async () => {
 });
 
 test("provider switch keeps each service's key and speaker id", () => {
-  const vault = createVault({ apiKeys: { doubao: "doubao-key" }, providerId: "doubao" });
+  const vault = createVoiceVault({ apiKeys: { doubao: "doubao-key" }, providerId: "doubao" });
   const voice = new VoiceRuntime({
-    vault, audio: createAudio(), connect: async () => { throw new Error("not connected"); },
+    vault, audio: createPassiveAudio(), connect: async () => { throw new Error("not connected"); },
     onState: () => {}, canAutoStandby: () => false,
   });
   voice.configureVoiceId("zh_female_vv_uranus_bigtts");
@@ -87,9 +68,9 @@ test("provider switch keeps each service's key and speaker id", () => {
 });
 
 test("endpoint overrides reject non-WebSocket URLs and credentials", () => {
-  const vault = createVault({ apiKey: "key", providerId: "openai" });
+  const vault = createVoiceVault({ apiKey: "key", providerId: "openai" });
   const voice = new VoiceRuntime({
-    vault, audio: createAudio(), connect: async () => { throw new Error("not connected"); },
+    vault, audio: createPassiveAudio(), connect: async () => { throw new Error("not connected"); },
     onState: () => {}, canAutoStandby: () => false, protocol: createOpenAiRealtimeProtocol({}),
   });
   assert.throws(() => voice.configureEndpoint("https://api.openai.com/v1/realtime"));

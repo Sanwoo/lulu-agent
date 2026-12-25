@@ -204,39 +204,46 @@ export function easeOutCubic(t: number): number {
   return 1 - u * u * u;
 }
 
+const CSS_RGBA_CACHE = new Map<string, [number, number, number, number] | null>();
+
 function parseCssRgba(input: string): [number, number, number, number] | null {
   const s = input.trim();
+  if (CSS_RGBA_CACHE.has(s)) return CSS_RGBA_CACHE.get(s)!;
+  let parsed: [number, number, number, number] | null = null;
   if (s.startsWith("#")) {
     const hex = s.slice(1);
     if (hex.length === 3) {
-      return [
+      parsed = [
         parseInt(hex[0] + hex[0], 16),
         parseInt(hex[1] + hex[1], 16),
         parseInt(hex[2] + hex[2], 16),
         1,
       ];
-    }
-    if (hex.length === 6 || hex.length === 8) {
+    } else if (hex.length === 6 || hex.length === 8) {
       const r = parseInt(hex.slice(0, 2), 16);
       const g = parseInt(hex.slice(2, 4), 16);
       const b = parseInt(hex.slice(4, 6), 16);
       const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
       if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b) && Number.isFinite(a)) {
-        return [r, g, b, a];
+        parsed = [r, g, b, a];
       }
     }
-    return null;
+  } else {
+    const m = s.match(
+      /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i,
+    );
+    if (m) {
+      parsed = [
+        Number(m[1]),
+        Number(m[2]),
+        Number(m[3]),
+        m[4] !== undefined ? Number(m[4]) : 1,
+      ];
+    }
   }
-  const m = s.match(
-    /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i,
-  );
-  if (!m) return null;
-  return [
-    Number(m[1]),
-    Number(m[2]),
-    Number(m[3]),
-    m[4] !== undefined ? Number(m[4]) : 1,
-  ];
+  if (CSS_RGBA_CACHE.size >= 128) CSS_RGBA_CACHE.clear();
+  CSS_RGBA_CACHE.set(s, parsed);
+  return parsed;
 }
 
 function mixCssColor(a: string, b: string, t: number): string {
@@ -362,7 +369,6 @@ interface DrawEnvironment {
 }
 
 function ringLevelFor(
-  glow: number,
   mode: string,
   timeSec: number,
 ): { level: number; phase: number } {
@@ -444,7 +450,7 @@ export function drawRobotFaceTransition(
   const toRing = toRecipe.ring ?? { glow: 0, mode: "steady" as const };
   const ringGlow = lerp(fromRing.glow, toRing.glow, u);
   const ringMode = u < 0.45 ? fromRing.mode : toRing.mode;
-  const ringTiming = ringLevelFor(ringGlow, ringMode, safeTime);
+  const ringTiming = ringLevelFor(ringMode, safeTime);
   const ring: DrawRing | null =
     ringGlow > 0
       ? { glow: ringGlow, mode: ringMode, level: ringTiming.level, phase: ringTiming.phase }

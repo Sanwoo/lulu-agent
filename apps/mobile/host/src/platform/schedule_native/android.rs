@@ -1,13 +1,12 @@
 //! Android AlarmManager, NotificationManager, SharedPreferences quiet snapshot, and dataSync FGS JNI bindings.
 use super::{
-    ANDROID_DAILY_KEEPALIVE_CAP_MS, ANDROID_SESSION_KEEPALIVE_CAP_MS, PostNotificationInput,
-    QuietHoursSnapshotInput, ScheduleAlarmInput, ScheduleAlarmSyncResult, ScheduleExactAlarmStatus,
-    ScheduleKeepAliveState, ScheduleNativeEvent, format_backend_error,
+    PostNotificationInput, QuietHoursSnapshotInput, ScheduleAlarmInput, ScheduleAlarmSyncResult,
+    ScheduleExactAlarmStatus, ScheduleKeepAliveState, ScheduleNativeEvent, format_backend_error,
 };
 use jni::{
     JNIEnv, JavaVM,
     objects::{GlobalRef, JClass, JString, JValue},
-    sys::{jboolean, jdouble},
+    sys::jboolean,
 };
 use std::{
     sync::OnceLock,
@@ -129,25 +128,12 @@ pub fn exact_alarm_status() -> ScheduleExactAlarmStatus {
         Ok(String::from(env.get_string(&JString::from(obj))?))
     }) {
         Ok(json) if !json.is_empty() => serde_json::from_str(&json).unwrap_or_else(|err| {
-            ScheduleExactAlarmStatus {
-                mode: "unavailable".into(),
-                degraded: true,
-                can_open_settings: false,
-                reason: format!("Invalid exact-alarm status JSON: {err}"),
-            }
+            ScheduleExactAlarmStatus::unavailable(format!("Invalid exact-alarm status JSON: {err}"))
         }),
-        Ok(_) => ScheduleExactAlarmStatus {
-            mode: "unavailable".into(),
-            degraded: true,
-            can_open_settings: false,
-            reason: "ScheduleBridge returned empty exact-alarm status".into(),
-        },
-        Err(reason) => ScheduleExactAlarmStatus {
-            mode: "unavailable".into(),
-            degraded: true,
-            can_open_settings: false,
-            reason,
-        },
+        Ok(_) => ScheduleExactAlarmStatus::unavailable(
+            "ScheduleBridge returned empty exact-alarm status".into(),
+        ),
+        Err(reason) => ScheduleExactAlarmStatus::unavailable(reason),
     }
 }
 
@@ -256,7 +242,7 @@ pub fn set_android_keep_alive(
                 &[
                     JValue::Bool(active as jboolean),
                     JValue::Bool(has_running_check as jboolean),
-                    JValue::Double(next_ms as jdouble),
+                    JValue::Double(next_ms),
                 ],
             )?
             .l()?;
@@ -266,16 +252,7 @@ pub fn set_android_keep_alive(
         Ok(String::from(env.get_string(&JString::from(obj))?))
     })?;
     if json.is_empty() {
-        return Ok(ScheduleKeepAliveState {
-            active: false,
-            has_running_check: false,
-            quota_exhausted: false,
-            daily_used_ms: 0.0,
-            daily_cap_ms: ANDROID_DAILY_KEEPALIVE_CAP_MS,
-            session_used_ms: 0.0,
-            session_cap_ms: ANDROID_SESSION_KEEPALIVE_CAP_MS,
-            reason: String::new(),
-        });
+        return Ok(ScheduleKeepAliveState::inactive());
     }
     serde_json::from_str(&json).map_err(|err| {
         format!("[stage=schedule_native.android.keepAlive code=ERR_INVALID_KEEPALIVE_STATE] {err}")

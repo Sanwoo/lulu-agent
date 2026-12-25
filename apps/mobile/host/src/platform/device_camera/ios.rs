@@ -1,7 +1,7 @@
 //! iOS AVCaptureSession native FFI bindings for `DeviceCameraHost`.
 use super::{
     CroppedPortraitBytes, DetectedCameraNativeFace, EncodedFrame, FacesOnlyFrame,
-    NativeSessionStatus, format_backend_error,
+    NativeSessionStatus, facing_code, format_backend_error,
 };
 use std::ffi::{CStr, c_char, c_void};
 
@@ -117,10 +117,28 @@ unsafe fn take_c_string(ptr: *mut c_char) -> Option<String> {
     Some(text)
 }
 
+fn sanitize_positive(value: f64) -> f64 {
+    if value.is_finite() && value > 0.0 { value } else { 0.0 }
+}
+
+fn convert_faces(raw: &[LCDetectedFace]) -> Vec<DetectedCameraNativeFace> {
+    raw.iter()
+        .map(|face| {
+            DetectedCameraNativeFace::normalized(
+                face.track_id.max(0) as u32,
+                face.offset_x as f64,
+                face.offset_y as f64,
+                face.width as f64,
+                face.height as f64,
+                face.confidence as f64,
+            )
+        })
+        .collect()
+}
+
 pub fn query_hfov(facing: &str) -> f64 {
-    let facing_code = if facing == "back" { 1 } else { 0 };
-    let val = unsafe { lulu_device_camera_query_hfov(facing_code) };
-    if val.is_finite() && val > 0.0 { val } else { 0.0 }
+    let val = unsafe { lulu_device_camera_query_hfov(facing_code(facing)) };
+    sanitize_positive(val)
 }
 
 pub fn permission() -> String {
@@ -139,10 +157,9 @@ unsafe impl Sync for PlatformSession {}
 
 impl PlatformSession {
     pub fn open(_id: &str, facing: &str, max_dimension: i32, max_fps: i32) -> Result<Self, String> {
-        let facing_code = if facing == "back" { 1 } else { 0 };
         let mut error_ptr: *mut c_char = std::ptr::null_mut();
         let handle = unsafe {
-            lulu_device_camera_create(facing_code, max_dimension, max_fps, &mut error_ptr)
+            lulu_device_camera_create(facing_code(facing), max_dimension, max_fps, &mut error_ptr)
         };
         if handle.is_null() {
             let reason = unsafe { take_c_string(error_ptr) }
@@ -235,33 +252,15 @@ impl PlatformSession {
             lulu_device_camera_faces(self.0, raw_faces.as_mut_ptr(), raw_faces.len() as i32)
         }
         .clamp(0, raw_faces.len() as i32) as usize;
-        let faces = raw_faces[..face_count]
-            .iter()
-            .map(|face| DetectedCameraNativeFace {
-                track_id: face.track_id.max(0) as u32,
-                offset_x: (face.offset_x as f64).clamp(-1.0, 1.0),
-                offset_y: (face.offset_y as f64).clamp(-1.0, 1.0),
-                width: (face.width as f64).clamp(0.0, 1.0),
-                height: (face.height as f64).clamp(0.0, 1.0),
-                confidence: (face.confidence as f64).clamp(0.0, 1.0),
-            })
-            .collect();
+        let faces = convert_faces(&raw_faces[..face_count]);
         Ok(EncodedFrame {
             jpeg: data,
             width: width.max(0) as u32,
             height: height.max(0) as u32,
             captured_at_ms,
-            captured_monotonic_ms: if captured_monotonic_ms.is_finite() && captured_monotonic_ms > 0.0 {
-                captured_monotonic_ms
-            } else {
-                0.0
-            },
-            faces_monotonic_ms: if faces_monotonic_ms.is_finite() && faces_monotonic_ms > 0.0 {
-                faces_monotonic_ms
-            } else {
-                0.0
-            },
-            hfov_deg: if hfov_deg.is_finite() && hfov_deg > 0.0 { hfov_deg } else { 0.0 },
+            captured_monotonic_ms: sanitize_positive(captured_monotonic_ms),
+            faces_monotonic_ms: sanitize_positive(faces_monotonic_ms),
+            hfov_deg: sanitize_positive(hfov_deg),
             seq,
             faces,
         })
@@ -294,32 +293,14 @@ impl PlatformSession {
             return Err("[stage=native.ios.faces code=ERR_DEVICE_CAMERA_FRAME_UNAVAILABLE] Latest camera faces snapshot is not ready".into());
         }
         let valid_count = count.clamp(0, raw_faces.len() as i32) as usize;
-        let faces = raw_faces[..valid_count]
-            .iter()
-            .map(|face| DetectedCameraNativeFace {
-                track_id: face.track_id.max(0) as u32,
-                offset_x: (face.offset_x as f64).clamp(-1.0, 1.0),
-                offset_y: (face.offset_y as f64).clamp(-1.0, 1.0),
-                width: (face.width as f64).clamp(0.0, 1.0),
-                height: (face.height as f64).clamp(0.0, 1.0),
-                confidence: (face.confidence as f64).clamp(0.0, 1.0),
-            })
-            .collect();
+        let faces = convert_faces(&raw_faces[..valid_count]);
         Ok(FacesOnlyFrame {
             width: width.max(0) as u32,
             height: height.max(0) as u32,
             captured_at_ms,
-            captured_monotonic_ms: if captured_monotonic_ms.is_finite() && captured_monotonic_ms > 0.0 {
-                captured_monotonic_ms
-            } else {
-                0.0
-            },
-            faces_monotonic_ms: if faces_monotonic_ms.is_finite() && faces_monotonic_ms > 0.0 {
-                faces_monotonic_ms
-            } else {
-                0.0
-            },
-            hfov_deg: if hfov_deg.is_finite() && hfov_deg > 0.0 { hfov_deg } else { 0.0 },
+            captured_monotonic_ms: sanitize_positive(captured_monotonic_ms),
+            faces_monotonic_ms: sanitize_positive(faces_monotonic_ms),
+            hfov_deg: sanitize_positive(hfov_deg),
             seq,
             faces,
         })
@@ -364,11 +345,7 @@ impl PlatformSession {
             jpeg: data,
             width: out_w.max(0) as u32,
             height: out_h.max(0) as u32,
-            captured_monotonic_ms: if captured_monotonic_ms.is_finite() && captured_monotonic_ms > 0.0 {
-                captured_monotonic_ms
-            } else {
-                0.0
-            },
+            captured_monotonic_ms: sanitize_positive(captured_monotonic_ms),
         })
     }
 

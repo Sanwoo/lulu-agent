@@ -13,45 +13,10 @@ import { VoiceRuntime, type VoiceAudioPort, type VoiceSocket } from "../../busin
 import { voiceInstructions } from "../../business/voice/prompts.js";
 import { createVoiceTools } from "../../business/voice/tools/index.js";
 import { wait, waitFor } from "../helpers/async.js";
+import { MockVoiceSocket } from "../helpers/voice-async.js";
 
 const waitForCondition = (check: () => boolean, timeoutMs = 2_000): Promise<void> =>
   waitFor(check, timeoutMs, { intervalMs: 10 });
-
-class MockVoiceSocket implements VoiceSocket {
-  writes: any[] = [];
-  private reader?: (value: string | null) => void;
-  private pending: Array<string | null> = [];
-
-  read(): Promise<string | null> {
-    if (this.pending.length > 0) {
-      return Promise.resolve(this.pending.shift()!);
-    }
-    return new Promise((resolve) => {
-      this.reader = resolve;
-    });
-  }
-
-  async write(value: string | Uint8Array): Promise<void> {
-    if (typeof value === "string") {
-      this.writes.push(JSON.parse(value));
-    }
-  }
-
-  async close(): Promise<void> {
-    this.push(null);
-  }
-
-  push(value: unknown): void {
-    const raw = value === null ? null : JSON.stringify(value);
-    if (this.reader) {
-      const resolve = this.reader;
-      this.reader = undefined;
-      resolve(raw);
-    } else {
-      this.pending.push(raw);
-    }
-  }
-}
 
 function createVoiceHarness(nowRef: { value: Date }) {
   const db = new DatabaseSync(":memory:");
@@ -192,8 +157,6 @@ function createVoiceHarness(nowRef: { value: Date }) {
   };
 
   return {
-    db,
-    store,
     engine,
     nativePort,
     voice,

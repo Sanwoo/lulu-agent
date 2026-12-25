@@ -9,7 +9,6 @@ import type { ClientSessionCommand } from "./session";
 import type { PluginLifecycleEvent } from "./snapshot";
 import type { TaskCommand, TaskEvent } from "./tasks";
 import type { VoiceCommand, VoiceEvent } from "./voice";
-import type { RuntimeFailure } from "./failures";
 
 export * from "./agent";
 export * from "./face";

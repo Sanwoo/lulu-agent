@@ -105,8 +105,6 @@ function setupStandaloneAgent(
     agent,
     slots,
     database,
-    storage,
-    uiSessionId,
     action: () => makeAction(uiSessionId),
   };
 }

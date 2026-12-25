@@ -1,12 +1,4 @@
-export type PluginCategory =
-  | "productivity"
-  | "vision_motion"
-  | "games_social"
-  | "persona_expression"
-  | "smart_space"
-  | "utilities";
-
-export const PLUGIN_CATEGORIES: readonly PluginCategory[] = [
+export const PLUGIN_CATEGORIES = [
   "productivity",
   "vision_motion",
   "games_social",
@@ -14,6 +6,8 @@ export const PLUGIN_CATEGORIES: readonly PluginCategory[] = [
   "smart_space",
   "utilities",
 ] as const;
+
+export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number];
 
 export const PLUGIN_PERMISSIONS = [
   "face.control",

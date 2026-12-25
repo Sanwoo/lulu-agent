@@ -51,15 +51,21 @@ static char *LDMDupString(NSString *value) {
 @implementation LDMDeviceMotionSession
 @end
 
+static NSString *LDMDeviceMotionUnavailableReason(CMMotionManager *mgr) {
+    if (!mgr.deviceMotionAvailable) {
+        return @"ERR_DEVICE_MOTION_UNAVAILABLE: CMMotionManager deviceMotionAvailable is false";
+    }
+    CMAttitudeReferenceFrame frames = [CMMotionManager availableAttitudeReferenceFrames];
+    if ((frames & CMAttitudeReferenceFrameXArbitraryZVertical) == 0) {
+        return @"ERR_DEVICE_MOTION_UNAVAILABLE: CMAttitudeReferenceFrameXArbitraryZVertical unsupported";
+    }
+    return nil;
+}
+
 int32_t lulu_device_motion_availability(void) {
     @autoreleasepool {
         CMMotionManager *mgr = [CMMotionManager new];
-        BOOL ok = mgr.deviceMotionAvailable;
-        if (ok) {
-            CMAttitudeReferenceFrame frames = [CMMotionManager availableAttitudeReferenceFrames];
-            ok = (frames & CMAttitudeReferenceFrameXArbitraryZVertical) != 0;
-        }
-        return ok ? 1 : 0;
+        return LDMDeviceMotionUnavailableReason(mgr) == nil ? 1 : 0;
     }
 }
 
@@ -71,16 +77,10 @@ void *lulu_device_motion_start(
     char **error_out) {
     @autoreleasepool {
         CMMotionManager *mgr = [CMMotionManager new];
-        if (!mgr.deviceMotionAvailable) {
+        NSString *unavailable = LDMDeviceMotionUnavailableReason(mgr);
+        if (unavailable) {
             if (error_out) {
-                *error_out = LDMDupString(@"ERR_DEVICE_MOTION_UNAVAILABLE: CMMotionManager deviceMotionAvailable is false");
-            }
-            return NULL;
-        }
-        CMAttitudeReferenceFrame frames = [CMMotionManager availableAttitudeReferenceFrames];
-        if ((frames & CMAttitudeReferenceFrameXArbitraryZVertical) == 0) {
-            if (error_out) {
-                *error_out = LDMDupString(@"ERR_DEVICE_MOTION_UNAVAILABLE: CMAttitudeReferenceFrameXArbitraryZVertical unsupported");
+                *error_out = LDMDupString(unavailable);
             }
             return NULL;
         }

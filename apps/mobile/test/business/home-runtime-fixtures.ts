@@ -1,6 +1,6 @@
 import { HomeRuntime } from "../../business/home/runtime.js";
 import { MIOT_CLIENT_ID, createMiotCredentials } from "@lulu/home-assistant";
-import { deferred } from "../helpers/async.js";
+import { check, deferred } from "../helpers/async.js";
 import { createMemoryVault } from "../helpers/factories.js";
 import { verifyMiotLoginFlow } from "./miot-login-fixtures.js";
 import type {
@@ -8,9 +8,6 @@ import type {
   HomeStateSnapshot,
 } from "@lulu/contracts";
 
-function check(value: unknown, message: string): void {
-  if (!value) throw new Error(message);
-}
 async function rejects(operation: () => unknown, text: string) {
   try {
     await operation();

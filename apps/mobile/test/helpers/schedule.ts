@@ -250,10 +250,8 @@ export function createNodeCompatHost(tempRoot: string) {
 
 export function createFakeNativeScheduleHost() {
   const syncedAlarms: Array<Array<{ ruleId: string; title: string; body: string; triggerAtMs: number; silent: boolean }>> = [];
-  const cancelledAlarms: string[] = [];
   const quietSnapshots: Array<{ quietHoursEnabled: boolean; windows: Array<Record<string, unknown>> }> = [];
   const postedNotifications: Array<{ id?: string; ruleId?: string; runId?: string; sessionId?: string; title: string; body?: string; silent?: boolean }> = [];
-  const keepAliveHistory: Array<{ active: boolean; hasRunningCheck: boolean; nextTriggerAtMs: number | null | undefined }> = [];
   const pendingEvents: Array<{
     kind: string;
     ruleId: string;
@@ -262,7 +260,6 @@ export function createFakeNativeScheduleHost() {
     payloadJson: string;
     occurredAtMs: number;
   }> = [];
-  let foreground = true;
 
   const host: NativeScheduleHost = {
     permissionStatus: () => "granted",
@@ -284,10 +281,7 @@ export function createFakeNativeScheduleHost() {
         exactAlarmMode: "exact",
       };
     },
-    cancelAlarm: (ruleId) => {
-      cancelledAlarms.push(ruleId);
-      return true;
-    },
+    cancelAlarm: () => true,
     syncQuietHours: (quietSnapshotJson) => {
       quietSnapshots.push(JSON.parse(quietSnapshotJson));
     },
@@ -296,8 +290,7 @@ export function createFakeNativeScheduleHost() {
       postedNotifications.push(payload);
       return `lulu.sched.post.${payload.id ?? "1"}`;
     },
-    setAndroidKeepAlive: (active, hasRunningCheck, nextTriggerAtMs) => {
-      keepAliveHistory.push({ active, hasRunningCheck, nextTriggerAtMs });
+    setAndroidKeepAlive: (active, hasRunningCheck) => {
       return {
         active,
         hasRunningCheck,
@@ -312,20 +305,15 @@ export function createFakeNativeScheduleHost() {
     beginIosBackgroundGrace: (label) => `ios_grace_${label}`,
     endIosBackgroundGrace: () => {},
     drainEvents: () => pendingEvents.splice(0, pendingEvents.length),
-    setForeground: (active) => {
-      foreground = active;
-    },
+    setForeground: () => {},
   };
 
   return {
     host,
     syncedAlarms,
-    cancelledAlarms,
     quietSnapshots,
     postedNotifications,
-    keepAliveHistory,
     pushEvent: (ev: typeof pendingEvents[number]) => pendingEvents.push(ev),
-    getForeground: () => foreground,
   };
 }
 

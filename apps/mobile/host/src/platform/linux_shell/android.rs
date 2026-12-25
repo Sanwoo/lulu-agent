@@ -87,6 +87,13 @@ pub fn run(
     );
     let started = root.join("tmp").join(format!("{id}.started"));
     let receipt = root.join("tmp").join(format!("{id}.exit"));
+    let receipt_status = || {
+        std::fs::read_to_string(&receipt).ok().and_then(|text| {
+            text.ends_with('\n')
+                .then(|| text.trim().parse::<i32>().ok())
+                .flatten()
+        })
+    };
     let wrapper = format!(
         "printf ready > /tmp/{id}.started; /bin/sh -c {}; r=$?; printf '%s\\n' \"$r\" > /tmp/{id}.exit; exit \"$r\"",
         super::quote(&request.command)
@@ -161,11 +168,7 @@ pub fn run(
     let mut stop_requested = None;
     loop {
         if status.is_none() {
-            status = std::fs::read_to_string(&receipt).ok().and_then(|s| {
-                s.ends_with('\n')
-                    .then(|| s.trim().parse::<i32>().ok())
-                    .flatten()
-            });
+            status = receipt_status();
         }
         if stopping.is_none() {
             if status.is_none() {
@@ -186,8 +189,7 @@ pub fn run(
         match child.try_wait() {
             Ok(Some(exit)) => {
                 if status.is_none() {
-                    status = std::fs::read_to_string(&receipt).ok()
-                        .and_then(|s| s.ends_with('\n').then(|| s.trim().parse::<i32>().ok()).flatten());
+                    status = receipt_status();
                 }
                 if status.is_none() && !cancelled && !timed_out {
                     failure = Some(format!("Alpine command exited without a receipt: {exit}"));

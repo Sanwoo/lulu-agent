@@ -186,7 +186,7 @@ function maskBit(mask: number, row: number, col: number): boolean {
 
 function drawFormatBits(
   modules: boolean[][],
-  isFunction: boolean[][],
+  isFunction: boolean[][] | null,
   ecLevelBits: number,
   mask: number,
 ): void {
@@ -202,7 +202,7 @@ function drawFormatBits(
 
   const setFn = (col: number, row: number, dark: boolean) => {
     modules[row]![col] = dark;
-    isFunction[row]![col] = true;
+    if (isFunction) isFunction[row]![col] = true;
   };
 
   for (let i = 0; i <= 5; i += 1) setFn(8, i, ((bits >>> i) & 1) !== 0);
@@ -218,6 +218,20 @@ function drawFormatBits(
     setFn(8, size - 15 + i, ((bits >>> i) & 1) !== 0);
   }
   setFn(8, size - 8, true);
+}
+
+const RULE3_PATTERN_A = [true, false, true, true, true, false, true, false, false, false, false] as const;
+const RULE3_PATTERN_B = [false, false, false, false, true, false, true, true, true, false, true] as const;
+
+function matchesRule3At(line: readonly boolean[], start: number): boolean {
+  let okA = true;
+  let okB = true;
+  for (let k = 0; k < 11; k += 1) {
+    if (line[start + k] !== RULE3_PATTERN_A[k]) okA = false;
+    if (line[start + k] !== RULE3_PATTERN_B[k]) okB = false;
+    if (!okA && !okB) return false;
+  }
+  return true;
 }
 
 function computePenaltyScore(modules: readonly (readonly boolean[])[]): number {
@@ -269,18 +283,6 @@ function computePenaltyScore(modules: readonly (readonly boolean[])[]): number {
   }
 
   // Rule 3: 1:1:3:1:1 finder-like patterns preceded or followed by 4 light modules
-  const matchesRule3At = (line: readonly boolean[], start: number): boolean => {
-    const patA = [true, false, true, true, true, false, true, false, false, false, false];
-    const patB = [false, false, false, false, true, false, true, true, true, false, true];
-    let okA = true;
-    let okB = true;
-    for (let k = 0; k < 11; k += 1) {
-      if (line[start + k] !== patA[k]) okA = false;
-      if (line[start + k] !== patB[k]) okB = false;
-      if (!okA && !okB) return false;
-    }
-    return true;
-  };
   for (let r = 0; r < size; r += 1) {
     const row = modules[r]!;
     for (let c = 0; c <= size - 11; c += 1) {
@@ -455,8 +457,7 @@ export function encodeQrMatrix(text: string): boolean[][] {
         isFunction[r]![c] ? val : val !== maskBit(mask, r, c),
       ),
     );
-    const fnCopy = isFunction.map((row) => [...row]);
-    drawFormatBits(candidate, fnCopy, spec.ecLevelBits, mask);
+    drawFormatBits(candidate, null, spec.ecLevelBits, mask);
     const penalty = computePenaltyScore(candidate);
     if (penalty < bestPenalty) {
       bestPenalty = penalty;

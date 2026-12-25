@@ -78,20 +78,31 @@ export class VoiceCredentialStore {
     return providerId !== "doubao" && !this.apiKeys[providerId];
   }
 
+  private modelVaultKeys(): Record<string, string> {
+    try {
+      // 非豆包语音可复用模型 vault 中的 API key；语音专用 key 始终优先。
+      const model = JSON.parse(this.vault.get("model") || "{}");
+      const credentials = model?.credentials;
+      if (!credentials || typeof credentials !== "object") return {};
+      const keys: Record<string, string> = {};
+      for (const [providerId, credential] of Object.entries(credentials)) {
+        if (credential && typeof credential === "object"
+          && (credential as { type?: unknown }).type === "api_key"
+          && typeof (credential as { key?: unknown }).key === "string") {
+          keys[providerId] = (credential as { key: string }).key;
+        }
+      }
+      return keys;
+    } catch {
+      return {};
+    }
+  }
+
   resolveApiKey(providerId: string): string {
     const own = this.apiKeys[providerId];
     if (own) return own;
     if (providerId === "doubao") return "";
-    try {
-      // 非豆包语音可复用模型 vault 中的 API key；语音专用 key 始终优先。
-      const model = JSON.parse(this.vault.get("model") || "{}");
-      const credential = model.credentials?.[providerId];
-      return credential?.type === "api_key" && typeof credential.key === "string"
-        ? credential.key
-        : "";
-    } catch {
-      return "";
-    }
+    return this.modelVaultKeys()[providerId] ?? "";
   }
 
   configuration(providerId: string): VoiceConfigurationSnapshot {
@@ -103,7 +114,13 @@ export class VoiceCredentialStore {
           : providerId === "openai"
             ? "OpenAI"
             : providerId;
-    const key = this.resolveApiKey(providerId);
+    const modelKeys = !this.apiKeys.moss || !this.apiKeys.openai
+      || (providerId !== "doubao" && !this.apiKeys[providerId])
+      ? this.modelVaultKeys()
+      : {};
+    const resolveKey = (id: string) =>
+      this.apiKeys[id] || (id === "doubao" ? "" : modelKeys[id] ?? "");
+    const key = resolveKey(providerId);
     const tail = key.length >= 4 ? key.slice(-4) : "";
     return {
       hasKey: Boolean(key),
@@ -114,9 +131,9 @@ export class VoiceCredentialStore {
       endpoint: this.endpointFor(providerId),
       defaultEndpoint: defaultVoiceEndpoint(providerId),
       configuredProviders: {
-        doubao: Boolean(this.resolveApiKey("doubao")),
-        moss: Boolean(this.resolveApiKey("moss")),
-        openai: Boolean(this.resolveApiKey("openai")),
+        doubao: Boolean(resolveKey("doubao")),
+        moss: Boolean(resolveKey("moss")),
+        openai: Boolean(resolveKey("openai")),
       },
     };
   }

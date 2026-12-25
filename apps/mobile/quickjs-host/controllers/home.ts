@@ -51,18 +51,23 @@ export class HomeController {
 
   snapshot() { return this.view; }
 
+  private deactivateHome(refreshAfterCancel = false): void {
+    // Home 不可见或离开前台后禁止继续控制设备；已发出的刷新结果也会因代际变化被丢弃。
+    ++this.controlId;
+    if (!refreshAfterCancel) ++this.refreshId;
+    this.login.cancel();
+    this.cancelVideoSignIn();
+    this.preview = undefined;
+    this.runtime.home.stopCamera();
+    if (refreshAfterCancel) ++this.refreshId;
+    this.update({ loading: false });
+  }
+
   setForeground(active: boolean) {
     if (active === this.active) return;
     this.active = active;
     if (!active) {
-      // 离开前台时递增代际，让仍在执行的刷新和房间电源操作失效，并停止占用相机。
-      ++this.controlId;
-      ++this.refreshId;
-      this.login.cancel();
-      this.cancelVideoSignIn();
-      this.preview = undefined;
-      this.runtime.home.stopCamera();
-      this.update({ loading: false });
+      this.deactivateHome();
     } else if (this.visible) void this.refresh();
   }
 
@@ -70,14 +75,7 @@ export class HomeController {
     this.visible = visible;
     this.language = language;
     if (!visible) {
-      // Home 不可见后禁止继续控制设备；已发出的刷新结果也会因代际变化被丢弃。
-      ++this.controlId;
-      this.login.cancel();
-      this.cancelVideoSignIn();
-      this.preview = undefined;
-      this.runtime.home.stopCamera();
-      ++this.refreshId;
-      this.update({ loading: false });
+      this.deactivateHome(true);
       return;
     }
     ++this.refreshId;
@@ -119,7 +117,7 @@ export class HomeController {
       this.login.cancel();
       return HOME_REFRESH;
     },
-    "miot.logout": async (input, action) => {
+    "miot.logout": async (_input, action) => {
       await this.runtime.home.logoutMiot(action);
       return HOME_REFRESH;
     },

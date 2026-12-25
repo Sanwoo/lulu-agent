@@ -16,14 +16,6 @@ import type {
 import type { SqliteRuntimeStore } from "@lulu/runtime/storage";
 import type { LangfuseTracer, TraceContext } from "@lulu/runtime/telemetry";
 import type { UiActionGuard, Vault } from "../vault.js";
-import type { RuntimeFailure } from "../../shared/protocol/failures.js";
-import type {
-  LlmBrandStatus,
-  LlmCatalogSnapshot,
-  LlmChannelStatus,
-  LlmModelItem,
-  LlmOAuthUiEvent,
-} from "../../shared/protocol/models.js";
 
 export type {
   LlmBrandStatus,

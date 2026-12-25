@@ -4,40 +4,13 @@ import { test } from "node:test";
 import { ScheduleEngine } from "@lulu/runtime/schedule";
 import { SqliteRuntimeStore } from "@lulu/runtime/storage";
 import { createOpenAiRealtimeProtocol } from "@lulu/runtime/voice";
-import { VoiceRuntime, type VoiceAudioPort, type VoiceSocket } from "../../business/voice/index.js";
+import { VoiceRuntime, type VoiceAudioPort } from "../../business/voice/index.js";
 import { wait } from "../helpers/async.js";
 import { createMemoryVault } from "../helpers/factories.js";
 import { waitForCondition } from "../helpers/schedule.js";
+import { MockVoiceSocket } from "../helpers/voice-async.js";
 
 test("VoiceRuntime enforces real-time 3-point quiet-hours suppression across 22:59 -> 23:00 boundary", async () => {
-  class QuietTestSocket implements VoiceSocket {
-    writes: any[] = [];
-    private reader?: (val: string | null) => void;
-    private queue: Array<string | null> = [];
-    read(): Promise<string | null> {
-      return this.queue.length
-        ? Promise.resolve(this.queue.shift()!)
-        : new Promise((resolve) => {
-            this.reader = resolve;
-          });
-    }
-    async write(raw: string | Uint8Array) {
-      if (typeof raw === "string") this.writes.push(JSON.parse(raw));
-    }
-    async close() {
-      this.push(null);
-    }
-    push(val: unknown) {
-      const encoded = val === null ? null : JSON.stringify(val);
-      if (this.reader) {
-        const r = this.reader;
-        this.reader = undefined;
-        r(encoded);
-      } else {
-        this.queue.push(encoded);
-      }
-    }
-  }
 
   const db = new DatabaseSync(":memory:");
   const store = new SqliteRuntimeStore(db);
@@ -86,14 +59,14 @@ test("VoiceRuntime enforces real-time 3-point quiet-hours suppression across 22:
     }),
   };
 
-  const sockets: QuietTestSocket[] = [];
+  const sockets: MockVoiceSocket[] = [];
   const voice = new VoiceRuntime({
     vault,
     audio,
     canAutoStandby: () => false,
     protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),
     connect: async () => {
-      const sock = new QuietTestSocket();
+      const sock = new MockVoiceSocket();
       sockets.push(sock);
       return sock;
     },

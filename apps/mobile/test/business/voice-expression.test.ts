@@ -6,51 +6,13 @@ import {
   AUTONOMOUS_EXPRESSIONS,
   VoiceExpressionOverlay,
   VoiceRuntime,
-  type VoiceAudioPort,
-  type VoiceSocket,
 } from "../../business/voice/index.js";
 import { wait } from "../helpers/async.js";
+import { createVoiceVault } from "../helpers/factories.js";
+import { MockVoiceSocket, createPassiveAudio } from "../helpers/voice-async.js";
 
-function createAudio(): VoiceAudioPort {
-  return {
-    beginWake: () => 0, startWake: async () => true, requestPermission: () => "granted",
-    start: () => {}, stop: () => {}, enqueue: () => {}, clearPlayback: () => {}, setMuted: () => {},
-    setCaptureMode: () => {}, playReadyCue: () => {}, drainCapture: () => [],
-    status: () => ({ state: "running", permission: "granted", error: "", queuedPlaybackMs: 0,
-      captureMode: "idle", wakeWord: "", kwsReady: true }),
-  };
-}
-
-function createVault() {
-  const slots = new Map<string, string>([
-    ["voice", JSON.stringify({ apiKeys: { openai: "key" }, providerId: "openai" })],
-  ]);
-  return {
-    slots,
-    get: (key: string) => slots.get(key) ?? "",
-    set: (key: string, value: string) => { slots.set(key, value); },
-    remove: (key: string) => { slots.delete(key); },
-  };
-}
-
-class Socket implements VoiceSocket {
-  writes: any[] = [];
-  private reader?: (value: string | null) => void;
-  private pending: Array<string | null> = [];
-  read(): Promise<string | null> {
-    if (this.pending.length) return Promise.resolve(this.pending.shift()!);
-    return new Promise((resolve) => { this.reader = resolve; });
-  }
-  async write(value: string) { this.writes.push(JSON.parse(value)); }
-  async close() { this.push(null); }
-  push(value: unknown) {
-    const raw = value === null ? null : JSON.stringify(value);
-    if (this.reader) { const read = this.reader; this.reader = undefined; read(raw); }
-    else this.pending.push(raw);
-  }
-}
-
-test("explicit expression replaces the previous one, expires, and lasts through user speech", async () => {
+test("explicit expression replaces the previous one, expires, and lasts through user speech", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const applied: Array<string | null> = [];
   const overlay = new VoiceExpressionOverlay((expression) => applied.push(expression));
   const first = overlay.set({ expression: "wink", intent: "explicit", duration_ms: 1_000 });
@@ -61,7 +23,7 @@ test("explicit expression replaces the previous one, expires, and lasts through 
   assert.equal(overlay.current(), "laughing");
   overlay.clearAutonomous();
   assert.equal(overlay.current(), "laughing", "user speech removed an explicit expression");
-  await wait(1_050);
+  t.mock.timers.tick(1_050);
   assert.equal(overlay.current(), null);
   assert.deepEqual(applied, ["wink", "laughing", null]);
 });
@@ -109,9 +71,9 @@ test("catalog covers 63 expressions and the autonomous subset starts at group 2"
 test("realtime session registers the expression tool and clears overlays on stop and user speech", async () => {
   const applied: Array<string | null> = [];
   const overlay = new VoiceExpressionOverlay((expression) => applied.push(expression));
-  const socket = new Socket();
+  const socket = new MockVoiceSocket();
   const voice = new VoiceRuntime({
-    vault: createVault(), audio: createAudio(), protocol: createOpenAiRealtimeProtocol({}),
+    vault: createVoiceVault({ apiKeys: { openai: "key" }, providerId: "openai" }), audio: createPassiveAudio(), protocol: createOpenAiRealtimeProtocol({}),
     expression: overlay, canAutoStandby: () => false,
     connect: async () => socket, onState: () => {},
   });

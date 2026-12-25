@@ -346,7 +346,7 @@ export class UndercoverEngine {
     this.assertHostVoting("undercover_add_host_vote");
     const target = this.requireLivingSeat(targetSeat, "undercover_add_host_vote");
     this.hostVotes.set(target.seat, (this.hostVotes.get(target.seat) ?? 0) + 1);
-    this.votesCastChanged();
+    this.bumpRevision();
   }
 
   removeHostVote(targetSeat: number): void {
@@ -690,10 +690,12 @@ export class UndercoverEngine {
 
   private computeTallies(lanMode: boolean): readonly { seat: number; votes: number }[] {
     const counts = new Map<number, number>();
-    for (const seat of this.seats.filter(item => item.alive)) counts.set(seat.seat, 0);
+    for (const seat of this.seats) {
+      if (seat.alive) counts.set(seat.seat, 0);
+    }
     if (lanMode) {
       for (const [voter, target] of this.ballots.entries()) {
-        if (!this.seats.find(seat => seat.seat === voter)?.alive) continue;
+        if (!counts.has(voter)) continue;
         if (target === null || !counts.has(target)) continue;
         counts.set(target, counts.get(target)! + 1);
       }
@@ -725,10 +727,6 @@ export class UndercoverEngine {
     let total = 0;
     for (const votes of this.hostVotes.values()) total += votes;
     return total;
-  }
-
-  private votesCastChanged(): void {
-    this.bumpRevision();
   }
 
   private resetSpeechClock(): void {

@@ -1,26 +1,7 @@
 import { VoiceRuntime, type VoiceAudioPort, type VoiceSocket } from "../../business/voice/index.js";
-import { wait } from "../helpers/async.js";
+import { check, wait } from "../helpers/async.js";
+import { MockVoiceSocket } from "../helpers/voice-async.js";
 
-function check(condition: unknown, message: string): void {
-  if (!condition) throw new Error(message);
-}
-
-class SocketFixture implements VoiceSocket {
-  writes: Array<Record<string, unknown>> = [];
-  private values: Array<string | null> = [];
-  private reader?: (value: string | null) => void;
-  read(): Promise<string | null> {
-    if (this.values.length) return Promise.resolve(this.values.shift()!);
-    return new Promise((resolve) => { this.reader = resolve; });
-  }
-  async write(value: string) { this.writes.push(JSON.parse(value)); }
-  async close() { this.push(null); }
-  push(value: unknown) {
-    const raw = value === null ? null : JSON.stringify(value);
-    if (this.reader) { const reader = this.reader; this.reader = undefined; reader(raw); }
-    else this.values.push(raw);
-  }
-}
 
 export async function verifyWakeRuntime() {
   const originalTimeout = globalThis.setTimeout;
@@ -61,11 +42,11 @@ export async function verifyWakeRuntime() {
       },
     };
     const saved = new Map([["voice", JSON.stringify({ apiKey: "test-key" })]]);
-    const sockets: SocketFixture[] = [];
+    const sockets: MockVoiceSocket[] = [];
     const voice = new VoiceRuntime({
       vault: { get: (key) => saved.get(key) ?? "", set: (key, value) => { saved.set(key, value); }, remove: (key) => { saved.delete(key); } },
       audio,
-      connect: async () => { const socket = new SocketFixture(); sockets.push(socket); return socket; },
+      connect: async () => { const socket = new MockVoiceSocket(); sockets.push(socket); return socket; },
       canAutoStandby: () => autoStandby,
       onState: () => {}, requestTask: async () => "done", cancelTask: () => {},
     });
@@ -222,7 +203,7 @@ export async function verifyWakeRuntime() {
 
     let completeAppend!: () => void;
     let appendEntered = false, closeWritten = false;
-    const socket = new SocketFixture();
+    const socket = new MockVoiceSocket();
     const ordering = new VoiceRuntime({
       vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
       audio,
@@ -265,7 +246,7 @@ export async function verifyWakeRuntime() {
     const permissionVoice = new VoiceRuntime({
       vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
       audio: permissionAudio,
-      connect: async () => new SocketFixture(),
+      connect: async () => new MockVoiceSocket(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     check(permissionVoice.snapshot().microphonePermission === "undetermined",
@@ -297,7 +278,7 @@ export async function verifyWakeRuntime() {
     const cancelledVoice = new VoiceRuntime({
       vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
       audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
-      connect: async () => new SocketFixture(),
+      connect: async () => new MockVoiceSocket(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     await cancelledVoice.enterStandby();
@@ -326,7 +307,7 @@ export async function verifyWakeRuntime() {
     const permissionStageVoice = new VoiceRuntime({
       vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
       audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
-      connect: async () => new SocketFixture(),
+      connect: async () => new MockVoiceSocket(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     await permissionStageVoice.enterStandby();
@@ -349,7 +330,7 @@ export async function verifyWakeRuntime() {
     const pollingVoice = new VoiceRuntime({
       vault: { get: () => JSON.stringify({ apiKey: "test-key" }), set: () => {}, remove: () => {} },
       audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
-      connect: async () => new SocketFixture(),
+      connect: async () => new MockVoiceSocket(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     await pollingVoice.enterStandby();
@@ -374,7 +355,7 @@ export async function verifyWakeRuntime() {
         ...audio,
         beginWake: () => 0, startWake: () => new Promise<boolean>((resolve) => preparations.push(resolve)),
       },
-      connect: async () => new SocketFixture(),
+      connect: async () => new MockVoiceSocket(),
       onState: () => {},
     });
     const abandoned = preparingVoice.enterStandby();
@@ -401,7 +382,7 @@ export async function verifyWakeRuntime() {
     const noKeyVoice = new VoiceRuntime({
       vault: { get: () => "{}", set: () => {}, remove: () => {} },
       audio: { ...audio, requestPermission: () => { permissionRequests++; return permission; } },
-      connect: async () => new SocketFixture(),
+      connect: async () => new MockVoiceSocket(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     await noKeyVoice.retryWake();
@@ -427,7 +408,7 @@ export async function verifyWakeRuntime() {
         requestPermission: () => { permissionRequests++; return permission; },
         status: () => { cancelledNoKeyStatusCalls++; return audio.status(); },
       },
-      connect: async () => new SocketFixture(),
+      connect: async () => new MockVoiceSocket(),
       onState: () => {}, requestTask: async () => "", cancelTask: () => {},
     });
     await cancelledNoKeyVoice.retryWake();

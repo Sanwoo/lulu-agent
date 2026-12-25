@@ -129,8 +129,11 @@ impl Audio {
         if !application_lifecycle::is_active() {
             return Err("Voice audio requires an active application".into());
         }
-        if capture && permission() != "granted" {
-            return Err(format!("Microphone permission is {}", permission()));
+        if capture {
+            let permission = permission();
+            if permission != "granted" {
+                return Err(format!("Microphone permission is {permission}"));
+            }
         }
         // All selectors and signatures below are AVFAudio's documented API.
         unsafe {
@@ -231,18 +234,23 @@ impl Audio {
                     if pointers.iter().any(|p| p.is_null()) {
                         return;
                     }
-                    let mut mono = vec![0.0; length as usize];
-                    for &pointer in pointers {
-                        for (to, &from) in mono
-                            .iter_mut()
-                            .zip(std::slice::from_raw_parts(pointer, length as usize))
-                        {
-                            *to += from / channels as f32;
-                        }
-                    }
                     let mut bytes = Vec::with_capacity(length as usize * 4);
                     if let Ok(mut converter) = converter.lock() {
-                        converter.push(&mono, &mut bytes);
+                        if channels == 1 {
+                            let mono = std::slice::from_raw_parts(pointers[0], length as usize);
+                            converter.push(mono, &mut bytes);
+                        } else {
+                            let mut mono = vec![0.0; length as usize];
+                            for &pointer in pointers {
+                                for (to, &from) in mono
+                                    .iter_mut()
+                                    .zip(std::slice::from_raw_parts(pointer, length as usize))
+                                {
+                                    *to += from / channels as f32;
+                                }
+                            }
+                            converter.push(&mono, &mut bytes);
+                        }
                     }
                     if let Ok(mut state) = capture_shared.lock() {
                         state.captured(&bytes);

@@ -16,6 +16,7 @@ import {
 } from "../../shared/plugin-public/undercover.js";
 import { FaceDriverHub } from "../../business/plugins/core/embodied-drivers.js";
 import { PluginHost } from "../../business/plugins/core/host.js";
+import { readUndercoverState, sendUndercoverCommand } from "../helpers/undercover.js";
 
 test("plugin definition exposes manifest, persisted rules, stage presentation, stale-input guard and resumable pause", async () => {
   assert.deepEqual(undercoverManifest, {
@@ -51,30 +52,20 @@ test("plugin definition exposes manifest, persisted rules, stage presentation, s
   );
   try {
     await host.startPlugin(UNDERCOVER_PLUGIN_ID);
-    const readState = () => host.snapshot(UNDERCOVER_PLUGIN_ID).state as unknown as UndercoverPublicState;
-    const send = (command: UndercoverCommand & { stageInputId?: string }) => {
-      const id = command.stageInputId ?? readState().stageInputId ?? undefined;
-      const payload = id ? { ...command, stageInputId: id } : command;
-      return host.sendCommand<UndercoverCommand & { stageInputId?: string }, UndercoverPublicState>(
-        UNDERCOVER_PLUGIN_ID,
-        payload,
-      );
-    };
+    assert.equal(readUndercoverState(host).phase, "idle");
+    assert.deepEqual(readUndercoverState(host).rules, DEFAULT_UNDERCOVER_RULES);
 
-    assert.equal(readState().phase, "idle");
-    assert.deepEqual(readState().rules, DEFAULT_UNDERCOVER_RULES);
-
-    await send({ type: "update_rules", patch: { playerCount: 6, undercoverCount: 1, blankCount: 0, surfaceMode: "on_device" } });
-    assert.equal(readState().rules.playerCount, 6);
+    await sendUndercoverCommand(host, { type: "update_rules", patch: { playerCount: 6, undercoverCount: 1, blankCount: 0, surfaceMode: "on_device" } });
+    assert.equal(readUndercoverState(host).rules.playerCount, 6);
 
     assert.equal(host.stage.activePresentation(), null);
-    await send({ type: "open_lobby" });
-    assert.equal(readState().phase, "lobby");
+    await sendUndercoverCommand(host, { type: "open_lobby" });
+    assert.equal(readUndercoverState(host).phase, "lobby");
     assert.equal(host.stage.activePluginId(), UNDERCOVER_PLUGIN_ID);
     assert.deepEqual(host.stage.activePresentation()?.presentation, resolveStagePresentation({ phase: "lobby", surfaceMode: "on_device" }));
 
-    await send({ type: "open_lobby" });
-    assert.equal(readState().phase, "lobby", "re-opening the lobby must be idempotent");
+    await sendUndercoverCommand(host, { type: "open_lobby" });
+    assert.equal(readUndercoverState(host).phase, "lobby", "re-opening the lobby must be idempotent");
 
     // 舞台已挂载时，普通命令必须携带当前 stageInputId，缺失即拒绝。
     await assert.rejects(
@@ -86,23 +77,23 @@ test("plugin definition exposes manifest, persisted rules, stage presentation, s
       },
     );
 
-    await send({ type: "start_match" });
-    assert.equal(readState().phase, "dealing");
-    assert.equal(readState().lastHostSpeech, "请依次查看自己的词。", "the latest host announcement must reach the stage capsule");
-    const dealInput = readState().stageInputId;
+    await sendUndercoverCommand(host, { type: "start_match" });
+    assert.equal(readUndercoverState(host).phase, "dealing");
+    assert.equal(readUndercoverState(host).lastHostSpeech, "请依次查看自己的词。", "the latest host announcement must reach the stage capsule");
+    const dealInput = readUndercoverState(host).stageInputId;
     assert.ok(dealInput);
     assert.deepEqual(host.stage.activePresentation()?.presentation, resolveStagePresentation({ phase: "dealing", surfaceMode: "on_device" }));
 
-    const revealed = await send({ type: "set_deal_reveal", seat: 1, unlocked: true, stageInputId: dealInput });
+    const revealed = await sendUndercoverCommand(host, { type: "set_deal_reveal", seat: 1, unlocked: true, stageInputId: dealInput });
     assert.deepEqual(revealed.dealingReveal, { seat: 1, word: "可乐" });
-    assert.equal(readState().dealingReveal?.seat, 1);
+    assert.equal(readUndercoverState(host).dealingReveal?.seat, 1);
 
-    const confirmed = await send({ type: "confirm_deal", seat: 1, stageInputId: dealInput });
+    const confirmed = await sendUndercoverCommand(host, { type: "confirm_deal", seat: 1, stageInputId: dealInput });
     assert.equal(confirmed.dealingSeat, 2);
-    const staleInput = readState().stageInputId;
+    const staleInput = readUndercoverState(host).stageInputId;
     assert.notEqual(staleInput, dealInput);
     await assert.rejects(
-      () => send({ type: "set_deal_reveal", seat: 2, unlocked: true, stageInputId: dealInput }),
+      () => sendUndercoverCommand(host, { type: "set_deal_reveal", seat: 2, unlocked: true, stageInputId: dealInput }),
       (error: unknown) => {
         assert.equal((error as { code?: unknown }).code, "ERR_UNDERCOVER_STALE_INPUT");
         assert.equal((error as { stage?: unknown }).stage, "plugin.stage.input");
@@ -111,21 +102,21 @@ test("plugin definition exposes manifest, persisted rules, stage presentation, s
       },
     );
 
-    await send({ type: "set_paused", paused: true });
-    assert.equal(readState().hostPaused, true);
+    await sendUndercoverCommand(host, { type: "set_paused", paused: true });
+    assert.equal(readUndercoverState(host).hostPaused, true);
     assert.equal(host.stage.activePresentation(), null, "pausing must release the stage presentation");
     const resumable = host.resumableStage();
     assert.ok(resumable);
     assert.equal(resumable.title, "谁是卧底");
     assert.match(resumable.subtitle ?? "", /发词/);
 
-    await send({ type: "resume_stage" });
-    assert.equal(readState().hostPaused, false);
+    await sendUndercoverCommand(host, { type: "resume_stage" });
+    assert.equal(readUndercoverState(host).hostPaused, false);
     assert.equal(host.resumableStage(), null);
     assert.equal(host.stage.activePresentation()?.presentation.active, true);
 
-    await send({ type: "exit_to_idle" });
-    assert.equal(readState().phase, "idle");
+    await sendUndercoverCommand(host, { type: "exit_to_idle" });
+    assert.equal(readUndercoverState(host).phase, "idle");
     assert.equal(host.stage.activePresentation(), null);
     assert.equal(host.snapshot(UNDERCOVER_PLUGIN_ID).lastError, undefined);
   } finally {

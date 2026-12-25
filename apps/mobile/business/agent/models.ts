@@ -32,6 +32,25 @@ import type {
 type MutableModels = ReturnType<typeof createLuluModelsRegistry>;
 type Credential = ModelVaultEnvelope["credentials"][string];
 
+const COMPATIBLE_API_PROTOCOLS: readonly CompatibleApiProtocol[] = [
+  "openai-completions",
+  "openai-responses",
+  "anthropic-messages",
+];
+
+function parseHttpsBaseUrl(raw: string): URL | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    return null;
+  }
+  return url;
+}
+
 export interface ConversationState {
   id: string;
   persisted: boolean;
@@ -98,7 +117,7 @@ export class LlmModelManager {
     throw new Error(formatMessage("unknownProvider" satisfies MessageKey, { provider: providerId }));
   }
 
-  private isSelectableSelection(
+  private isValidSelectionFor(
     envelope: ModelVaultEnvelope,
     selection?: ActiveLlmSelection,
   ): selection is ActiveLlmSelection {
@@ -111,6 +130,24 @@ export class LlmModelManager {
     return true;
   }
 
+  private addCustomModel(
+    draft: ModelVaultEnvelope,
+    providerId: string,
+    modelId: string,
+    isKnownModel: boolean,
+  ): void {
+    if (
+      providerId === "custom" ||
+      isKnownModel ||
+      this.fetchedModels.get(providerId)?.some((model) => model.id === modelId)
+    ) {
+      return;
+    }
+    draft.customModelsByProvider ??= {};
+    const models = (draft.customModelsByProvider[providerId] ??= []);
+    if (!models.includes(modelId)) models.push(modelId);
+  }
+
   private validateLegacyConfig(config: ModelConfiguration): ModelConfiguration {
     if (
       typeof config?.baseUrl !== "string" ||
@@ -119,19 +156,8 @@ export class LlmModelManager {
     ) {
       throw new Error(formatMessage("runtimeModelSettingsAreIncomplete"));
     }
-    let url: URL;
-    try {
-      url = new URL(config.baseUrl);
-    } catch {
-      throw new Error(formatMessage("runtimeUseAnHttpsModelUrlWithoutCredentialsOr"));
-    }
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    ) {
+    const url = parseHttpsBaseUrl(config.baseUrl);
+    if (!url) {
       throw new Error(formatMessage("runtimeUseAnHttpsModelUrlWithoutCredentialsOr"));
     }
     if (
@@ -157,22 +183,11 @@ export class LlmModelManager {
     ) {
       return false;
     }
-    let url: URL;
-    try {
-      url = new URL(custom.baseUrl);
-    } catch {
-      return false;
-    }
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    ) {
-      return false;
-    }
-    return Boolean(custom.modelId.trim() && custom.modelId.length <= 256);
+    return Boolean(
+      parseHttpsBaseUrl(custom.baseUrl) &&
+      custom.modelId.trim() &&
+      custom.modelId.length <= 256,
+    );
   }
 
   private validateCustomEndpoint(
@@ -185,29 +200,13 @@ export class LlmModelManager {
     ) {
       throw new Error(formatMessage("runtimeCustomEndpointSettingsAreIncomplete"));
     }
-    let url: URL;
-    try {
-      url = new URL(custom.baseUrl);
-    } catch {
-      throw new Error(formatMessage("runtimeUseAnHttpsModelUrlWithoutCredentialsOr"));
-    }
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    ) {
+    const url = parseHttpsBaseUrl(custom.baseUrl);
+    if (!url) {
       throw new Error(formatMessage("runtimeUseAnHttpsModelUrlWithoutCredentialsOr"));
     }
     const model = custom.modelId.trim();
     if (!model || model.length > 256) throw new Error(formatMessage("runtimeEnterAModelName"));
-    const validProtocols: CompatibleApiProtocol[] = [
-      "openai-completions",
-      "openai-responses",
-      "anthropic-messages",
-    ];
-    const api = validProtocols.includes(custom.api)
+    const api = COMPATIBLE_API_PROTOCOLS.includes(custom.api)
       ? custom.api
       : "openai-completions";
     return {
@@ -256,7 +255,7 @@ export class LlmModelManager {
         if (
           options.willRebuildExecutor &&
           !this.hooks.isClosed() &&
-          this.isSelectableSelection(prevEnvelope, prevEnvelope.active)
+          this.isValidSelectionFor(prevEnvelope, prevEnvelope.active)
         ) {
           this.hooks.onSelectionCommitted(prevEnvelope.active);
         }
@@ -273,7 +272,7 @@ export class LlmModelManager {
       if (
         options.willRebuildExecutor &&
         !this.hooks.isClosed() &&
-        this.isSelectableSelection(nextEnvelope, nextEnvelope.active)
+        this.isValidSelectionFor(nextEnvelope, nextEnvelope.active)
       ) {
         this.hooks.onSelectionCommitted(nextEnvelope.active);
       }
@@ -398,6 +397,12 @@ export class LlmModelManager {
             });
           }
         }
+        const rank = (item: LlmModelItem) => {
+          if (activeIdOnChannel && item.id === activeIdOnChannel) return 0;
+          if (item.id === ch.defaultModelId) return 1;
+          if (item.isCustom) return 2;
+          return 3;
+        };
         const models: LlmModelItem[] = [...visibleModels.values()]
           .map((m) => {
             const known = this.registry.getModel(ch.providerId, m.id);
@@ -409,15 +414,7 @@ export class LlmModelManager {
               isCustom: customIds.has(m.id) || ch.providerId === "custom",
             };
           })
-          .sort((a, b) => {
-            const rank = (item: LlmModelItem) => {
-              if (activeIdOnChannel && item.id === activeIdOnChannel) return 0;
-              if (item.id === ch.defaultModelId) return 1;
-              if (item.isCustom) return 2;
-              return 3;
-            };
-            return rank(a) - rank(b);
-          });
+          .sort((a, b) => rank(a) - rank(b));
 
         const baseUrl =
           ch.providerId === "custom"
@@ -633,21 +630,7 @@ export class LlmModelManager {
         if (validatedCustom) {
           draft.custom = validatedCustom;
         }
-        if (
-          input.providerId !== "custom" &&
-          !isKnownModel &&
-          !this.fetchedModels.get(input.providerId)?.some((model) => model.id === targetModelId)
-        ) {
-          draft.customModelsByProvider ??= {};
-          draft.customModelsByProvider[input.providerId] ??= [];
-          if (
-            !draft.customModelsByProvider[input.providerId].includes(
-              targetModelId,
-            )
-          ) {
-            draft.customModelsByProvider[input.providerId].push(targetModelId);
-          }
-        }
+        this.addCustomModel(draft, input.providerId, targetModelId, isKnownModel);
         if (shouldSetActive && nextConversationId) {
           draft.conversationId = nextConversationId;
           draft.active = {
@@ -691,21 +674,7 @@ export class LlmModelManager {
       willRebuildExecutor: willRebuild,
       nextConversationId,
       mutate: (draft) => {
-        if (
-          !isKnownModel &&
-          input.providerId !== "custom" &&
-          !this.fetchedModels.get(input.providerId)?.some((model) => model.id === targetModelId)
-        ) {
-          draft.customModelsByProvider ??= {};
-          draft.customModelsByProvider[input.providerId] ??= [];
-          if (
-            !draft.customModelsByProvider[input.providerId].includes(
-              targetModelId,
-            )
-          ) {
-            draft.customModelsByProvider[input.providerId].push(targetModelId);
-          }
-        }
+        this.addCustomModel(draft, input.providerId, targetModelId, isKnownModel);
         if (input.providerId === "custom" && draft.custom) {
           draft.custom.modelId = targetModelId;
         }

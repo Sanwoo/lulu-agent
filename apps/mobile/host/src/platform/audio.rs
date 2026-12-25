@@ -301,7 +301,7 @@ impl VoiceAudio {
             });
         }
         if sample_rate != pcm::PLAYBACK_RATE
-            || pcm.len() % 2 != 0
+            || !pcm.len().is_multiple_of(2)
             || pcm.len() > pcm::MAX_PLAYBACK_SAMPLES * 2
         {
             return Err("Expected bounded 24000 Hz mono PCM16LE".into());
@@ -661,8 +661,7 @@ mod tests {
     }
     #[test]
     fn mute_discards_packets_and_clear_invalidates_completions() {
-        let mut audio = AudioBuffers::default();
-        audio.muted = true;
+        let mut audio = AudioBuffers { muted: true, ..Default::default() };
         audio.captured(&[0; 640]);
         assert!(audio.capture.is_empty());
         assert_eq!(audio.captured_samples, 320);
@@ -675,8 +674,7 @@ mod tests {
 
     #[test]
     fn interrupted_sessions_cannot_repopulate_capture() {
-        let mut audio = AudioBuffers::default();
-        audio.error = "interrupted".into();
+        let mut audio = AudioBuffers { error: "interrupted".into(), ..Default::default() };
         audio.captured(&[1; 640]);
         assert!(audio.capture.is_empty());
         assert!(audio.partial.is_empty());

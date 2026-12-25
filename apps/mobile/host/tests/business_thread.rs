@@ -30,16 +30,18 @@ impl ShellRunner for NoGuest {
     }
 }
 
-async fn start(data: &Path, source: String) -> Host {
+fn desktop_ports() -> Ports {
+    Ports {
+        vault: Box::new(TestVault::default()),
+        shell_runner: Some(Arc::new(NoGuest)),
+    }
+}
+
+async fn start(data: &Path, source: impl Into<String>) -> Host {
     Host::start(
         data.to_owned(),
-        source,
-        || {
-            Ok(Ports {
-                vault: Box::new(TestVault::default()),
-                shell_runner: Some(Arc::new(NoGuest)),
-            })
-        },
+        source.into(),
+        || Ok(desktop_ports()),
         |error| panic!("unexpected QuickJS failure: {error}"),
     )
     .await
@@ -202,7 +204,7 @@ async fn accepts_control_while_business_is_waiting_and_preserves_failure() {
           },
         };
       }
-    "#.into()).await;
+    "#).await;
     let result = tokio::time::timeout(Duration::from_secs(5), async {
         tokio::join!(host.request("wait".into()), host.request("control".into()))
     })
@@ -296,8 +298,7 @@ async fn runs_microtasks_timers_intervals_and_abort_timeouts() {
             async close() { host.close(); },
           };
         }
-    "#
-        .into(),
+    "#,
     )
     .await;
 
@@ -349,12 +350,7 @@ async fn reports_background_rejection_and_limits_shutdown() {
         }
     "#
         .into(),
-        || {
-            Ok(Ports {
-                vault: Box::new(TestVault::default()),
-                shell_runner: Some(Arc::new(NoGuest)),
-            })
-        },
+        || Ok(desktop_ports()),
         move |error| report.send(error).unwrap(),
     )
     .await

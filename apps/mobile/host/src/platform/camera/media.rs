@@ -1,4 +1,5 @@
 //! Platform decoder. Encoded video and pixels stay outside the JS engine.
+#[cfg(not(target_os = "android"))]
 use super::video::VideoPacket;
 
 #[derive(Default, Clone, serde::Serialize)]

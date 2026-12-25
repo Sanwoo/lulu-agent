@@ -4,7 +4,6 @@ import {
   VoiceTaskCoordinator,
   type VoiceTaskRunHooks,
 } from "../../business/voice/index.js";
-import { createDoubaoDuplexV3Protocol } from "@lulu/runtime/voice";
 import { wait } from "../helpers/async.js";
 import { createMemoryVault } from "../helpers/factories.js";
 import {
@@ -25,19 +24,17 @@ export async function verifyDoubaoAsyncTasks() {
   const queuedMessages: Array<{ taskId: string; message: string; behavior: string }> = [];
   let activeRun:
     | {
-        prompt: string;
         hooks: VoiceTaskRunHooks;
         resolve: (value: { answer: string; taskId?: string }) => void;
-        reject: (error: Error) => void;
       }
     | undefined;
 
   let voice!: VoiceRuntime;
   const coordinator = new VoiceTaskCoordinator({
     defaultLanguage: () => "zh-CN",
-    runTask: async (prompt, hooks) => {
-      return new Promise((resolve, reject) => {
-        activeRun = { prompt, hooks, resolve, reject };
+    runTask: async (_prompt, hooks) => {
+      return new Promise((resolve) => {
+        activeRun = { hooks, resolve };
       });
     },
     cancelRunningTask: async () => {

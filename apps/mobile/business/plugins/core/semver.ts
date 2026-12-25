@@ -137,7 +137,7 @@ function parsePartialPrefixed(
   if (!version || version.patch !== undefined) return undefined;
   // `^x` / `~*` 在 npm 里等价于 `*`。
   if (Number.isNaN(version.major)) return [(v) => v.prerelease.length === 0];
-  const { major, minor, patch } = version;
+  const { major, minor } = version;
   if (prefix === "~") {
     if (minor === undefined) {
       return [

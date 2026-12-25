@@ -20,6 +20,10 @@ import static android.content.Context.MODE_PRIVATE;
 public final class LuluAudioBridge {
     private static native void registerVm();
     private static Application instance;
+    private static final AudioAttributes VOICE_ATTRIBUTES = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build();
     private static volatile WeakReference<Activity> activity = new WeakReference<>(null);
     private static int focusChange;
     private static String audioInterruption = "";
@@ -114,15 +118,11 @@ public final class LuluAudioBridge {
         if (!resumeFocus) endVoiceAudio();
         final long generation = audioGeneration;
         try {
-            AudioAttributes attributes = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build();
             if (!resumeFocus) {
                 manager = (AudioManager) instance.getSystemService(AUDIO_SERVICE);
                 if (manager == null) return "AUDIO_SERVICE_UNAVAILABLE: Android AudioManager is unavailable";
                 focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                    .setAudioAttributes(attributes)
+                    .setAudioAttributes(VOICE_ATTRIBUTES)
                     .setOnAudioFocusChangeListener(change -> {
                         synchronized (LuluAudioBridge.class) {
                             if (generation != audioGeneration) return;
@@ -150,7 +150,7 @@ public final class LuluAudioBridge {
                         previousVolumeStream = owner.getVolumeControlStream();
                         voiceVolumeActivity = new WeakReference<>(owner);
                     }
-                    owner.setVolumeControlStream(attributes.getVolumeControlStream());
+                    owner.setVolumeControlStream(VOICE_ATTRIBUTES.getVolumeControlStream());
                 }
             });
             return "";

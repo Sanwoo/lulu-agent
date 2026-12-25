@@ -24,8 +24,6 @@ public final class ScheduleKeepAliveService extends Service {
     public static final long SESSION_CAP_MS = 3_600_000L; // 60min per background session cap
 
     private static final String ACTION_UPDATE = "com.lulu.app.ACTION_KEEPALIVE_UPDATE";
-    private static final String EXTRA_HAS_RUNNING_CHECK = "hasRunningCheck";
-    private static final String EXTRA_NEXT_TRIGGER_AT_MS = "nextTriggerAtMs";
     private static final int FOREGROUND_NOTIFICATION_ID = 7503;
     private static final long WAKELOCK_TIMEOUT_MS = 10 * 60 * 1000L;
     private static final long WATCHDOG_INTERVAL_MS = 15_000L;
@@ -80,9 +78,7 @@ public final class ScheduleKeepAliveService extends Service {
         synchronized (STATE_LOCK) {
             shouldRun = desiredActive;
             if (!shouldRun) {
-                serviceRunning = false;
-                currentHasRunningCheck = false;
-                activeSpanStartMs = 0L;
+                resetStateLocked(false);
                 effectiveHasRunningCheck = false;
             } else {
                 effectiveHasRunningCheck = desiredHasRunningCheck;
@@ -130,11 +126,7 @@ public final class ScheduleKeepAliveService extends Service {
         long now = System.currentTimeMillis();
         flushUsageLocked(this, now);
         synchronized (STATE_LOCK) {
-            desiredActive = false;
-            desiredHasRunningCheck = false;
-            serviceRunning = false;
-            currentHasRunningCheck = false;
-            activeSpanStartMs = 0L;
+            resetStateLocked(true);
         }
         JSONObject payload = new JSONObject();
         try {
@@ -152,9 +144,7 @@ public final class ScheduleKeepAliveService extends Service {
         releaseWakeLock();
         flushUsageLocked(this, System.currentTimeMillis());
         synchronized (STATE_LOCK) {
-            serviceRunning = false;
-            currentHasRunningCheck = false;
-            activeSpanStartMs = 0L;
+            resetStateLocked(false);
         }
         stopForegroundCompat();
         super.onDestroy();
@@ -212,13 +202,7 @@ public final class ScheduleKeepAliveService extends Service {
         releaseWakeLock();
         handler.removeCallbacks(watchdog);
         synchronized (STATE_LOCK) {
-            if (clearDesired) {
-                desiredActive = false;
-                desiredHasRunningCheck = false;
-            }
-            serviceRunning = false;
-            currentHasRunningCheck = false;
-            activeSpanStartMs = 0L;
+            resetStateLocked(clearDesired);
         }
         stopForegroundCompat();
         if (startId > 0) {
@@ -298,51 +282,49 @@ public final class ScheduleKeepAliveService extends Service {
         }
     }
 
-    static String configure(Context context, boolean active, boolean hasRunningCheck, long nextTriggerAtMs) {
+    private static void resetStateLocked(boolean clearDesired) {
+        if (clearDesired) {
+            desiredActive = false;
+            desiredHasRunningCheck = false;
+        }
+        serviceRunning = false;
+        currentHasRunningCheck = false;
+        activeSpanStartMs = 0L;
+    }
+
+    private static void stopServiceQuietly(Context context) {
+        try {
+            context.stopService(new Intent(context, ScheduleKeepAliveService.class));
+        } catch (RuntimeException ignored) {}
+    }
+
+    static String configure(Context context, boolean active, boolean hasRunningCheck) {
         long now = System.currentTimeMillis();
         flushUsageLocked(context, now);
 
         if (!active) {
             synchronized (STATE_LOCK) {
-                desiredActive = false;
-                desiredHasRunningCheck = false;
-                serviceRunning = false;
-                currentHasRunningCheck = false;
-                activeSpanStartMs = 0L;
+                resetStateLocked(true);
             }
-            try {
-                context.stopService(new Intent(context, ScheduleKeepAliveService.class));
-            } catch (RuntimeException ignored) {}
+            stopServiceQuietly(context);
             return stateJson(context, false, false, false, "", now);
         }
 
         long dailyUsed = ScheduleBridge.getRolling24hUsedMs(context, now);
         if (dailyUsed >= DAILY_CAP_MS) {
             synchronized (STATE_LOCK) {
-                desiredActive = false;
-                desiredHasRunningCheck = false;
-                serviceRunning = false;
-                currentHasRunningCheck = false;
-                activeSpanStartMs = 0L;
+                resetStateLocked(true);
             }
-            try {
-                context.stopService(new Intent(context, ScheduleKeepAliveService.class));
-            } catch (RuntimeException ignored) {}
+            stopServiceQuietly(context);
             return stateJson(context, false, false, true, "24h dataSync keepalive cap (5h) reached", now);
         }
 
         long sessionUsed = currentSessionUsedMs(now);
         if (!ScheduleBridge.isForegroundActive() && sessionUsed >= SESSION_CAP_MS) {
             synchronized (STATE_LOCK) {
-                desiredActive = false;
-                desiredHasRunningCheck = false;
-                serviceRunning = false;
-                currentHasRunningCheck = false;
-                activeSpanStartMs = 0L;
+                resetStateLocked(true);
             }
-            try {
-                context.stopService(new Intent(context, ScheduleKeepAliveService.class));
-            } catch (RuntimeException ignored) {}
+            stopServiceQuietly(context);
             return stateJson(context, false, false, true, "60min per-background keepalive cap reached", now);
         }
 
@@ -353,8 +335,6 @@ public final class ScheduleKeepAliveService extends Service {
 
         Intent svc = new Intent(context, ScheduleKeepAliveService.class);
         svc.setAction(ACTION_UPDATE);
-        svc.putExtra(EXTRA_HAS_RUNNING_CHECK, hasRunningCheck);
-        svc.putExtra(EXTRA_NEXT_TRIGGER_AT_MS, nextTriggerAtMs);
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(svc);
@@ -363,11 +343,7 @@ public final class ScheduleKeepAliveService extends Service {
             }
         } catch (RuntimeException error) {
             synchronized (STATE_LOCK) {
-                desiredActive = false;
-                desiredHasRunningCheck = false;
-                serviceRunning = false;
-                currentHasRunningCheck = false;
-                activeSpanStartMs = 0L;
+                resetStateLocked(true);
             }
             throw new IllegalStateException("ERR_KEEPALIVE_START_NOT_ALLOWED: " + error.getMessage(), error);
         }

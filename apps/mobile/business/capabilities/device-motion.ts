@@ -69,7 +69,6 @@ export class MotionBroker {
   private pumpToken = 0;
   private activePumpToken: number | null = null;
   private pumpAbort: AbortController | undefined;
-  private lastSample: NativeDeviceMotionSample | null = null;
   private readonly subscribers = new Map<number, MotionSubscriber>();
 
   attachNativePort(port: NativeDeviceMotionPort | null, options?: MotionBrokerAttachOptions): void {
@@ -133,11 +132,7 @@ export class MotionBroker {
     }
     try {
       const sample = this.port.latestSample(this.activeSessionId);
-      if (sample && sample.seq > 0) {
-        this.lastSample = sample;
-        return sample;
-      }
-      return null;
+      return sample && sample.seq > 0 ? sample : null;
     } catch (error) {
       throw normalizeMotionError(error, "motion.latestSample", "ERR_DEVICE_MOTION_READ_FAILED");
     }
@@ -149,12 +144,7 @@ export class MotionBroker {
     }
     try {
       const updated = this.port.resetHeading(this.activeSessionId, headingDeg);
-      if (updated && updated.seq > 0) {
-        this.lastSample = updated;
-        return updated;
-      }
-      this.lastSample = null;
-      return null;
+      return updated && updated.seq > 0 ? updated : null;
     } catch (error) {
       throw normalizeMotionError(error, "motion.resetHeading", "ERR_DEVICE_MOTION_RESET_FAILED");
     }
@@ -348,7 +338,6 @@ export class MotionBroker {
     this.pumpAbort?.abort();
     this.pumpAbort = undefined;
     this.openingPromise = undefined;
-    this.lastSample = null;
     if (clearSubscribers) {
       for (const sub of this.subscribers.values()) {
         sub.closed = true;
@@ -441,7 +430,6 @@ export class MotionBroker {
       if (sample.seq > lastSeq) {
         lastSeq = sample.seq;
       }
-      this.lastSample = sample;
 
       for (const sub of [...this.subscribers.values()]) {
         // IMU 采样只保留最新值；处理慢的订阅者跳过本帧，避免旧姿态延迟影响后续判断。

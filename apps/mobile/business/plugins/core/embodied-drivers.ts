@@ -258,17 +258,37 @@ function assertCameraFacingPermission(
   assertPluginPermission(manifest, required, stage);
 }
 
-function rethrowAsVisionKernelError(
+function assertPluginScopeActive(
+  manifest: PluginManifest,
+  scope: EffectScope,
+  stage: string,
+  reason = `Plugin "${manifest.id}" scope is already disposed`,
+): void {
+  if (scope.active) return;
+  throw new PluginKernelError({
+    stage,
+    code: "ERR_PLUGIN_SCOPE_DISPOSED",
+    pluginId: manifest.id,
+    reason,
+  });
+}
+
+function rethrowAsKernelError(
   pluginId: string,
+  subsystem: "vision" | "motion",
+  fallbackCode: string,
   method: string,
   error: unknown,
 ): never {
   if (error instanceof PluginKernelError) throw error;
-  const fallbackStage = `plugin:${pluginId}:vision.${method}`;
-  const failure = extractPluginFailure(error, fallbackStage, "ERR_VISION_EXECUTION_FAILED");
+  const failure = extractPluginFailure(
+    error,
+    `plugin:${pluginId}:${subsystem}.${method}`,
+    fallbackCode,
+  );
   throw new PluginKernelError({
     stage: failure.stage,
-    code: failure.code !== undefined ? String(failure.code) : "ERR_VISION_EXECUTION_FAILED",
+    code: failure.code !== undefined ? String(failure.code) : fallbackCode,
     pluginId,
     reason: failure.reason,
     cause: error,
@@ -286,101 +306,67 @@ export function createVisionCapability(
     return undefined;
   }
 
+  const rethrowVision = (method: string, error: unknown): never =>
+    rethrowAsKernelError(manifest.id, "vision", "ERR_VISION_EXECUTION_FAILED", method, error);
+
   return {
     permissionStatus: () => vision.permissionStatus(),
     requestPermission: async () => {
       try {
         return await vision.requestPermission();
       } catch (error) {
-        rethrowAsVisionKernelError(manifest.id, "requestPermission", error);
+        return rethrowVision("requestPermission", error);
       }
     },
     captureFrame: async (options) => {
       assertCameraFacingPermission(manifest, options.facing, "vision.captureFrame");
-      if (!pluginScope.active) {
-        throw new PluginKernelError({
-          stage: "vision.captureFrame",
-          code: "ERR_PLUGIN_SCOPE_DISPOSED",
-          pluginId: manifest.id,
-          reason: `Plugin "${manifest.id}" scope is already disposed`,
-        });
-      }
+      assertPluginScopeActive(manifest, pluginScope, "vision.captureFrame");
       try {
         return await vision.captureFrame(options);
       } catch (error) {
-        rethrowAsVisionKernelError(manifest.id, "captureFrame", error);
+        return rethrowVision("captureFrame", error);
       }
     },
     captureFaces: async (options) => {
       assertCameraFacingPermission(manifest, options.facing, "vision.captureFaces");
-      if (!pluginScope.active) {
-        throw new PluginKernelError({
-          stage: "vision.captureFaces",
-          code: "ERR_PLUGIN_SCOPE_DISPOSED",
-          pluginId: manifest.id,
-          reason: `Plugin "${manifest.id}" scope is already disposed`,
-        });
-      }
+      assertPluginScopeActive(manifest, pluginScope, "vision.captureFaces");
       try {
         return await vision.captureFaces(options);
       } catch (error) {
-        rethrowAsVisionKernelError(manifest.id, "captureFaces", error);
+        return rethrowVision("captureFaces", error);
       }
     },
     captureCroppedPortrait: async (options) => {
       assertCameraFacingPermission(manifest, options.facing, "vision.captureCroppedPortrait");
-      if (!pluginScope.active) {
-        throw new PluginKernelError({
-          stage: "vision.captureCroppedPortrait",
-          code: "ERR_PLUGIN_SCOPE_DISPOSED",
-          pluginId: manifest.id,
-          reason: `Plugin "${manifest.id}" scope is already disposed`,
-        });
-      }
+      assertPluginScopeActive(manifest, pluginScope, "vision.captureCroppedPortrait");
       try {
         return await vision.captureCroppedPortrait(options);
       } catch (error) {
-        rethrowAsVisionKernelError(manifest.id, "captureCroppedPortrait", error);
+        return rethrowVision("captureCroppedPortrait", error);
       }
     },
     deletePortrait: (portraitIdOrUri) => {
-      if (!pluginScope.active) {
-        throw new PluginKernelError({
-          stage: "vision.deletePortrait",
-          code: "ERR_PLUGIN_SCOPE_DISPOSED",
-          pluginId: manifest.id,
-          reason: `Plugin "${manifest.id}" scope is already disposed`,
-        });
-      }
+      assertPluginScopeActive(manifest, pluginScope, "vision.deletePortrait");
       try {
         return vision.deletePortrait(portraitIdOrUri);
       } catch (error) {
-        rethrowAsVisionKernelError(manifest.id, "deletePortrait", error);
+        return rethrowVision("deletePortrait", error);
       }
     },
     cameraHfovDeg: (facing) => {
       assertCameraFacingPermission(manifest, facing, "vision.cameraHfovDeg");
-      if (!pluginScope.active) {
-        throw new PluginKernelError({
-          stage: "vision.cameraHfovDeg",
-          code: "ERR_PLUGIN_SCOPE_DISPOSED",
-          pluginId: manifest.id,
-          reason: `Plugin "${manifest.id}" scope is already disposed`,
-        });
-      }
+      assertPluginScopeActive(manifest, pluginScope, "vision.cameraHfovDeg");
       return vision.cameraHfovDeg(facing);
     },
     subscribeFrames: (async (options: any, onFrame: any) => {
       assertCameraFacingPermission(manifest, options.facing, "vision.subscribeFrames");
       const targetScope = options.scope ?? pluginScope;
-      if (!targetScope.active) {
-        throw new PluginKernelError({
-          stage: "vision.subscribeFrames",
-          code: "ERR_PLUGIN_SCOPE_DISPOSED",
-          pluginId: manifest.id,
-          reason: `Target EffectScope "${targetScope.id}" is already disposed`,
-        });
-      }
+      assertPluginScopeActive(
+        manifest,
+        targetScope,
+        "vision.subscribeFrames",
+        `Target EffectScope "${targetScope.id}" is already disposed`,
+      );
       let handle: { readonly previewSessionId: string; close(): void };
       try {
         handle = await vision.subscribeFrames(
@@ -393,7 +379,7 @@ export function createVisionCapability(
           onFrame,
         );
       } catch (error) {
-        rethrowAsVisionKernelError(manifest.id, "subscribeFrames", error);
+        return rethrowVision("subscribeFrames", error);
       }
       if (!targetScope.active) {
         // 订阅建立期间 scope 可能已销毁；迟到返回的原生句柄必须立刻关闭，不能泄漏硬件会话。
@@ -419,23 +405,6 @@ export function createVisionCapability(
   };
 }
 
-function rethrowAsMotionKernelError(
-  pluginId: string,
-  method: string,
-  error: unknown,
-): never {
-  if (error instanceof PluginKernelError) throw error;
-  const fallbackStage = `plugin:${pluginId}:motion.${method}`;
-  const failure = extractPluginFailure(error, fallbackStage, "ERR_MOTION_EXECUTION_FAILED");
-  throw new PluginKernelError({
-    stage: failure.stage,
-    code: failure.code !== undefined ? String(failure.code) : "ERR_MOTION_EXECUTION_FAILED",
-    pluginId,
-    reason: failure.reason,
-    cause: error,
-  });
-}
-
 export function createMotionCapability(
   manifest: PluginManifest,
   pluginScope: EffectScope,
@@ -445,6 +414,9 @@ export function createMotionCapability(
     return undefined;
   }
 
+  const rethrowMotion = (method: string, error: unknown): never =>
+    rethrowAsKernelError(manifest.id, "motion", "ERR_MOTION_EXECUTION_FAILED", method, error);
+
   return {
     availability: () => motion.availability(),
     latestSample: () => motion.latestSample(),
@@ -452,24 +424,22 @@ export function createMotionCapability(
       try {
         return motion.resetHeading(headingDeg);
       } catch (error) {
-        rethrowAsMotionKernelError(manifest.id, "resetHeading", error);
+        return rethrowMotion("resetHeading", error);
       }
     },
     subscribeHeading: async (options, onSample) => {
       const targetScope = options.scope ?? pluginScope;
-      if (!targetScope.active) {
-        throw new PluginKernelError({
-          stage: "motion.subscribeHeading",
-          code: "ERR_PLUGIN_SCOPE_DISPOSED",
-          pluginId: manifest.id,
-          reason: `Target EffectScope "${targetScope.id}" is already disposed`,
-        });
-      }
+      assertPluginScopeActive(
+        manifest,
+        targetScope,
+        "motion.subscribeHeading",
+        `Target EffectScope "${targetScope.id}" is already disposed`,
+      );
       let handle: { readonly sessionId: string; close(): void };
       try {
         handle = await motion.subscribeHeading({ rateHz: options.rateHz }, onSample);
       } catch (error) {
-        rethrowAsMotionKernelError(manifest.id, "subscribeHeading", error);
+        return rethrowMotion("subscribeHeading", error);
       }
       if (!targetScope.active) {
         // IMU 会话同样在异步建立后重查 scope，防止已停用插件留下传感器订阅。

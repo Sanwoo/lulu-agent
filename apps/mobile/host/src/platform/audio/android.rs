@@ -58,25 +58,32 @@ pub fn wake_focus() -> String {
     java_string("voiceWakeFocus").unwrap_or_default()
 }
 
-pub fn release_focus() {
+fn call_static_void(method: &str) {
     let _ = with_java(|env, class| {
-        env.call_static_method(class, "endVoiceAudio", "()V", &[])?;
+        env.call_static_method(class, method, "()V", &[])?;
         Ok(())
     });
+}
+
+pub fn release_focus() {
+    call_static_void("endVoiceAudio");
+}
+
+fn interruption_detail(code: &str) -> &'static str {
+    match code {
+        "ACTIVITY_PAUSED" => "The Android Activity paused",
+        "AUDIOFOCUS_LOSS" => "Android revoked the audio focus request (-1)",
+        "AUDIOFOCUS_LOSS_TRANSIENT" => "Android temporarily took audio focus (-2)",
+        "AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK" => "Android requested audio ducking (-3)",
+        _ => "Android reported an audio focus change",
+    }
 }
 
 fn report_interruption(shared: &SharedAudio) -> bool {
     match java_string("voiceAudioInterruption") {
         Ok(code) if code.is_empty() => false,
         Ok(code) => {
-            let detail = match code.as_str() {
-                "ACTIVITY_PAUSED" => "The Android Activity paused",
-                "AUDIOFOCUS_LOSS" => "Android revoked the audio focus request (-1)",
-                "AUDIOFOCUS_LOSS_TRANSIENT" => "Android temporarily took audio focus (-2)",
-                "AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK" => "Android requested audio ducking (-3)",
-                _ => "Android reported an audio focus change",
-            };
-            fail(shared, &code, detail);
+            fail(shared, &code, interruption_detail(&code));
             true
         }
         Err(error) => {
@@ -89,8 +96,7 @@ fn report_interruption(shared: &SharedAudio) -> bool {
 pub fn report_focus_end(shared: &SharedAudio) {
     if let Ok(code) = java_string("voiceAudioInterruption") {
         let detail = match code.as_str() {
-            "AUDIOFOCUS_LOSS" => "Android revoked the audio focus request (-1)",
-            "ACTIVITY_PAUSED" => "The Android Activity paused",
+            "AUDIOFOCUS_LOSS" | "ACTIVITY_PAUSED" => interruption_detail(&code),
             _ => return,
         };
         if let Ok(mut state) = shared.lock()
@@ -108,10 +114,7 @@ pub fn report_focus_end(shared: &SharedAudio) {
 }
 
 fn end_streams() {
-    let _ = with_java(|env, class| {
-        env.call_static_method(class, "endVoiceStreams", "()V", &[])?;
-        Ok(())
-    });
+    call_static_void("endVoiceStreams");
 }
 
 pub fn permission() -> String {
@@ -281,14 +284,8 @@ impl Api {
                 return Err("Cannot create native voice audio stream".into());
             }
             (self.set_direction)(builder, if input { 1 } else { 0 });
-            (self.set_rate)(
-                builder,
-                if input {
-                    pcm::CAPTURE_RATE
-                } else {
-                    pcm::PLAYBACK_RATE
-                } as i32,
-            );
+            let rate = if input { pcm::CAPTURE_RATE } else { pcm::PLAYBACK_RATE } as i32;
+            (self.set_rate)(builder, rate);
             (self.set_channels)(builder, 1);
             (self.set_format)(builder, 1); // AAUDIO_FORMAT_PCM_I16
             if input {
@@ -311,12 +308,7 @@ impl Api {
                 handle: handle as usize,
                 api: self,
             };
-            let expected_rate = if input {
-                pcm::CAPTURE_RATE
-            } else {
-                pcm::PLAYBACK_RATE
-            } as i32;
-            if (self.rate)(handle) != expected_rate
+            if (self.rate)(handle) != rate
                 || (self.channels)(handle) != 1
                 || (self.format)(handle) != 1
             {
@@ -348,6 +340,9 @@ fn retire_played(
     frame: i64,
     generation: u64,
 ) {
+    if chunks.is_empty() {
+        return;
+    }
     if let Ok(mut state) = shared.lock() {
         if state.generation != generation {
             chunks.clear();
@@ -379,8 +374,11 @@ pub struct Audio {
 impl Audio {
     pub fn start(shared: SharedAudio, capture: bool, resume_focus: bool) -> Result<Self, String> {
         let api = Api::get()?;
-        if capture && permission() != "granted" {
-            return Err(format!("Microphone permission is {}", permission()));
+        if capture {
+            let permission = permission();
+            if permission != "granted" {
+                return Err(format!("Microphone permission is {permission}"));
+            }
         }
         let focus_error: String = with_java(|env, class| {
             let result = env
@@ -421,13 +419,14 @@ impl Audio {
             let shared = audio.shared.clone();
             let running = audio.running.clone();
             audio.workers.push(thread::spawn(move || {
-                let mut buffer = [0i16; 320];
+                let mut buffer = [0i16; pcm::PACKET_SAMPLES];
+                let mut bytes = Vec::with_capacity(pcm::PACKET_SAMPLES * 2);
                 while running.load(Ordering::Acquire) {
                     let count = unsafe {
                         (api.read)(
                             input.handle as Handle,
                             buffer.as_mut_ptr().cast(),
-                            320,
+                            pcm::PACKET_SAMPLES as i32,
                             20_000_000,
                         )
                     };
@@ -443,7 +442,7 @@ impl Audio {
                         break;
                     }
                     if count > 0 && running.load(Ordering::Acquire) {
-                        let mut bytes = Vec::with_capacity(count as usize * 2);
+                        bytes.clear();
                         for sample in &buffer[..count as usize] {
                             bytes.extend_from_slice(&sample.to_le_bytes());
                         }
@@ -471,10 +470,10 @@ impl Audio {
                         unsafe { (api.device)(output.handle as Handle) },
                         Ordering::Release,
                     );
-                }
-                if focus_tick % 5 == 0 && report_interruption(&shared) {
-                    running.store(false, Ordering::Release);
-                    break;
+                    if report_interruption(&shared) {
+                        running.store(false, Ordering::Release);
+                        break;
+                    }
                 }
                 let mut buffer = [0i16; 480];
                 let (count, cue_count, generation) = match shared.lock() {

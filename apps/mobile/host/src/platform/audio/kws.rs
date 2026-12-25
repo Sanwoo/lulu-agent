@@ -107,6 +107,7 @@ mod mobile {
     pub struct KeywordSpotter {
         spotter: *const c_void,
         stream: *const c_void,
+        samples: Vec<f32>,
     }
     unsafe impl Send for KeywordSpotter {}
     impl KeywordSpotter {
@@ -200,22 +201,24 @@ mod mobile {
                 unsafe { SherpaOnnxDestroyKeywordSpotter(spotter) };
                 return Err("Cannot initialize local wake stream".into());
             }
-            Ok(Self { spotter, stream })
+            Ok(Self { spotter, stream, samples: Vec::with_capacity(320) })
         }
         pub fn reset(&mut self) {
             unsafe { SherpaOnnxResetKeywordStream(self.spotter, self.stream) };
         }
         pub fn accept_pcm16(&mut self, bytes: &[u8]) -> Option<String> {
-            let samples = bytes
-                .chunks_exact(2)
-                .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0)
-                .collect::<Vec<_>>();
+            self.samples.clear();
+            self.samples.extend(
+                bytes
+                    .chunks_exact(2)
+                    .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0),
+            );
             unsafe {
                 SherpaOnnxOnlineStreamAcceptWaveform(
                     self.stream,
                     16000,
-                    samples.as_ptr(),
-                    samples.len() as i32,
+                    self.samples.as_ptr(),
+                    self.samples.len() as i32,
                 );
                 while SherpaOnnxIsKeywordStreamReady(self.spotter, self.stream) != 0 {
                     SherpaOnnxDecodeKeywordStream(self.spotter, self.stream);

@@ -102,6 +102,21 @@ impl BridgeHttpResponse {
     }
 }
 
+fn closed_response(stage: &str, reason: &str) -> BridgeHttpResponse {
+    BridgeHttpResponse::error_json(503, stage, "ERR_LAN_ROOM_CLOSED", reason)
+}
+
+fn wait_response(revision: u64, changed: bool) -> BridgeHttpResponse {
+    BridgeHttpResponse::json(
+        200,
+        json!({
+            "ok": true,
+            "revision": revision,
+            "changed": changed,
+        }),
+    )
+}
+
 struct QueuedRequest {
     request: NativeLanHttpRequest,
     responder: oneshot::Sender<BridgeHttpResponse>,
@@ -240,11 +255,6 @@ impl RoomSession {
         });
 
         *session.accept_task.lock().unwrap() = Some(accept_handle);
-        if session.closed.load(Ordering::Acquire)
-            && let Some(task) = session.accept_task.lock().unwrap().take()
-        {
-            task.abort();
-        }
         Ok(session)
     }
 
@@ -259,7 +269,7 @@ impl RoomSession {
         }
     }
 
-    pub(crate) async fn next_request(self: Arc<Self>) -> Result<NativeLanHttpRequest, String> {
+    pub(crate) async fn next_request(&self) -> Result<NativeLanHttpRequest, String> {
         loop {
             let notified = self.queue_notify.notified();
             tokio::pin!(notified);
@@ -268,15 +278,17 @@ impl RoomSession {
             {
                 let mut state = self.state.lock().unwrap();
                 if self.closed.load(Ordering::Acquire) {
-                    let code = if self.closed_by_background.load(Ordering::Acquire) {
-                        "ERR_LAN_ROOM_BACKGROUNDED"
+                    let backgrounded = self.closed_by_background.load(Ordering::Acquire);
+                    let (code, reason) = if backgrounded {
+                        (
+                            "ERR_LAN_ROOM_BACKGROUNDED",
+                            format!("LAN room \"{}\" closed due to app backgrounding", self.id),
+                        )
                     } else {
-                        "ERR_LAN_ROOM_CLOSED"
-                    };
-                    let reason = if self.closed_by_background.load(Ordering::Acquire) {
-                        format!("LAN room \"{}\" closed due to app backgrounding", self.id)
-                    } else {
-                        format!("LAN room \"{}\" closed", self.id)
+                        (
+                            "ERR_LAN_ROOM_CLOSED",
+                            format!("LAN room \"{}\" closed", self.id),
+                        )
                     };
                     return Err(format!("[stage=lan_room.nextRequest code={code}] {reason}"));
                 }
@@ -305,8 +317,8 @@ impl RoomSession {
             let clamped_status = status.clamp(100, 599) as u16;
             let _ = tx.send(BridgeHttpResponse {
                 status: clamped_status,
-                content_type: sanitize_header_value(&content_type, "application/json; charset=utf-8"),
-                cache_control: sanitize_header_value(&cache_control, "no-store"),
+                content_type: sanitize_header_value(content_type, "application/json; charset=utf-8"),
+                cache_control: sanitize_header_value(cache_control, "no-store"),
                 body: body.into_bytes(),
             });
         }
@@ -335,15 +347,16 @@ impl RoomSession {
 
         let (conns, pending, inflight) = {
             let mut state = self.state.lock().unwrap();
-            let conns: Vec<_> = state.active_conns.drain().map(|(_, h)| h).collect();
-            let pending: Vec<_> = state.pending.drain(..).collect();
-            let inflight: Vec<_> = state.inflight.drain().map(|(_, tx)| tx).collect();
-            (conns, pending, inflight)
+            (
+                std::mem::take(&mut state.active_conns),
+                std::mem::take(&mut state.pending),
+                std::mem::take(&mut state.inflight),
+            )
         };
 
         drop(pending);
         drop(inflight);
-        for conn in conns {
+        for conn in conns.into_values() {
             conn.abort();
         }
     }
@@ -448,12 +461,7 @@ async fn handle_connection(room: Arc<RoomSession>, mut stream: TcpStream, peer_a
     let enqueue_err = {
         let mut state = room.state.lock().unwrap();
         if room.closed.load(Ordering::Acquire) {
-            Some(BridgeHttpResponse::error_json(
-                503,
-                "lan_room.bridge",
-                "ERR_LAN_ROOM_CLOSED",
-                "LAN room is closed",
-            ))
+            Some(closed_response("lan_room.bridge", "LAN room is closed"))
         } else if state.pending.len() >= MAX_PENDING_QUEUE {
             Some(BridgeHttpResponse::error_json(
                 429,
@@ -480,31 +488,14 @@ async fn handle_connection(room: Arc<RoomSession>, mut stream: TcpStream, peer_a
     close_wait.as_mut().enable();
 
     let response = if room.closed.load(Ordering::Acquire) {
-        BridgeHttpResponse::error_json(
-            503,
-            "lan_room.bridge",
-            "ERR_LAN_ROOM_CLOSED",
-            "LAN room closed",
-        )
+        closed_response("lan_room.bridge", "LAN room closed")
     } else {
         tokio::select! {
-            _ = &mut close_wait => {
-                BridgeHttpResponse::error_json(
-                    503,
-                    "lan_room.bridge",
-                    "ERR_LAN_ROOM_CLOSED",
-                    "LAN room closed",
-                )
-            }
+            _ = &mut close_wait => closed_response("lan_room.bridge", "LAN room closed"),
             res = timeout(HANDLER_RESPONSE_TIMEOUT, rx) => {
                 match res {
                     Ok(Ok(reply)) => reply,
-                    Ok(Err(_)) => BridgeHttpResponse::error_json(
-                        503,
-                        "lan_room.bridge",
-                        "ERR_LAN_ROOM_CLOSED",
-                        "LAN room handler channel closed",
-                    ),
+                    Ok(Err(_)) => closed_response("lan_room.bridge", "LAN room handler channel closed"),
                     Err(_) => {
                         room.state.lock().unwrap().inflight.remove(&request_id);
                         BridgeHttpResponse::error_json(
@@ -541,67 +532,29 @@ async fn handle_wait_request(room: &Arc<RoomSession>, query: &Map<String, Value>
     close_fut.as_mut().enable();
 
     if room.closed.load(Ordering::Acquire) {
-        return BridgeHttpResponse::error_json(
-            503,
-            "lan_room.wait",
-            "ERR_LAN_ROOM_CLOSED",
-            "LAN room closed",
-        );
+        return closed_response("lan_room.wait", "LAN room closed");
     }
 
     let (cur_rev, initialized) = *rx.borrow_and_update();
     if initialized && cur_rev > since_rev {
-        return BridgeHttpResponse::json(
-            200,
-            json!({
-                "ok": true,
-                "revision": cur_rev,
-                "changed": true,
-            }),
-        );
+        return wait_response(cur_rev, true);
     }
 
     tokio::select! {
-        _ = &mut close_fut => {
-            BridgeHttpResponse::error_json(
-                503,
-                "lan_room.wait",
-                "ERR_LAN_ROOM_CLOSED",
-                "LAN room closed",
-            )
-        }
+        _ = &mut close_fut => closed_response("lan_room.wait", "LAN room closed"),
         changed = rx.changed() => {
             if changed.is_err() || room.closed.load(Ordering::Acquire) {
-                BridgeHttpResponse::error_json(
-                    503,
-                    "lan_room.wait",
-                    "ERR_LAN_ROOM_CLOSED",
-                    "LAN room closed",
-                )
+                closed_response("lan_room.wait", "LAN room closed")
             } else {
                 let (next_rev, next_init) = *rx.borrow_and_update();
                 let reported = if next_init { next_rev } else { since_rev };
-                BridgeHttpResponse::json(
-                    200,
-                    json!({
-                        "ok": true,
-                        "revision": reported,
-                        "changed": next_init && next_rev != since_rev,
-                    }),
-                )
+                wait_response(reported, next_init && next_rev != since_rev)
             }
         }
         _ = tokio::time::sleep(Duration::from_millis(timeout_ms)) => {
             let (latest_rev, latest_init) = *rx.borrow_and_update();
             let reported = if latest_init { latest_rev } else { since_rev };
-            BridgeHttpResponse::json(
-                200,
-                json!({
-                    "ok": true,
-                    "revision": reported,
-                    "changed": latest_init && latest_rev > since_rev,
-                }),
-            )
+            wait_response(reported, latest_init && latest_rev > since_rev)
         }
     }
 }
@@ -671,7 +624,7 @@ async fn read_http_request(stream: &mut TcpStream) -> ReadRequestOutcome {
         }
     };
 
-    let header_text = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+    let header_text = String::from_utf8_lossy(&buf[..header_end]);
     let mut lines = header_text.split("\r\n");
     let Some(request_line) = lines.next() else {
         return ReadRequestOutcome::ImmediateResponse {
@@ -700,7 +653,7 @@ async fn read_http_request(stream: &mut TcpStream) -> ReadRequestOutcome {
         };
     };
 
-    let method = raw_method.trim().to_ascii_uppercase();
+    let method = raw_method.to_ascii_uppercase();
     let (raw_path, raw_query) = match raw_target.split_once('?') {
         Some((p, q)) => (p, q),
         None => (raw_target, ""),
@@ -741,7 +694,7 @@ async fn read_http_request(stream: &mut TcpStream) -> ReadRequestOutcome {
                     };
                 }
             }
-        } else if key == "transfer-encoding" && value.to_ascii_lowercase().contains("chunked") {
+        } else if key == "transfer-encoding" && contains_ascii_ignore_case(&value, b"chunked") {
             is_chunked = true;
         }
         headers.insert(key, Value::String(value));
@@ -757,7 +710,7 @@ async fn read_http_request(stream: &mut TcpStream) -> ReadRequestOutcome {
                     path,
                     query,
                     headers,
-                    body_text: String::from_utf8_lossy(&bytes).into_owned(),
+                    body_text: lossy_string(bytes),
                 });
             }
             Ok(Err(resp)) => {
@@ -833,7 +786,7 @@ async fn read_http_request(stream: &mut TcpStream) -> ReadRequestOutcome {
         path,
         query,
         headers,
-        body_text: String::from_utf8_lossy(&body_bytes).into_owned(),
+        body_text: lossy_string(body_bytes),
     })
 }
 
@@ -971,16 +924,20 @@ fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
-fn sanitize_header_value(raw: &str, default_val: &str) -> String {
-    let cleaned: String = raw
-        .chars()
-        .filter(|&c| c != '\r' && c != '\n' && c != '\0')
-        .collect();
-    let trimmed = cleaned.trim();
-    if trimmed.is_empty() {
-        default_val.to_string()
+fn sanitize_header_value(raw: String, default_val: &str) -> String {
+    let cleaned = if raw.bytes().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
+        raw.chars()
+            .filter(|&c| c != '\r' && c != '\n' && c != '\0')
+            .collect()
     } else {
-        trimmed.to_string()
+        raw
+    };
+    if cleaned.trim().is_empty() {
+        default_val.to_string()
+    } else if cleaned.trim().len() == cleaned.len() {
+        cleaned
+    } else {
+        cleaned.trim().to_string()
     }
 }
 
@@ -1023,8 +980,28 @@ fn parse_query_map(raw_query: &str) -> Map<String, Value> {
     map
 }
 
+fn lossy_string(bytes: Vec<u8>) -> String {
+    match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(error) => String::from_utf8_lossy(&error.into_bytes()).into_owned(),
+    }
+}
+
+fn contains_ascii_ignore_case(haystack: &str, needle: &[u8]) -> bool {
+    haystack
+        .as_bytes()
+        .windows(needle.len())
+        .any(|window| window.eq_ignore_ascii_case(needle))
+}
+
 fn percent_decode(input: &str, plus_as_space: bool) -> String {
     let bytes = input.as_bytes();
+    if !bytes
+        .iter()
+        .any(|&b| b == b'%' || (plus_as_space && b == b'+'))
+    {
+        return input.to_owned();
+    }
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0usize;
     while i < bytes.len() {
@@ -1045,7 +1022,7 @@ fn percent_decode(input: &str, plus_as_space: bool) -> String {
             i += 1;
         }
     }
-    String::from_utf8_lossy(&out).into_owned()
+    lossy_string(out)
 }
 
 fn hex_val(b: u8) -> Option<u8> {
@@ -1166,7 +1143,7 @@ impl HostInner {
         }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) async fn open_room(&self, requested_id: String) -> Result<NativeLanRoomInfo, String> {
         self.open_room_with_port(requested_id, None).await
     }
@@ -1184,9 +1161,8 @@ impl HostInner {
             );
         }
 
-        let requested = (!requested_id.trim().is_empty()).then_some(requested_id);
-        let preferred_u16 = preferred_port.and_then(|p| u16::try_from(p).ok()).filter(|p| *p > 0);
-        let session = RoomSession::bind(requested.as_deref(), preferred_u16).await?;
+        let preferred_u16 = preferred_port.and_then(|p| u16::try_from(p).ok());
+        let session = RoomSession::bind(Some(requested_id.as_str()), preferred_u16).await?;
 
         if !self.foreground.load(Ordering::Acquire) || self.epoch.load(Ordering::Acquire) != epoch_before {
             session.close(true);
@@ -1197,12 +1173,12 @@ impl HostInner {
         }
 
         let info = session.info();
-        if let Some(prev) = self
+        let previous = self
             .rooms
             .lock()
             .unwrap()
-            .insert(session.id.clone(), session)
-        {
+            .insert(session.id.clone(), session);
+        if let Some(prev) = previous {
             prev.close(false);
         }
         Ok(info)
@@ -1213,8 +1189,16 @@ impl HostInner {
     }
 
     pub(crate) fn close_room(&self, room_id: &str) {
-        if let Some(room) = self.rooms.lock().unwrap().remove(room_id) {
+        let room = self.rooms.lock().unwrap().remove(room_id);
+        if let Some(room) = room {
             room.close(false);
+        }
+    }
+
+    fn close_all(&self, by_background: bool) {
+        let drained = std::mem::take(&mut *self.rooms.lock().unwrap());
+        for room in drained.into_values() {
+            room.close(by_background);
         }
     }
 
@@ -1222,18 +1206,12 @@ impl HostInner {
         self.foreground.store(active, Ordering::Release);
         if !active {
             self.epoch.fetch_add(1, Ordering::AcqRel);
-            let drained: Vec<_> = self.rooms.lock().unwrap().drain().map(|(_, r)| r).collect();
-            for room in drained {
-                room.close(true);
-            }
+            self.close_all(true);
         }
     }
 
     pub(crate) fn stop_all(&self) {
-        let drained: Vec<_> = self.rooms.lock().unwrap().drain().map(|(_, r)| r).collect();
-        for room in drained {
-            room.close(false);
-        }
+        self.close_all(false);
     }
 }
 

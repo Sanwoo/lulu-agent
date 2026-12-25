@@ -4,7 +4,6 @@ import type {
   VoiceHome,
   VoiceSchedule,
   VoiceTaskBridge,
-  VoiceToolSchema,
 } from "../contracts.js";
 import type { VoiceHomeReferences } from "./home.js";
 import type { VoiceExpressionHost } from "../expression.js";

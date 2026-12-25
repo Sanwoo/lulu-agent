@@ -167,7 +167,7 @@ impl Bits {
     fn se(&mut self) -> Option<i32> {
         let v = self.ue()?;
         Some(if v & 1 != 0 {
-            ((v + 1) / 2) as i32
+            v.div_ceil(2) as i32
         } else {
             -(v as i32 / 2)
         })

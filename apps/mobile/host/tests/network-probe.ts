@@ -3,6 +3,8 @@ import { installFetch } from "../../quickjs-host/adapters/fetch.js";
 import { installWebSocket } from "../../quickjs-host/adapters/websocket.js";
 import type { NativeHostPorts } from "../../quickjs-host/native-ports.js";
 
+const AUTHORIZATION = "Bearer replay-fixture";
+
 export async function openBusinessRuntime(host: NativeCompatHost, _vault?: unknown, _storedPreferences?: string, _writePreferences?: (json: string) => void, ports?: NativeHostPorts) {
   const release = installNativeCompat(host);
   installFetch(ports!.fetch);
@@ -27,7 +29,7 @@ export async function openBusinessRuntime(host: NativeCompatHost, _vault?: unkno
           });
         }
         case "websocket:options": {
-          const options = { headers: { Authorization: "Bearer replay-fixture" } };
+          const options = { headers: { Authorization: AUTHORIZATION } };
           try {
             new WebSocket("wss://localhost:1", options as unknown as string);
           } catch (error) {
@@ -39,7 +41,7 @@ export async function openBusinessRuntime(host: NativeCompatHost, _vault?: unkno
         case "open": {
           const response = await fetch("http://localhost:3000/lulu-network-probe", {
             method: "POST", body: "真实流", signal: controller.signal,
-            headers: { Authorization: "Bearer replay-fixture" },
+            headers: { Authorization: AUTHORIZATION },
           });
           reader = response.body!.getReader();
           const first = await reader.read();

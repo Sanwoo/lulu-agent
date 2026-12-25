@@ -22,6 +22,15 @@ pub(super) const MAX_NATIVE_EVENTS: usize = 256;
 pub(super) const ANDROID_DAILY_KEEPALIVE_CAP_MS: f64 = 18_000_000.0; // 5 hours
 pub(super) const ANDROID_SESSION_KEEPALIVE_CAP_MS: f64 = 3_600_000.0; // 60 minutes
 
+fn trim_owned(value: String) -> String {
+    let trimmed = value.trim();
+    if trimmed.len() == value.len() {
+        value
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 fn default_empty_json_obj() -> String {
     "{}".to_owned()
 }
@@ -56,6 +65,18 @@ pub struct ScheduleNativeEvent {
 }
 
 /// Native exact-alarm capability and Android 12+ degradation state.
+#[cfg(target_os = "android")]
+impl ScheduleExactAlarmStatus {
+    pub(super) fn unavailable(reason: String) -> Self {
+        Self {
+            mode: "unavailable".into(),
+            degraded: true,
+            can_open_settings: false,
+            reason,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduleExactAlarmStatus {
@@ -105,6 +126,22 @@ pub struct ScheduleKeepAliveState {
     /// Human-readable status or quota stop reason.
     #[serde(default)]
     pub reason: String,
+}
+
+#[cfg(any(target_os = "ios", target_os = "android"))]
+impl ScheduleKeepAliveState {
+    pub(super) fn inactive() -> Self {
+        Self {
+            active: false,
+            has_running_check: false,
+            quota_exhausted: false,
+            daily_used_ms: 0.0,
+            daily_cap_ms: ANDROID_DAILY_KEEPALIVE_CAP_MS,
+            session_used_ms: 0.0,
+            session_cap_ms: ANDROID_SESSION_KEEPALIVE_CAP_MS,
+            reason: String::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -169,7 +206,7 @@ pub(super) fn parse_and_validate_alarms(
     })?;
     let mut deduped: HashMap<String, ScheduleAlarmInput> = HashMap::with_capacity(raw.len());
     for mut item in raw {
-        let rule_id = item.rule_id.trim().to_owned();
+        let rule_id = trim_owned(item.rule_id);
         if rule_id.is_empty() {
             return Err(
                 "[stage=schedule_native.syncUpcomingAlarms code=ERR_INVALID_ALARM_ENTRY] Alarm entry requires non-empty ruleId"
@@ -181,7 +218,7 @@ pub(super) fn parse_and_validate_alarms(
                 "[stage=schedule_native.syncUpcomingAlarms code=ERR_INVALID_ALARM_ENTRY] Alarm \"{rule_id}\" has invalid triggerAtMs"
             ));
         }
-        let title = item.title.trim().to_owned();
+        let title = trim_owned(item.title);
         if title.is_empty() {
             return Err(format!(
                 "[stage=schedule_native.syncUpcomingAlarms code=ERR_INVALID_ALARM_ENTRY] Alarm \"{rule_id}\" requires non-empty title"
@@ -189,10 +226,14 @@ pub(super) fn parse_and_validate_alarms(
         }
         item.rule_id = rule_id.clone();
         item.title = title;
-        match deduped.get(&rule_id) {
-            Some(existing) if existing.trigger_at_ms <= item.trigger_at_ms => {}
-            _ => {
-                deduped.insert(rule_id, item);
+        match deduped.entry(rule_id) {
+            std::collections::hash_map::Entry::Occupied(mut entry) => {
+                if entry.get().trigger_at_ms > item.trigger_at_ms {
+                    entry.insert(item);
+                }
+            }
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(item);
             }
         }
     }
@@ -225,9 +266,10 @@ pub(super) fn parse_and_normalize_quiet_snapshot(
             ));
         }
         if let Some(days) = &mut window.days_of_week {
-            let mut seen = HashSet::new();
+            let mut seen = 0u16;
             let mut normalized_days = Vec::with_capacity(days.len());
-            for &day in days.iter() {
+            for index in 0..days.len() {
+                let day = days[index];
                 if day > 7 {
                     return Err(format!(
                         "[stage=schedule_native.syncQuietHours code=ERR_INVALID_QUIET_SNAPSHOT] Quiet window \"{}\" weekday {day} out of range 0..7",
@@ -235,7 +277,9 @@ pub(super) fn parse_and_normalize_quiet_snapshot(
                     ));
                 }
                 let normalized = if day == 7 { 0 } else { day };
-                if seen.insert(normalized) {
+                let bit = 1u16 << normalized;
+                if seen & bit == 0 {
+                    seen |= bit;
                     normalized_days.push(normalized);
                 }
             }
@@ -254,27 +298,22 @@ pub(super) fn parse_and_validate_notification(
             "[stage=schedule_native.postNotification code=ERR_INVALID_NOTIFICATION_PAYLOAD] Invalid notification payload JSON: {err}"
         )
     })?;
-    payload.rule_id = payload.rule_id.trim().to_owned();
-    payload.title = payload.title.trim().to_owned();
+    payload.rule_id = trim_owned(payload.rule_id);
+    payload.title = trim_owned(payload.title);
     if payload.title.is_empty() {
         return Err(
             "[stage=schedule_native.postNotification code=ERR_INVALID_NOTIFICATION_PAYLOAD] Notification payload requires non-empty title"
                 .into(),
         );
     }
-    let resolved_id = payload
-        .id
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned)
-        .unwrap_or_else(|| {
-            if payload.rule_id.is_empty() {
-                format!("msg.{next_seq}")
-            } else {
-                format!("{}.{next_seq}", payload.rule_id)
-            }
-        });
+    let provided_id = payload.id.take().map(trim_owned).filter(|id| !id.is_empty());
+    let resolved_id = provided_id.unwrap_or_else(|| {
+        if payload.rule_id.is_empty() {
+            format!("msg.{next_seq}")
+        } else {
+            format!("{}.{next_seq}", payload.rule_id)
+        }
+    });
     payload.id = Some(resolved_id);
     Ok(payload)
 }
@@ -294,7 +333,6 @@ struct DesktopSimState {
     keepalive_next_trigger_at_ms: Option<f64>,
     keepalive_daily_used_ms: f64,
     keepalive_session_used_ms: f64,
-    grace_handles: HashMap<String, String>,
     next_seq: u64,
     events: VecDeque<ScheduleNativeEvent>,
 }
@@ -315,7 +353,6 @@ impl DesktopSimState {
             keepalive_next_trigger_at_ms: None,
             keepalive_daily_used_ms: 0.0,
             keepalive_session_used_ms: 0.0,
-            grace_handles: HashMap::new(),
             next_seq: 1,
             events: VecDeque::with_capacity(MAX_NATIVE_EVENTS),
         }
@@ -327,7 +364,7 @@ impl DesktopSimState {
         id
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     fn push_event(&mut self, event: ScheduleNativeEvent) {
         if self.events.len() >= MAX_NATIVE_EVENTS {
             self.events.pop_front();
@@ -592,21 +629,20 @@ impl ScheduleHost {
 
     /// Begin a short iOS `UIApplication.beginBackgroundTask` grace window, returning its opaque handle.
     pub fn begin_ios_background_grace(&self, label: String) -> Result<String, String> {
-        let clean_label = if label.trim().is_empty() {
-            "lulu.schedule.grace".to_owned()
-        } else {
-            label.trim().to_owned()
-        };
         match &self.backend {
             Backend::Desktop(sim) => {
-                let mut guard = sim.lock().unwrap();
-                let id = guard.next_id();
-                let handle = format!("sim_bg_{id}");
-                guard.grace_handles.insert(handle.clone(), clean_label);
-                Ok(handle)
+                let id = sim.lock().unwrap().next_id();
+                Ok(format!("sim_bg_{id}"))
             }
             #[cfg(any(target_os = "ios", target_os = "android"))]
-            Backend::Platform => platform::begin_ios_background_grace(&clean_label),
+            Backend::Platform => {
+                let clean_label = if label.trim().is_empty() {
+                    "lulu.schedule.grace".to_owned()
+                } else {
+                    label.trim().to_owned()
+                };
+                platform::begin_ios_background_grace(&clean_label)
+            }
         }
     }
 
@@ -617,9 +653,7 @@ impl ScheduleHost {
             return;
         }
         match &self.backend {
-            Backend::Desktop(sim) => {
-                sim.lock().unwrap().grace_handles.remove(trimmed);
-            }
+            Backend::Desktop(_) => {}
             #[cfg(any(target_os = "ios", target_os = "android"))]
             Backend::Platform => platform::end_ios_background_grace(trimmed),
         }
@@ -672,29 +706,23 @@ impl ScheduleHost {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn permission_and_exact_alarm_lifecycle_on_desktop_sim() {
+    #[test]
+    fn permission_and_exact_alarm_lifecycle_on_desktop_sim() {
         let host = ScheduleHost::new("android");
         assert_eq!(host.permission_status(), "granted");
         host.sim().unwrap().lock().unwrap().permission = "undetermined".into();
         assert_eq!(host.permission_status(), "undetermined");
-        {
-            let sim = host.sim().unwrap();
-            let mut guard = sim.lock().unwrap();
-            if guard.permission == "undetermined" {
-                guard.permission = "granted".into();
-            }
-        }
+        assert_eq!(host.permission_request()().unwrap(), "granted");
         assert_eq!(host.permission_status(), "granted");
         let status = host.exact_alarm_status();
         assert_eq!(status.mode, "exact");
         assert!(!status.degraded);
         assert!(status.can_open_settings);
-        assert_eq!(host.open_exact_alarm_settings().unwrap(), true);
+        assert!(host.open_exact_alarm_settings().unwrap());
         assert_eq!(host.sim().unwrap().lock().unwrap().exact_alarm_settings_opened, 1);
 
         let ios_host = ScheduleHost::new("ios");
-        assert_eq!(ios_host.open_exact_alarm_settings().unwrap(), false);
+        assert!(!ios_host.open_exact_alarm_settings().unwrap());
         assert!(!ios_host.exact_alarm_status().can_open_settings);
     }
 

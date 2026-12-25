@@ -226,12 +226,13 @@ export class PluginHost {
     const legacyRows = this.database
       .prepare("SELECT id, enabled, configuration FROM plugin_settings")
       .all() as Array<{ id: string; enabled: number; configuration: string }>;
+    const findExisting = this.database.prepare("SELECT id FROM plugin_installations WHERE id = ?");
+    const upsertKv = this.database.prepare(
+      "INSERT INTO plugin_kv_storage (plugin_id, key, value) VALUES (?, ?, ?) ON CONFLICT(plugin_id, key) DO UPDATE SET value = excluded.value",
+    );
 
     for (const row of legacyRows) {
-      const existing = this.database
-        .prepare("SELECT id FROM plugin_installations WHERE id = ?")
-        .get(row.id);
-      if (existing) continue;
+      if (findExisting.get(row.id)) continue;
 
       const manifest = this.topology.manifestsById.get(row.id);
       const version = manifest?.version ?? "1.0.0";
@@ -243,9 +244,6 @@ export class PluginHost {
       } catch {
         parsed = {};
       }
-      const upsertKv = this.database.prepare(
-        "INSERT INTO plugin_kv_storage (plugin_id, key, value) VALUES (?, ?, ?) ON CONFLICT(plugin_id, key) DO UPDATE SET value = excluded.value",
-      );
       for (const [k, v] of Object.entries(parsed)) {
         upsertKv.run(row.id, k, JSON.stringify(v));
       }
@@ -431,6 +429,7 @@ export class PluginHost {
 
   private buildSnapshot(entry: ManagedPluginEntry): PluginSnapshot<any> {
     const manifest = entry.definition.manifest;
+    const stagePresentation = this.stage.presentationForPlugin(manifest.id);
     return structuredClone({
       id: manifest.id,
       manifest,
@@ -446,9 +445,7 @@ export class PluginHost {
       ...(entry.auth ? { auth: entry.auth } : {}),
       ...(entry.lastExecution ? { lastExecution: entry.lastExecution } : {}),
       ...(entry.lastError ? { lastError: entry.lastError } : {}),
-      ...(this.stage.presentationForPlugin(manifest.id)
-        ? { stagePresentation: this.stage.presentationForPlugin(manifest.id) }
-        : {}),
+      ...(stagePresentation ? { stagePresentation } : {}),
     });
   }
 
@@ -780,6 +777,14 @@ export class PluginHost {
     }
   }
 
+  private async activatePendingIfNeeded(entry: ManagedPluginEntry): Promise<void> {
+    if (entry.lifecycle !== "registered" && entry.lifecycle !== "starting") return;
+    await this.enqueue(entry, () => this.activateInternal(entry));
+    if ((entry.lifecycle as PluginLifecycleState) === "active") {
+      await this.reconcileWaitingPlugins();
+    }
+  }
+
   private async reconcileWaitingPlugins(): Promise<void> {
     if (this.closing) return;
     // 反复扫描直到本轮没有任何插件转为 active：启动一个 provider 可能解锁多层 dependents。
@@ -912,12 +917,7 @@ export class PluginHost {
     const targetId = id ?? this.stage.activeResumable()?.pluginId;
     if (targetId) {
       const entry = this.entries.get(targetId);
-      if (entry && entry.enabled && (entry.lifecycle === "registered" || entry.lifecycle === "starting")) {
-        await this.enqueue(entry, () => this.activateInternal(entry));
-        if ((entry.lifecycle as PluginLifecycleState) === "active") {
-          await this.reconcileWaitingPlugins();
-        }
-      }
+      if (entry && entry.enabled) await this.activatePendingIfNeeded(entry);
     }
     try {
       await this.stage.resumeSession(targetId);
@@ -951,10 +951,7 @@ export class PluginHost {
       });
     }
     if (entry.lifecycle === "registered" || entry.lifecycle === "starting") {
-      await this.enqueue(entry, () => this.activateInternal(entry));
-      if ((entry.lifecycle as PluginLifecycleState) === "active") {
-        await this.reconcileWaitingPlugins();
-      }
+      await this.activatePendingIfNeeded(entry);
     }
     const runtime = this.get(id);
     if (!runtime.handleCommand) {

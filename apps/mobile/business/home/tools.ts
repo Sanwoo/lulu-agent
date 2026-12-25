@@ -48,6 +48,11 @@ type HomeControlArgs = {
  */
 export function createHomeTools(host: HomeToolsHost): AgentTool<any>[] {
   const result = piSuccess;
+  const assertLoginReady = () => {
+    if (host.isLoginPending?.()) {
+      throw new Error(formatMessage("runtimeFinishOrCancelXiaomiSigninFirst"));
+    }
+  };
   const failure = (error: unknown, fallbackStage: string) => {
     // 任务停止是控制流，不转成普通工具失败；控制与抓拍各有自己的取消码。
     if (
@@ -81,9 +86,7 @@ export function createHomeTools(host: HomeToolsHost): AgentTool<any>[] {
       parameters: listHomeParameters,
       execute: async (_, args) => {
         try {
-          if (host.isLoginPending?.()) {
-            throw new Error(formatMessage("runtimeFinishOrCancelXiaomiSigninFirst"));
-          }
+          assertLoginReady();
           return result(await host.home.listCapabilities(args.query, args.offset));
         } catch (error) {
           return failure(error, "tool.list_home_devices");
@@ -98,9 +101,7 @@ export function createHomeTools(host: HomeToolsHost): AgentTool<any>[] {
       parameters: controlHomeParameters,
       execute: async (callId, args: HomeControlArgs, signal) => {
         try {
-          if (host.isLoginPending?.()) {
-            throw new Error(formatMessage("runtimeFinishOrCancelXiaomiSigninFirst"));
-          }
+          assertLoginReady();
           const taskId = host.getActiveTaskId();
           if (signal?.aborted || !taskId) {
             throw new Error(formatMessage("runtimeTaskStopped"));
@@ -186,9 +187,7 @@ export function createHomeTools(host: HomeToolsHost): AgentTool<any>[] {
       parameters: captureHomeCameraParameters,
       execute: async (_, args: { connectionId: string; deviceId: string }, signal) => {
         try {
-          if (host.isLoginPending?.()) {
-            throw new Error(formatMessage("runtimeFinishOrCancelXiaomiSigninFirst"));
-          }
+          assertLoginReady();
           const frame = await host.home.captureCamera(args.deviceId, args.connectionId, signal);
           const metadata = {
             deviceId: args.deviceId,

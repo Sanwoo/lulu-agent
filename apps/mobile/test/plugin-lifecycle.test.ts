@@ -4,12 +4,11 @@ import { describe, it } from "node:test";
 import type { UserActionRef } from "@lulu/contracts";
 import { RobotFaceController } from "@lulu/runtime/face";
 import { createBuiltinPluginDefinitions } from "../business/plugins/builtin/index.js";
-import type { PluginController } from "../business/plugins/core/controller.js";
+import { PluginController } from "../business/plugins/core/controller.js";
 import type { ClientEvent } from "../shared/protocol/index.js";
 import type {
   PluginContext,
   PluginDefinition,
-  PluginManifest,
   PluginServiceId,
   PluginStageSlot,
 } from "../business/plugins/core/contracts.js";
@@ -226,7 +225,6 @@ describe("RN plugin lifecycle contract", () => {
   });
 
   it("passes RN adapter controls through the production PluginController UI action guard", async () => {
-    const { PluginController } = await import("../business/plugins/core/controller.js");
     const db = new DatabaseSync(":memory:");
     const actions: UserActionRef[] = [];
     const controller = new PluginController(
@@ -252,7 +250,6 @@ describe("RN plugin lifecycle contract", () => {
   });
 
   it("reports a current stage-slot crash through the RN adapter and exits the live stage", async () => {
-    const { PluginController } = await import("../business/plugins/core/controller.js");
     const db = new DatabaseSync(":memory:");
     const controller = new PluginController(
       createBuiltinPluginDefinitions(),

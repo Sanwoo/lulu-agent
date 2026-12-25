@@ -25,7 +25,6 @@ test("MobileRuntime bundle: GitHub PAT guards, adoptConversationSession persiste
 
   // Mock fetch for https://mock-llm.local/v1 and https://api.github.com
   const originalFetch = globalThis.fetch;
-  let releaseScheduleToolGate: (() => void) | undefined;
   let scheduleToolStartedCount = 0;
   let lastFgToolNames: string[] = [];
 
@@ -210,7 +209,6 @@ test("MobileRuntime bundle: GitHub PAT guards, adoptConversationSession persiste
       if (currentUserText.includes("HOLD_SCHED_RUN")) {
         scheduleToolStartedCount++;
         await new Promise<void>((resolve) => {
-          releaseScheduleToolGate = resolve;
           init?.signal?.addEventListener("abort", () => resolve(), { once: true });
         });
         if (init?.signal?.aborted) {
@@ -544,7 +542,6 @@ test("MobileRuntime bundle: GitHub PAT guards, adoptConversationSession persiste
     assert.equal(notifyFailEv.notificationError?.code, "ERR_OS_NOTIFY_DENIED");
     assert.match(notifyFailEv.notificationError?.reason ?? "", /OS permission denied/);
     assert.ok(!notifyFailEv.notificationError?.reason.includes("github_pat_MOBILE_NOTIFY_SECRET_99"));
-    void releaseScheduleToolGate;
   } finally {
     await runtime2.close();
   }

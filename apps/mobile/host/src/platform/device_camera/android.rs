@@ -1,11 +1,11 @@
 //! Android Camera2 JNI bindings for `DeviceCameraHost`.
 use super::{
     CroppedPortraitBytes, DetectedCameraNativeFace, EncodedFrame, FacesOnlyFrame,
-    NativeSessionStatus, format_backend_error,
+    NativeSessionStatus, facing_code, format_backend_error,
 };
 use jni::{
     JNIEnv, JavaVM,
-    objects::{GlobalRef, JByteArray, JClass, JFloatArray, JLongArray, JString, JValue},
+    objects::{GlobalRef, JByteArray, JClass, JFloatArray, JLongArray, JObject, JString, JValue},
     sys::jboolean,
 };
 use std::{
@@ -87,39 +87,31 @@ fn is_permission_pending() -> bool {
 }
 
 pub fn query_hfov(facing: &str) -> f64 {
-    let facing_code = if facing == "back" { 1 } else { 0 };
     java("native.android.hfov", |env, class| {
-        env.call_static_method(class, "queryHfovDeg", "(I)F", &[JValue::Int(facing_code)])?
+        env.call_static_method(class, "queryHfovDeg", "(I)F", &[JValue::Int(facing_code(facing))])?
             .f()
     })
     .map(|v| if v.is_finite() && v > 0.0 { v as f64 } else { 0.0 })
     .unwrap_or(0.0)
 }
 
-pub fn permission() -> String {
-    java("native.android.permission", |env, class| {
-        let obj = env
-            .call_static_method(class, "permission", "()Ljava/lang/String;", &[])?
-            .l()?;
+fn java_string(stage: &str, method: &str) -> Result<String, String> {
+    java(stage, |env, class| {
+        let obj = env.call_static_method(class, method, "()Ljava/lang/String;", &[])?.l()?;
         if obj.is_null() {
             return Ok("unavailable".into());
         }
         Ok(env.get_string(&JString::from(obj))?.into())
     })
-    .unwrap_or_else(|_| "unavailable".into())
+}
+
+pub fn permission() -> String {
+    java_string("native.android.permission", "permission").unwrap_or_else(|_| "unavailable".into())
 }
 
 pub fn request_permission_blocking() -> String {
-    let initial = java("native.android.requestPermission", |env, class| {
-        let obj = env
-            .call_static_method(class, "requestPermission", "()Ljava/lang/String;", &[])?
-            .l()?;
-        if obj.is_null() {
-            return Ok("unavailable".into());
-        }
-        Ok(env.get_string(&JString::from(obj))?.into())
-    })
-    .unwrap_or_else(|_| "unavailable".into());
+    let initial = java_string("native.android.requestPermission", "requestPermission")
+        .unwrap_or_else(|_| "unavailable".into());
 
     if initial != "undetermined" {
         return initial;
@@ -135,13 +127,42 @@ pub fn request_permission_blocking() -> String {
     permission()
 }
 
+fn read_faces(
+    env: &mut JNIEnv<'_>,
+    faces_obj: JObject<'_>,
+) -> jni::errors::Result<Vec<DetectedCameraNativeFace>> {
+    if faces_obj.is_null() {
+        return Ok(Vec::new());
+    }
+    let float_arr = JFloatArray::from(faces_obj);
+    let len = env.get_array_length(&float_arr)?.max(0) as usize;
+    let mut raw = [0.0f32; 48];
+    let count = len.min(raw.len());
+    if count > 0 {
+        env.get_float_array_region(float_arr, 0, &mut raw[..count])?;
+    }
+    Ok(raw[..count]
+        .chunks_exact(6)
+        .map(|chunk| {
+            DetectedCameraNativeFace::normalized(
+                chunk[0].max(0.0) as u32,
+                chunk[1] as f64,
+                chunk[2] as f64,
+                chunk[3] as f64,
+                chunk[4] as f64,
+                chunk[5] as f64,
+            )
+        })
+        .collect())
+}
+
 pub struct PlatformSession {
     object: GlobalRef,
 }
 
 impl PlatformSession {
     pub fn open(id: &str, facing: &str, max_dimension: i32, max_fps: i32) -> Result<Self, String> {
-        let facing_code = if facing == "back" { 1 } else { 0 };
+        let facing_code = facing_code(facing);
         let object = java("native.android.open", |env, class| {
             let j_id = env.new_string(id)?;
             let obj = env
@@ -221,26 +242,7 @@ impl PlatformSession {
             }
             let bytes = env.get_field(&snap, "data", "[B")?.l()?;
             let faces_obj = env.get_field(&snap, "faces", "[F")?.l()?;
-            let faces = if faces_obj.is_null() {
-                Vec::new()
-            } else {
-                let float_arr = JFloatArray::from(faces_obj);
-                let len = env.get_array_length(&float_arr)?.max(0) as usize;
-                let mut raw = vec![0.0f32; len.min(48)];
-                if !raw.is_empty() {
-                    env.get_float_array_region(float_arr, 0, &mut raw)?;
-                }
-                raw.chunks_exact(6)
-                    .map(|chunk| DetectedCameraNativeFace {
-                        track_id: chunk[0].max(0.0) as u32,
-                        offset_x: (chunk[1] as f64).clamp(-1.0, 1.0),
-                        offset_y: (chunk[2] as f64).clamp(-1.0, 1.0),
-                        width: (chunk[3] as f64).clamp(0.0, 1.0),
-                        height: (chunk[4] as f64).clamp(0.0, 1.0),
-                        confidence: (chunk[5] as f64).clamp(0.0, 1.0),
-                    })
-                    .collect()
-            };
+            let faces = read_faces(env, faces_obj)?;
             Ok(Some(EncodedFrame {
                 jpeg: env.convert_byte_array(JByteArray::from(bytes))?,
                 width: env.get_field(&snap, "width", "I")?.i()?.max(0) as u32,
@@ -275,26 +277,7 @@ impl PlatformSession {
                 return Ok(None);
             }
             let faces_obj = env.get_field(&snap, "faces", "[F")?.l()?;
-            let faces = if faces_obj.is_null() {
-                Vec::new()
-            } else {
-                let float_arr = JFloatArray::from(faces_obj);
-                let len = env.get_array_length(&float_arr)?.max(0) as usize;
-                let mut raw = vec![0.0f32; len.min(48)];
-                if !raw.is_empty() {
-                    env.get_float_array_region(float_arr, 0, &mut raw)?;
-                }
-                raw.chunks_exact(6)
-                    .map(|chunk| DetectedCameraNativeFace {
-                        track_id: chunk[0].max(0.0) as u32,
-                        offset_x: (chunk[1] as f64).clamp(-1.0, 1.0),
-                        offset_y: (chunk[2] as f64).clamp(-1.0, 1.0),
-                        width: (chunk[3] as f64).clamp(0.0, 1.0),
-                        height: (chunk[4] as f64).clamp(0.0, 1.0),
-                        confidence: (chunk[5] as f64).clamp(0.0, 1.0),
-                    })
-                    .collect()
-            };
+            let faces = read_faces(env, faces_obj)?;
             let hfov = env.get_field(&snap, "hfovDeg", "F")?.f()? as f64;
             Ok(Some(FacesOnlyFrame {
                 width: env.get_field(&snap, "width", "I")?.i()?.max(0) as u32,

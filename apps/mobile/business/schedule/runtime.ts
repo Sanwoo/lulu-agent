@@ -136,6 +136,10 @@ export class ScheduleRuntime {
     return this.closed || this.options.isClosed();
   }
 
+  private assertOpen(): void {
+    if (this.isClosed()) throw new Error(formatMessage("runtimeRuntimeClosed"));
+  }
+
   private assertOpenOrUiAction(action?: UserActionRef): void {
     if (action) this.options.assertUiAction(action);
     else if (this.isClosed()) throw new Error(formatMessage("runtimeRuntimeClosed"));
@@ -259,12 +263,12 @@ export class ScheduleRuntime {
   }
 
   snapshot(): Promise<ScheduleSnapshot> {
-    if (this.isClosed()) throw new Error(formatMessage("runtimeRuntimeClosed"));
+    this.assertOpen();
     return this.engine.snapshot();
   }
 
   snapshotSync(): Omit<ScheduleSnapshot, "permissionStatus"> {
-    if (this.isClosed()) throw new Error(formatMessage("runtimeRuntimeClosed"));
+    this.assertOpen();
     return this.engine.snapshotSync();
   }
 
@@ -292,12 +296,12 @@ export class ScheduleRuntime {
     state?: ScheduleRuleState;
     origin?: ScheduleOrigin;
   }): ScheduleRule[] {
-    if (this.isClosed()) throw new Error(formatMessage("runtimeRuntimeClosed"));
+    this.assertOpen();
     return this.engine.listRules(filter);
   }
 
   listRuns(ruleId?: string, limit?: number): ScheduleRunRecord[] {
-    if (this.isClosed()) throw new Error(formatMessage("runtimeRuntimeClosed"));
+    this.assertOpen();
     return this.engine.listRuns(ruleId, limit);
   }
 
@@ -484,6 +488,10 @@ export class ScheduleRuntime {
       foregroundActive: this.foregroundActive,
       ...(event.kind === "run_settled" ? { notificationPosted: false } : {}),
     };
+    this.publishActivity(notification);
+  }
+
+  private publishActivity(notification: ScheduleActivityNotification): void {
     for (const listener of this.activityListeners) {
       try {
         listener(notification);
@@ -580,13 +588,7 @@ export class ScheduleRuntime {
         notificationPosted,
         ...(notificationError ? { notificationError } : {}),
       };
-      for (const listener of this.activityListeners) {
-        try {
-          listener(notification);
-        } catch {
-          // Isolate subscriber callback errors from schedule delivery.
-        }
-      }
+      this.publishActivity(notification);
     }
   }
 }

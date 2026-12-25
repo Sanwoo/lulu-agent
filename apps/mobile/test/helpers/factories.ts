@@ -34,6 +34,9 @@ export function createMemoryVault(initial: Record<string, string> = {}) {
   };
 }
 
+export const createVoiceVault = (initial?: unknown) =>
+  createMemoryVault(initial === undefined ? {} : { voice: JSON.stringify(initial) });
+
 export function makeUiAction(
   uiSessionId: string,
   kind: UserActionRef["kind"] = "tap",

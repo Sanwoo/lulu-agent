@@ -3,7 +3,6 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { UndercoverLanCompanion, renderCompanionMobileHtml } from "../../business/plugins/builtin/undercover/lan-companion.js";
 import { undercoverDefinition } from "../../business/plugins/builtin/undercover/plugin.js";
-import { DEFAULT_UNDERCOVER_RULES } from "../../business/plugins/builtin/undercover/setup.js";
 import {
   UNDERCOVER_PLUGIN_ID,
   type UndercoverCommand,
@@ -23,6 +22,8 @@ import {
   makeEngine,
   makeLanRequest,
   parseJson,
+  readUndercoverState,
+  sendUndercoverCommand,
 } from "../helpers/undercover.js";
 
 test("LAN companion authenticates seats, isolates private words, and accepts ready/vote/re-vote via HTTP", async () => {
@@ -162,19 +163,9 @@ test("plugin opens a LAN room for the whole lobby and closes it when switching b
   );
   try {
     await host.startPlugin(UNDERCOVER_PLUGIN_ID);
-    const readState = () => host.snapshot(UNDERCOVER_PLUGIN_ID).state as unknown as UndercoverPublicState;
-    const send = (command: UndercoverCommand & { stageInputId?: string }) => {
-      const id = command.stageInputId ?? readState().stageInputId ?? undefined;
-      const payload = id ? { ...command, stageInputId: id } : command;
-      return host.sendCommand<UndercoverCommand & { stageInputId?: string }, UndercoverPublicState>(
-        UNDERCOVER_PLUGIN_ID,
-        payload,
-      );
-    };
-
-    await send({ type: "update_rules", patch: { surfaceMode: "lan_companion", playerCount: 6, undercoverCount: 1, blankCount: 0 } });
-    await send({ type: "open_lobby" });
-    const lan: UndercoverLanStatus = readState().lan;
+    await sendUndercoverCommand(host, { type: "update_rules", patch: { surfaceMode: "lan_companion", playerCount: 6, undercoverCount: 1, blankCount: 0 } });
+    await sendUndercoverCommand(host, { type: "open_lobby" });
+    const lan: UndercoverLanStatus = readUndercoverState(host).lan;
     assert.equal(lan.active, true);
     assert.equal(lan.port, 43120);
     assert.equal(lan.baseUrl, "http://192.168.31.88:43120");
@@ -184,34 +175,34 @@ test("plugin opens a LAN room for the whole lobby and closes it when switching b
     const claim = await nativeLan.simulateHttp(roomId, { method: "POST", path: "/api/claim", body: { seat: 1, nickname: "阿伟" } });
     assert.equal(claim.status, 200);
     const token = claim.json.seatToken;
-    assert.equal(readState().seats[0]?.nickname, "阿伟");
-    assert.deepEqual(readState().lan.claimedSeats, [1]);
+    assert.equal(readUndercoverState(host).seats[0]?.nickname, "阿伟");
+    assert.deepEqual(readUndercoverState(host).lan.claimedSeats, [1]);
 
     const state = await nativeLan.simulateHttp(roomId, { method: "POST", path: "/api/state", body: { seat: 1, token } });
     assert.equal(state.status, 200);
     assert.equal(state.json.view.nickname, "阿伟");
 
     // 真实扫码局里主持人可用「结束发词」兜底未扫码的座位，避免卡死在 dealing。
-    await send({ type: "start_match" });
-    assert.equal(readState().phase, "dealing");
-    assert.equal(readState().lastHostSpeech, "请依次查看自己的词。", "the latest host announcement must reach the stage capsule");
-    const dealInput = readState().stageInputId;
+    await sendUndercoverCommand(host, { type: "start_match" });
+    assert.equal(readUndercoverState(host).phase, "dealing");
+    assert.equal(readUndercoverState(host).lastHostSpeech, "请依次查看自己的词。", "the latest host announcement must reach the stage capsule");
+    const dealInput = readUndercoverState(host).stageInputId;
     assert.ok(dealInput);
-    await send({ type: "finish_dealing", stageInputId: dealInput });
-    assert.equal(readState().phase, "round_intro");
-    assert.ok(readState().seats.every(seat => seat.dealtConfirmed));
+    await sendUndercoverCommand(host, { type: "finish_dealing", stageInputId: dealInput });
+    assert.equal(readUndercoverState(host).phase, "round_intro");
+    assert.ok(readUndercoverState(host).seats.every(seat => seat.dealtConfirmed));
 
-    await send({ type: "exit_to_idle" });
-    assert.equal(readState().lan.active, false, "leaving the match must close the LAN room");
+    await sendUndercoverCommand(host, { type: "exit_to_idle" });
+    assert.equal(readUndercoverState(host).lan.active, false, "leaving the match must close the LAN room");
     assert.equal(nativeLan.rooms.size, 0);
 
     // 回到大厅后仍在扫码模式，重新开房；大厅内切回本机模式必须立即关闭房间。
-    await send({ type: "open_lobby" });
-    assert.equal(readState().lan.active, true);
+    await sendUndercoverCommand(host, { type: "open_lobby" });
+    assert.equal(readUndercoverState(host).lan.active, true);
     assert.equal(nativeLan.rooms.size, 1);
-    await send({ type: "update_rules", patch: { surfaceMode: "on_device" } });
-    assert.equal(readState().rules.surfaceMode, "on_device");
-    assert.equal(readState().lan.active, false);
+    await sendUndercoverCommand(host, { type: "update_rules", patch: { surfaceMode: "on_device" } });
+    assert.equal(readUndercoverState(host).rules.surfaceMode, "on_device");
+    assert.equal(readUndercoverState(host).lan.active, false);
     assert.equal(nativeLan.rooms.size, 0);
   } finally {
     lanBroker.close();

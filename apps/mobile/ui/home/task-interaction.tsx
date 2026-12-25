@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
 import type { Labels } from "../../shared/i18n/catalog";
@@ -48,7 +48,7 @@ export function TaskInteraction({ client, task, stop, attribution, queueCount, i
   const foreground = token("stage-fg");
   const muted = token("stage-muted");
   const border = token("stage-pill-border");
-  const t = createTranslator(translate);
+  const t = useMemo(() => createTranslator(translate), [translate]);
   const canAnswer = questions.length > 0 && questions.every(question =>
     Boolean(selected[question.id]?.length) || Boolean(answers[question.id]?.trim()));
 

@@ -1,5 +1,5 @@
 import { Canvas, Path } from "@shopify/react-native-skia";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   findNodeHandle, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
@@ -76,7 +76,7 @@ export function HomeConversation({ client, task, voice, wakeGuideDismissed, sche
     voice, wakeGuideDismissed, compose, hideDock, error, taskResponse, translate,
   });
   const failureView = failure ?? (!voiceReply && task.failure ? presentFailure(task.failure, translate) : undefined);
-  const t = createTranslator(translate);
+  const t = useMemo(() => createTranslator(translate), [translate]);
   const response = error || voiceReply || taskResponse;
   const runningRequest = task.pending ? task.requestId : undefined;
   const runningTask = task.pending ? task.taskId : undefined;

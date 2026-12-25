@@ -99,7 +99,7 @@ export class PersonalFacts {
     if (matches.length >= limit) return matches;
     // 不足上限时用最近事实补齐，避免同一句提问只能看到一两条相关记忆。
     const seen = new Set(matches.map((fact) => fact.key));
-    for (const fact of this.list(Math.max(limit * 2, limit))) {
+    for (const fact of this.list(limit * 2)) {
       if (seen.has(fact.key)) continue;
       matches.push(fact);
       if (matches.length >= limit) break;
@@ -122,6 +122,8 @@ export function createPersonalFactTools(facts: PersonalFacts): AgentTool<any>[] 
     content: [{ type: "text" as const, text: JSON.stringify(value) }],
     details: { value },
   });
+  const notFound = (key: string) =>
+    Object.assign(new Error(`fact_not_found: ${key}`), { code: "fact_not_found" });
   return [
     {
       name: "remember_fact",
@@ -139,11 +141,7 @@ export function createPersonalFactTools(facts: PersonalFacts): AgentTool<any>[] 
         "Replace one existing personal fact after the user corrects it. Requires the exact key shown in the remembered facts section. Do not guess a key; if it is missing, use remember_fact instead.",
       parameters: obj({ key: str(), value: str() }),
       execute: async (_callId, args: { key: string; value: string }) => {
-        if (!facts.get(args.key)) {
-          throw Object.assign(new Error(`fact_not_found: ${args.key}`), {
-            code: "fact_not_found",
-          });
-        }
+        if (!facts.get(args.key)) throw notFound(args.key);
         return result({ ok: true, fact: facts.remember(args.key, args.value) });
       },
     },
@@ -154,11 +152,7 @@ export function createPersonalFactTools(facts: PersonalFacts): AgentTool<any>[] 
         "Delete one personal fact when the user asks to forget it. Requires the exact key shown in the remembered facts section.",
       parameters: obj({ key: str() }),
       execute: async (_callId, args: { key: string }) => {
-        if (!facts.forget(args.key)) {
-          throw Object.assign(new Error(`fact_not_found: ${args.key}`), {
-            code: "fact_not_found",
-          });
-        }
+        if (!facts.forget(args.key)) throw notFound(args.key);
         return result({ ok: true, key: args.key });
       },
     },

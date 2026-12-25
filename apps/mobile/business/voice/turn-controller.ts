@@ -3,6 +3,7 @@ import type {
   NormalizedRealtimeEvent,
   RealtimeTurnSemantics,
 } from "./protocol.js";
+import { addBoundedSet } from "../../shared/bounded-set.js";
 
 export type VoiceTurnActivity =
   | "waiting_user"
@@ -456,7 +457,7 @@ export class VoiceTurnController {
         effects.push({ kind: "resume-waiting" });
       }
     } else if (event.kind === "response_done") {
-      return this.handleResponseDone(event, responseId, context, effects);
+      return this.handleResponseDone(responseId, context, effects);
     } else if (event.kind === "tool_calls") {
       if (responseId) {
         if (this.toolCallResponseIds.size >= 128) {
@@ -540,7 +541,6 @@ export class VoiceTurnController {
   }
 
   private handleResponseDone(
-    event: Extract<NormalizedRealtimeEvent, { kind: "response_done" }>,
     responseId: string,
     context: VoiceTurnContext,
     effects: VoiceTurnEffect[],
@@ -712,11 +712,7 @@ export class VoiceTurnController {
     this.markResponseCancelled(responseId);
     effects.push({ kind: "clear-cancel-deadline" });
     if (this.cancelEventId) {
-      this.settledCancelEventIds.add(this.cancelEventId);
-      if (this.settledCancelEventIds.size > 128) {
-        const oldest = this.settledCancelEventIds.values().next().value;
-        if (oldest !== undefined) this.settledCancelEventIds.delete(oldest);
-      }
+      addBoundedSet(this.settledCancelEventIds, this.cancelEventId);
     }
     this.cancelEventId = "";
     this.cancelTargetResponseId = "";
@@ -736,12 +732,8 @@ export class VoiceTurnController {
 
   private markResponseCancelled(responseId: string): void {
     if (!responseId) return;
-    this.cancelledResponses.add(responseId);
     this.toolCallResponseIds.delete(responseId);
-    const oldest = this.cancelledResponses.values().next().value;
-    if (this.cancelledResponses.size > 128 && oldest !== undefined) {
-      this.cancelledResponses.delete(oldest);
-    }
+    addBoundedSet(this.cancelledResponses, responseId);
   }
 
   private cancellationAppliesTo(responseId: string): boolean {

@@ -3,8 +3,9 @@ import { RealtimeAgent, RealtimeSession, tool } from "@openai/agents-realtime";
 import { NativeRealtimeTransport } from "../../business/voice/sdk-transport.js";
 import type { RealtimeProtocolAdapter } from "../../business/voice/protocol.js";
 import { createLangfuseTracer, type TraceObservation } from "@lulu/runtime/telemetry";
+import { flush } from "./async.js";
 
-export const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+export { flush };
 export async function fixture(
   t: TestContext,
   protocol: RealtimeProtocolAdapter,

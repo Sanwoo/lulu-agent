@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { ScheduleEngine, ScheduleError } from "@lulu/runtime/schedule";
+import { ScheduleEngine } from "@lulu/runtime/schedule";
 import { SqliteRuntimeStore } from "@lulu/runtime/storage";
 import { createScheduleTools } from "../../business/schedule/tools.js";
 
@@ -78,7 +78,6 @@ test("Pi schedule tools auto-bind session/task and enforce check_only restrictio
     );
     assert.equal((deniedCreate as any).isError, true);
     assert.equal((deniedCreate.details as any).failure.code, "ERR_SCHEDULE_CHECK_ONLY_TOOL_DENIED");
-    assert.ok(ScheduleError);
   } finally {
     await engine.close();
     store.close();

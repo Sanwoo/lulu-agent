@@ -47,9 +47,9 @@ pub fn configure() {
         };
         let output = PathBuf::from(env::var("OUT_DIR").unwrap());
         let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
-        let arch = if arch == "aarch64" { "arm64" } else { &arch };
+        let thin_arch = if arch == "aarch64" { "arm64" } else { &arch };
         let status = std::process::Command::new("xcrun")
-            .args(["lipo", "-thin", arch])
+            .args(["lipo", "-thin", thin_arch])
             .arg(resources.join(format!("lib/darwin/lib{runtime}.a")))
             .arg("-output")
             .arg(output.join(format!("lib{runtime}.a")))
@@ -59,7 +59,6 @@ pub fn configure() {
         println!("cargo:rustc-link-search=native={}", output.display());
         println!("cargo:rustc-link-lib=static={runtime}");
         let base = cache.join("ios/build-ios-no-tts");
-        let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
         let derived = cache.join("ios/derived").join(format!(
             "{}-sim",
             if arch == "x86_64" { "x86_64" } else { "arm64" }

@@ -205,6 +205,10 @@ export class CodexPlugin implements PluginRuntime<CodexPluginCommand, CodexPlugi
     this.ctx.markFailed(this.stopFailure);
   }
 
+  private clearCloudEnvironments(): void {
+    this.ctx.setState((prev) => ({ ...prev, cloudEnvironments: undefined }));
+  }
+
   private assertCleanup(): void {
     if (this.stopFailure) {
       throw createBareStageError({
@@ -484,7 +488,7 @@ export class CodexPlugin implements PluginRuntime<CodexPluginCommand, CodexPlugi
     // CLI 未安装时 `login status` 只会返回 127；账号状态按未登录处理，由安装流程后再刷新。
     if (this.ctx.getState().installState === "absent") {
       this.ctx.setAuth({ state: "signed_out" });
-      this.ctx.setState((prev) => ({ ...prev, cloudEnvironments: undefined }));
+      this.clearCloudEnvironments();
       this.ctx.setLastError(undefined);
       return;
     }
@@ -496,7 +500,7 @@ export class CodexPlugin implements PluginRuntime<CodexPluginCommand, CodexPlugi
       this.ctx.setLastError(undefined);
     } else if (receipt.state === "exited" && receipt.exitCode === 1 && /Not logged in/i.test(receipt.stderr + receipt.stdout)) {
       this.ctx.setAuth({ state: "signed_out" });
-      this.ctx.setState((prev) => ({ ...prev, cloudEnvironments: undefined }));
+      this.clearCloudEnvironments();
       this.ctx.setLastError(undefined);
     } else {
       this.ctx.setAuth({ state: "unavailable" });
@@ -518,7 +522,7 @@ export class CodexPlugin implements PluginRuntime<CodexPluginCommand, CodexPlugi
     if (!this.ctx.enabled() || this.closed) throw new Error("Codex plugin is disabled");
     // 登录同样需要可执行文件；未安装时先完成安装，再进入 OAuth 设备码流程。
     this.ctx.setAuth({ state: "authorizing", sessionId: id });
-    this.ctx.setState((prev) => ({ ...prev, cloudEnvironments: undefined }));
+    this.clearCloudEnvironments();
     this.ctx.setLastError(undefined);
 
     let output = "";
@@ -576,7 +580,7 @@ export class CodexPlugin implements PluginRuntime<CodexPluginCommand, CodexPlugi
 
   private async logout(): Promise<void> {
     this.changingAccount = true;
-    this.ctx.setState((prev) => ({ ...prev, cloudEnvironments: undefined }));
+    this.clearCloudEnvironments();
     try {
       await this.endLogin();
       await this.runner.stop();

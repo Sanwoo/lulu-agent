@@ -22,6 +22,8 @@ const dictionaries: Record<AppLocale, Record<string, string>> = {
   "zh-CN": { ...zh, ...runtimeZh, ...extraZh, ...pluginsZh },
 };
 
+const PLACEHOLDER = /{{\s*([^} ]+)\s*}}/g;
+
 /** 把 `@lulu:key|{params}` 或裸键解析成当前语言的文案；未知键保留原文。 */
 export function createUiTranslator(locale: AppLocale): (text: string) => string {
   const dictionary = dictionaries[locale];
@@ -32,6 +34,6 @@ export function createUiTranslator(locale: AppLocale): (text: string) => string 
     const { id, parameters } = prefixed ? parseMessage(text) : { id: text, parameters: undefined };
     const message = dictionary[id];
     if (!message || !parameters) return message ?? text;
-    return message.replace(/{{\s*([^} ]+)\s*}}/g, (marker, key: string) => String(parameters[key] ?? marker));
+    return message.replace(PLACEHOLDER, (marker, key: string) => String(parameters[key] ?? marker));
   };
 }

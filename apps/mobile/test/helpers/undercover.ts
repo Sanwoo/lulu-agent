@@ -4,7 +4,8 @@ import {
   UndercoverRuleError,
 } from "../../business/plugins/builtin/undercover/engine.js";
 import { DEFAULT_UNDERCOVER_RULES } from "../../business/plugins/builtin/undercover/setup.js";
-import type { UndercoverRulesConfig } from "../../shared/plugin-public/undercover.js";
+import { UNDERCOVER_PLUGIN_ID, type UndercoverCommand, type UndercoverPublicState, type UndercoverRulesConfig } from "../../shared/plugin-public/undercover.js";
+import type { PluginHost } from "../../business/plugins/core/host.js";
 import type {
   LanHttpRequest,
   LanHttpResponse,
@@ -84,11 +85,11 @@ export class FakeNativeLanRoomPort implements NativeLanRoomPort {
     }
   >();
 
-  async openRoom(roomId: string): Promise<NativeLanRoomInfo> {
+  async openRoom(roomId: string, preferredPort?: number): Promise<NativeLanRoomInfo> {
     if (!this.foreground) {
       throw new Error("[stage=lan.open code=ERR_LAN_ROOM_BACKGROUNDED] Backgrounded");
     }
-    const port = this.nextPort++;
+    const port = preferredPort && preferredPort > 0 ? preferredPort : this.nextPort++;
     const lanIpv4 = "192.168.31.88";
     const baseUrl = `http://${lanIpv4}:${port}`;
     this.rooms.set(roomId, {
@@ -179,6 +180,19 @@ export class FakeNativeLanRoomPort implements NativeLanRoomPort {
       json: res.contentType.includes("application/json") ? JSON.parse(res.body) : null,
     };
   }
+}
+
+export function readUndercoverState(host: PluginHost): UndercoverPublicState {
+  return host.snapshot(UNDERCOVER_PLUGIN_ID).state as unknown as UndercoverPublicState;
+}
+
+export function sendUndercoverCommand(
+  host: PluginHost,
+  input: UndercoverCommand & { stageInputId?: string },
+): Promise<UndercoverPublicState> {
+  const id = input.stageInputId ?? readUndercoverState(host).stageInputId ?? undefined;
+  const payload = id ? { ...input, stageInputId: id } : input;
+  return host.sendCommand<UndercoverCommand & { stageInputId?: string }, UndercoverPublicState>(UNDERCOVER_PLUGIN_ID, payload);
 }
 
 export function assertRuleError(fn: () => unknown, stage: string, code: string): void {

@@ -1,9 +1,7 @@
 import { MiotLoginFlow, type LoginBrowser } from "../../business/home/miot-login.js";
 import type { HomeConnection } from "../../business/home/runtime.js";
 import type { UserActionRef } from "@lulu/contracts";
-import { deferred } from "../helpers/async.js";
-
-function check(value: unknown, message: string): void { if (!value) throw new Error(message); }
+import { check, deferred } from "../helpers/async.js";
 async function rejects(promise: Promise<unknown>) { try { await promise; } catch { return; } throw new Error("login unexpectedly succeeded"); }
 const action = { event_id: "tap", ui_session_id: "fixture", kind: "tap", captured_at: new Date().toISOString(), expires_at: new Date(Date.now() + 10000).toISOString() } as UserActionRef;
 const connection = { mode: "direct_miot", simulation: false, configured: true, healthy: true, connectionId: "fixture", lastVerifiedAt: null, error: null, entityCount: 0 } as HomeConnection;

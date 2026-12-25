@@ -176,7 +176,6 @@ test("createVisionCapability enforces per-lens permissions, OS authorization sta
   // Disposing EffectScope automatically closes the camera stream
   await scope.dispose();
   assert.equal(nativePort.activeSessions.size, 0);
-  broker.close();
 });
 
 test("Native string-formatted camera errors preserve stage and ERR_* code across FFI, and rapid foreground bounces do not starve in-flight subscribers", async (t) => {

@@ -333,10 +333,8 @@ fn error_detail<'js>(
         let stage = stage.unwrap_or_else(|| fallback_stage.to_owned());
         let code = text("code");
         if let Some(mut reason) = text("message").or_else(|| text("reason")) {
-            if !located {
-                if let Some(stack) = text("stack") {
-                    reason = format!("{reason}\n{stack}");
-                }
+            if !located && let Some(stack) = text("stack") {
+                reason = format!("{reason}\n{stack}");
             }
             seen.insert(value.clone());
             let cause = object

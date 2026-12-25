@@ -7,14 +7,7 @@ final class LooiAcceptance: XCTestCase {
     }
 
     func testCompactActualTaskAndPluginSubpages() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run in single-column layout")
-        settings.tap()
+        let (app, settings) = launchLandscapeApp(compactLayout: true, openManagement: true)
 
         revealNavigation("tasks", in: app)
         let list = element(app, "task-list")
@@ -57,22 +50,12 @@ final class LooiAcceptance: XCTestCase {
         openPlugin("vision-person-tracker", witness: "vision-companion-follow", catalog: catalog, app: app)
         openPlugin("undercover", witness: "undercover-open-lobby", catalog: catalog, app: app)
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Compact task and plugin actual subpages"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Compact task and plugin actual subpages")
         print("Compact task detail and plugin subpages passed: \(recordId) \(app.frame)")
     }
 
     func testCompactSevenManagementSpaces() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run in single-column layout")
-        settings.tap()
+        let (app, settings) = launchLandscapeApp(compactLayout: true, openManagement: true)
 
         let spaces = [
             ("models", "model-index"),
@@ -96,22 +79,12 @@ final class LooiAcceptance: XCTestCase {
         element(app, "return-face").tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 12), app.debugDescription)
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Compact seven management spaces"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Compact seven management spaces")
         print("Compact seven management spaces passed at \(app.frame)")
     }
 
     func testCompactModelAndScheduleCore() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run in single-column layout")
-        settings.tap()
+        let (app, settings) = launchLandscapeApp(compactLayout: true, openManagement: true)
 
         revealNavigation("models", in: app)
         let modelProvider = element(app, "model-provider-openai")
@@ -168,7 +141,7 @@ final class LooiAcceptance: XCTestCase {
             let trigger = element(app, "schedule-kind-\(kind)")
             revealInBestScrollView(trigger, app: app)
             trigger.tap()
-            XCTAssertTrue(waitForSelection(trigger, true, app: app), app.debugDescription)
+            XCTAssertTrue(waitForSelection(trigger, true), app.debugDescription)
         }
         let scheduleAdvanced = element(app, "schedule-advanced-toggle")
         XCTAssertTrue(scheduleAdvanced.waitForExistence(timeout: 8), app.debugDescription)
@@ -178,7 +151,7 @@ final class LooiAcceptance: XCTestCase {
             let trigger = element(app, "schedule-kind-\(kind)")
             revealInBestScrollView(trigger, app: app)
             trigger.tap()
-            XCTAssertTrue(waitForSelection(trigger, true, app: app), app.debugDescription)
+            XCTAssertTrue(waitForSelection(trigger, true), app.debugDescription)
             if kind == "cron" {
                 let preview = element(app, "schedule-trigger-preview")
                 XCTAssertTrue(preview.waitForExistence(timeout: 8), app.debugDescription)
@@ -212,10 +185,7 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertTrue(element(app, "quiet-start").waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertTrue(element(app, "quiet-end").exists, app.debugDescription)
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Compact model and schedule core flow"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Compact model and schedule core flow")
         print("Compact model and schedule core passed at \(app.frame); model=\(modelId); rule=\(title)")
     }
 
@@ -226,10 +196,9 @@ final class LooiAcceptance: XCTestCase {
         func item(_ labels: [String]) -> XCUIElement {
             settings.staticTexts.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
         }
-        func revealItem(_ target: XCUIElement, scroll: Bool = true) {
+        func revealItem(_ target: XCUIElement) {
             for _ in 0..<8 {
                 if target.exists && target.isHittable { return }
-                if !scroll { break }
                 settings.swipeUp(velocity: .slow)
             }
             XCTAssertTrue(target.exists && target.isHittable, settings.debugDescription)
@@ -269,12 +238,7 @@ final class LooiAcceptance: XCTestCase {
     }
 
     func testHomeInputErrorSubtitleAndLifecycle() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        let (app, settings) = launchLandscapeApp()
 
         let compose = element(app, "compose")
         XCTAssertTrue(compose.waitForExistence(timeout: 8), app.debugDescription)
@@ -326,20 +290,12 @@ final class LooiAcceptance: XCTestCase {
                 "Dismissed wake guide must stay dismissed after relaunch. \(app.debugDescription)")
         }
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Home input, failure receipt, subtitle and lifecycle"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Home input, failure receipt, subtitle and lifecycle")
         print("Home input/error/subtitle/lifecycle passed at \(app.frame); prompt=\(prompt)")
     }
 
     func testWakeGuideDismissalPersistsAcrossRelaunch() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        let (app, settings) = launchLandscapeApp()
 
         let wakeGuide = element(app, "wake-guide")
         XCTAssertTrue(wakeGuide.waitForExistence(timeout: 8),
@@ -353,21 +309,14 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertFalse(element(app, "wake-guide").waitForExistence(timeout: 4),
             "Dismissed wake guide must stay dismissed after a cold launch. \(app.debugDescription)")
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Wake guide dismissal persisted after relaunch"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Wake guide dismissal persisted after relaunch")
         print("Wake guide dismissal persisted after relaunch at \(app.frame)")
     }
 
     /// 语音空间「服务端点」字段：默认占位、保存后持久化、清除后恢复默认。
     /// 只覆盖界面与 Vault 往返，不发起真实 WebSocket 连接。
     func testVoiceEndpointOverridePersistsAndClears() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        enterManagement(app)
+        let (app, _) = launchLandscapeApp(openManagement: true)
 
         revealNavigation("voice", in: app)
         XCTAssertTrue(element(app, "voice-status").waitForExistence(timeout: 12), app.debugDescription)
@@ -470,21 +419,12 @@ final class LooiAcceptance: XCTestCase {
         revealInBestScrollView(reopened, app: app)
         XCTAssertEqual(reopened.placeholderValue, "wss://api.openai.com/v1/realtime", app.debugDescription)
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Voice endpoint override persists and clears"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Voice endpoint override persists and clears")
         print("Voice endpoint override passed at \(app.frame)")
     }
 
     func testPluginCatalogSearchFilterEnableDisableAndPermissionStates() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        settings.tap()
+        let (app, settings) = launchLandscapeApp(openManagement: true)
         revealNavigation("plugins", in: app)
 
         let catalog = element(app, "plugin-catalog")
@@ -522,37 +462,27 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertFalse(codex.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertFalse(vision.waitForExistence(timeout: 2), app.debugDescription)
 
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        settings.tap()
-        revealNavigation("plugins", in: app)
-        XCTAssertTrue(catalog.waitForExistence(timeout: 12), app.debugDescription)
+        relaunchIntoPluginCatalog(app: app, catalog: catalog)
 
         openPluginDetail("undercover", witness: "undercover-open-lobby", catalog: catalog, app: app)
         let toggle = element(app, "plugin-toggle")
         XCTAssertTrue(toggle.waitForExistence(timeout: 8), app.debugDescription)
         if !switchIsOn(toggle) {
             toggle.tap()
-            XCTAssertTrue(waitForSwitch(toggle, true, app: app), app.debugDescription)
+            XCTAssertTrue(waitForSwitch(toggle, true), app.debugDescription)
         }
         toggle.tap()
-        XCTAssertTrue(waitForSwitch(toggle, false, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSwitch(toggle, false), app.debugDescription)
         backToPluginCatalog(catalog: catalog, app: app)
-        XCTAssertTrue(waitForLabel(undercover, containing: "Disabled", or: "已停用", app: app), app.debugDescription)
+        XCTAssertTrue(waitForLabel(undercover, containing: "Disabled", or: "已停用"), app.debugDescription)
 
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        settings.tap()
-        revealNavigation("plugins", in: app)
-        XCTAssertTrue(catalog.waitForExistence(timeout: 12), app.debugDescription)
-        XCTAssertTrue(waitForLabel(undercover, containing: "Disabled", or: "已停用", app: app),
+        relaunchIntoPluginCatalog(app: app, catalog: catalog)
+        XCTAssertTrue(waitForLabel(undercover, containing: "Disabled", or: "已停用"),
             "The disabled state must survive a cold launch. \(app.debugDescription)")
         openPluginDetail("undercover", witness: "undercover-open-lobby", catalog: catalog, app: app)
-        XCTAssertTrue(waitForSwitch(toggle, false, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSwitch(toggle, false), app.debugDescription)
         toggle.tap()
-        XCTAssertTrue(waitForSwitch(toggle, true, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSwitch(toggle, true), app.debugDescription)
         backToPluginCatalog(catalog: catalog, app: app)
 
         openPluginDetail("vision-person-tracker", witness: "vision-companion-follow", catalog: catalog, app: app)
@@ -570,42 +500,28 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertTrue(codexToggle.waitForExistence(timeout: 8), app.debugDescription)
         if !switchIsOn(codexToggle) {
             codexToggle.tap()
-            XCTAssertTrue(waitForSwitch(codexToggle, true, app: app), app.debugDescription)
+            XCTAssertTrue(waitForSwitch(codexToggle, true), app.debugDescription)
         }
         codexToggle.tap()
-        XCTAssertTrue(waitForSwitch(codexToggle, false, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSwitch(codexToggle, false), app.debugDescription)
         backToPluginCatalog(catalog: catalog, app: app)
-        XCTAssertTrue(waitForLabel(codex, containing: "Disabled", or: "已停用", app: app), app.debugDescription)
+        XCTAssertTrue(waitForLabel(codex, containing: "Disabled", or: "已停用"), app.debugDescription)
 
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        settings.tap()
-        revealNavigation("plugins", in: app)
-        XCTAssertTrue(catalog.waitForExistence(timeout: 12), app.debugDescription)
-        XCTAssertTrue(waitForLabel(codex, containing: "Disabled", or: "已停用", app: app),
+        relaunchIntoPluginCatalog(app: app, catalog: catalog)
+        XCTAssertTrue(waitForLabel(codex, containing: "Disabled", or: "已停用"),
             "Codex disabled state must survive a cold launch. \(app.debugDescription)")
         openPluginDetail("codex", witness: "codex-login", catalog: catalog, app: app)
-        XCTAssertTrue(waitForSwitch(codexToggle, false, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSwitch(codexToggle, false), app.debugDescription)
         codexToggle.tap()
-        XCTAssertTrue(waitForSwitch(codexToggle, true, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSwitch(codexToggle, true), app.debugDescription)
         backToPluginCatalog(catalog: catalog, app: app)
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Plugin search, filters, enablement and permission state"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Plugin search, filters, enablement and permission state")
         print("Plugin catalog and lifecycle UI passed at \(app.frame); camera=\(cameraLabel)")
     }
 
     func testUndercoverFiveSlotsAndStageExit() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        settings.tap()
+        let (app, settings) = launchLandscapeApp(openManagement: true)
         revealNavigation("plugins", in: app)
 
         let catalog = element(app, "plugin-catalog")
@@ -615,18 +531,18 @@ final class LooiAcceptance: XCTestCase {
         let toggle = element(app, "plugin-toggle")
         if toggle.exists, !switchIsOn(toggle) {
             toggle.tap()
-            XCTAssertTrue(waitForSwitch(toggle, true, app: app), app.debugDescription)
+            XCTAssertTrue(waitForSwitch(toggle, true), app.debugDescription)
         }
 
         let preset = element(app, "undercover-players-6")
         revealInApp(preset, app: app)
         preset.tap()
-        XCTAssertTrue(waitForSelection(preset, true, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSelection(preset, true), app.debugDescription)
 
         let onDevice = element(app, "undercover-surface-on_device")
         revealInApp(onDevice, app: app)
         onDevice.tap()
-        XCTAssertTrue(waitForSelection(onDevice, true, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSelection(onDevice, true), app.debugDescription)
 
         let openLobby = element(app, "undercover-open-lobby")
         revealInApp(openLobby, app: app)
@@ -654,30 +570,14 @@ final class LooiAcceptance: XCTestCase {
         let startSpeaking = element(app, "undercover-start-speaking")
         XCTAssertTrue(startSpeaking.waitForExistence(timeout: 12), app.debugDescription)
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Undercover five plugin slots with on-device dealing"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Undercover five plugin slots with on-device dealing")
 
-        element(app, "undercover-stage-controls").tap()
-        let quit = element(app, "undercover-quit-stage")
-        XCTAssertTrue(quit.waitForExistence(timeout: 8), app.debugDescription)
-        revealInApp(quit, app: app)
-        quit.tap()
-        tapAlertButton(["Quit Undercover", "退出谁是卧底"], app: app, timeout: 8)
-        XCTAssertFalse(element(app, "undercover-stage").waitForExistence(timeout: 8), app.debugDescription)
-        XCTAssertTrue(settings.waitForExistence(timeout: 12), app.debugDescription)
+        exitUndercoverStage(app, settings: settings)
         print("Undercover five slots and stage exit passed at \(app.frame)")
     }
 
     func testUndercoverLanLobbyAndStageExit() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        settings.tap()
+        let (app, settings) = launchLandscapeApp(openManagement: true)
         revealNavigation("plugins", in: app)
 
         let catalog = element(app, "plugin-catalog")
@@ -687,13 +587,13 @@ final class LooiAcceptance: XCTestCase {
         let toggle = element(app, "plugin-toggle")
         if toggle.exists, !switchIsOn(toggle) {
             toggle.tap()
-            XCTAssertTrue(waitForSwitch(toggle, true, app: app), app.debugDescription)
+            XCTAssertTrue(waitForSwitch(toggle, true), app.debugDescription)
         }
 
         let lan = element(app, "undercover-surface-lan_companion")
         revealInApp(lan, app: app)
         lan.tap()
-        XCTAssertTrue(waitForSelection(lan, true, app: app), app.debugDescription)
+        XCTAssertTrue(waitForSelection(lan, true), app.debugDescription)
 
         let openLobby = element(app, "undercover-open-lobby")
         revealInApp(openLobby, app: app)
@@ -717,30 +617,14 @@ final class LooiAcceptance: XCTestCase {
         finishDealing.tap()
         XCTAssertTrue(element(app, "undercover-start-speaking").waitForExistence(timeout: 8), app.debugDescription)
 
-        let proof = XCTAttachment(screenshot: app.screenshot())
-        proof.name = "Undercover LAN QR and dealing fallback"
-        proof.lifetime = .keepAlways
-        add(proof)
+        attachScreenshot(app, named: "Undercover LAN QR and dealing fallback")
 
-        element(app, "undercover-stage-controls").tap()
-        let quit = element(app, "undercover-quit-stage")
-        XCTAssertTrue(quit.waitForExistence(timeout: 8), app.debugDescription)
-        revealInApp(quit, app: app)
-        quit.tap()
-        tapAlertButton(["Quit Undercover", "退出谁是卧底"], app: app, timeout: 8)
-        XCTAssertFalse(element(app, "undercover-stage").waitForExistence(timeout: 8), app.debugDescription)
-        XCTAssertTrue(settings.waitForExistence(timeout: 12), app.debugDescription)
+        exitUndercoverStage(app, settings: settings)
         print("Undercover LAN lobby and stage exit passed at \(app.frame)")
     }
 
     func testInjectedStageCanvasCrashIsLocatedAndExitsStage() {
-        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
-        app.launch()
-
-        let settings = element(app, "connection-settings")
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        settings.tap()
+        let (app, settings) = launchLandscapeApp(openManagement: true)
         revealNavigation("plugins", in: app)
 
         let catalog = element(app, "plugin-catalog")
@@ -750,7 +634,7 @@ final class LooiAcceptance: XCTestCase {
         let toggle = element(app, "plugin-toggle")
         if toggle.exists, !switchIsOn(toggle) {
             toggle.tap()
-            XCTAssertTrue(waitForSwitch(toggle, true, app: app), app.debugDescription)
+            XCTAssertTrue(waitForSwitch(toggle, true), app.debugDescription)
         }
 
         let openLobby = element(app, "undercover-open-lobby")
@@ -762,15 +646,10 @@ final class LooiAcceptance: XCTestCase {
 
         // 舞台开启后管理区自动关闭；崩溃回执经 app-notice 展示约 3.2s，必须直接等待这条文案，
         // 先等 app-notice 会被启用插件等更早的通知抢先命中而错过崩溃文案。
-        let crashText = app.staticTexts.matching(NSPredicate(format:
-            "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
-            "plugin:undercover:ui.StageCanvas", "ERR_PLUGIN_STAGE_CRASH", "acceptance.plugin-slot.StageCanvas")).firstMatch
+        let crashText = stageCrashText(app)
         XCTAssertTrue(crashText.waitForExistence(timeout: 10), app.debugDescription)
 
-        let noticeProof = XCTAttachment(screenshot: app.screenshot())
-        noticeProof.name = "StageCanvas crash notice with preserved stage, code and slot"
-        noticeProof.lifetime = .keepAlways
-        add(noticeProof)
+        attachScreenshot(app, named: "StageCanvas crash notice with preserved stage, code and slot")
 
         XCTAssertFalse(element(app, "undercover-stage").waitForExistence(timeout: 8), app.debugDescription)
         XCTAssertTrue(settings.waitForExistence(timeout: 12), app.debugDescription)
@@ -782,16 +661,59 @@ final class LooiAcceptance: XCTestCase {
             revealInBestScrollView(persistentDiagnostics, app: app)
             persistentDiagnostics.tap()
         }
-        let persistentFailure = app.staticTexts.matching(NSPredicate(format:
-            "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
-            "plugin:undercover:ui.StageCanvas", "ERR_PLUGIN_STAGE_CRASH", "acceptance.plugin-slot.StageCanvas")).firstMatch
+        let persistentFailure = stageCrashText(app)
         XCTAssertTrue(persistentFailure.waitForExistence(timeout: 12), app.debugDescription)
 
-        let detailProof = XCTAttachment(screenshot: app.screenshot())
-        detailProof.name = "StageCanvas crash remains locatable in plugin details after stage exit"
-        detailProof.lifetime = .keepAlways
-        add(detailProof)
+        attachScreenshot(app, named: "StageCanvas crash remains locatable in plugin details after stage exit")
         print("Injected StageCanvas crash located and exited stage at \(app.frame)")
+    }
+
+    private func launchLandscapeApp(
+        compactLayout: Bool = false,
+        openManagement: Bool = false
+    ) -> (app: XCUIApplication, settings: XCUIElement) {
+        let app = XCUIApplication(bundleIdentifier: "com.sanwoolee.lulu")
+        app.launch()
+        let settings = element(app, "connection-settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        if compactLayout {
+            XCTAssertLessThan(app.frame.width, 600, "Compact acceptance must run in single-column layout")
+        }
+        if openManagement { settings.tap() }
+        return (app, settings)
+    }
+
+    private func attachScreenshot(_ app: XCUIApplication, named name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func stageCrashText(_ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format:
+            "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+            "plugin:undercover:ui.StageCanvas", "ERR_PLUGIN_STAGE_CRASH", "acceptance.plugin-slot.StageCanvas")).firstMatch
+    }
+
+    private func exitUndercoverStage(_ app: XCUIApplication, settings: XCUIElement) {
+        element(app, "undercover-stage-controls").tap()
+        let quit = element(app, "undercover-quit-stage")
+        XCTAssertTrue(quit.waitForExistence(timeout: 8), app.debugDescription)
+        revealInApp(quit, app: app)
+        quit.tap()
+        tapAlertButton(["Quit Undercover", "退出谁是卧底"], app: app, timeout: 8)
+        XCTAssertFalse(element(app, "undercover-stage").waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(settings.waitForExistence(timeout: 12), app.debugDescription)
+    }
+
+    private func relaunchIntoPluginCatalog(app: XCUIApplication, catalog: XCUIElement) {
+        app.terminate()
+        app.launch()
+        enterManagement(app)
+        revealNavigation("plugins", in: app)
+        XCTAssertTrue(catalog.waitForExistence(timeout: 12), app.debugDescription)
     }
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
@@ -865,7 +787,6 @@ final class LooiAcceptance: XCTestCase {
             } else {
                 dragUp = true
             }
-            print("Reveal \(target.identifier): target=\(targetFrame) container=\(containerFrame) dragUp=\(dragUp)")
             let from = container.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: dragUp ? 0.82 : 0.18))
             let to = container.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: dragUp ? 0.18 : 0.82))
             from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
@@ -915,7 +836,7 @@ final class LooiAcceptance: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 8), .completed, app.debugDescription)
     }
 
-    private func waitForSelection(_ element: XCUIElement, _ selected: Bool, app: XCUIApplication) -> Bool {
+    private func waitForSelection(_ element: XCUIElement, _ selected: Bool) -> Bool {
         let predicate = NSPredicate(format: "selected == %@", NSNumber(value: selected))
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         return XCTWaiter.wait(for: [expectation], timeout: 12) == .completed
@@ -936,14 +857,14 @@ final class LooiAcceptance: XCTestCase {
         ["1", "on", "true"].contains((element.value as? String)?.lowercased() ?? "")
     }
 
-    private func waitForSwitch(_ element: XCUIElement, _ on: Bool, app: XCUIApplication) -> Bool {
+    private func waitForSwitch(_ element: XCUIElement, _ on: Bool) -> Bool {
         let values = on ? ["1", "on", "true"] : ["0", "off", "false"]
         let predicate = NSPredicate(format: "value IN %@", values)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         return XCTWaiter.wait(for: [expectation], timeout: 12) == .completed
     }
 
-    private func waitForLabel(_ element: XCUIElement, containing first: String, or second: String, app: XCUIApplication) -> Bool {
+    private func waitForLabel(_ element: XCUIElement, containing first: String, or second: String) -> Bool {
         let predicate = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", first, second)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         return XCTWaiter.wait(for: [expectation], timeout: 12) == .completed

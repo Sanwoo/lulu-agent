@@ -2,7 +2,7 @@ use super::media::{Jpeg, Status};
 use super::video::{VideoFormat, VideoPacket};
 use jni::{
     JNIEnv, JavaVM,
-    objects::{GlobalRef, JByteArray, JClass, JLongArray, JObject, JString, JValue},
+    objects::{GlobalRef, JByteArray, JClass, JLongArray, JString, JValue},
     sys::jboolean,
 };
 use std::sync::{Mutex, OnceLock};
@@ -24,15 +24,7 @@ pub extern "system" fn Java_com_lulu_app_CameraMedia_foregroundChanged(
 ) {
     crate::app_epoch::set_active(active != 0);
     if active == 0 {
-        let sessions: Vec<_> = super::sessions()
-            .lock()
-            .unwrap()
-            .values()
-            .filter_map(std::sync::Weak::upgrade)
-            .collect();
-        for session in sessions {
-            session.close();
-        }
+        super::close_all_sessions();
     }
 }
 fn java<T>(

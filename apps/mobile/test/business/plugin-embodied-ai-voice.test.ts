@@ -21,7 +21,6 @@ import { wait } from "../helpers/async.js";
 import { createMemoryVault, manifestFactory } from "../helpers/factories.js";
 
 const makeManifest = manifestFactory({ category: "vision_motion", icon: "eye", author: { name: "Test" } });
-const makeVault = createMemoryVault;
 
 test("DualLoopAiBus multimodal waterfall encodes ephemeral JPEG bytes cleanly and isolates slow assemblers", async () => {
   for (const sample of [
@@ -253,7 +252,7 @@ test("VoiceRuntime & createVoiceTools enforce Fail-Closed tool guards, plugin co
   }
 
   let bailNextTurn = false;
-  const vault = makeVault();
+  const vault = createMemoryVault();
   const voice = new VoiceRuntime({
     vault,
     protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),

@@ -94,6 +94,19 @@ export class VoiceRuntime {
     return this.credentials.configuration(this.protocol.providerId);
   }
 
+  private assertOpen(): void {
+    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+  }
+
+  private restartAfterConfigChange(): void {
+    // 现有连接仍持有旧配置；先断开，再按当前权限和服务商配置重新 standby/连接。
+    this.stop();
+    this.refreshMicrophonePermission();
+    if (this.credentials.resolveApiKey(this.protocol.providerId)) {
+      void this.enterStandby();
+    }
+  }
+
   /**
    * Providers normalize their own aliases (`moss-live` -> `moss`), so the stored
    * endpoint is looked up by the resolved id rather than the caller's raw string.
@@ -141,17 +154,13 @@ export class VoiceRuntime {
   }
 
   selectProvider(providerId: string): VoiceConfigurationSnapshot {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+    this.assertOpen();
     this.suppressAutoStandbyPrompt = false;
     this.protocol = this.buildProtocol(providerId);
     this.credentials.setProviderId(this.protocol.providerId);
     this.publish({ wakeNeedsConfiguration: false });
     // 旧 protocol 的连接仍可能继续发声；切换后统一停止再按条件重建。
-    this.stop();
-    this.refreshMicrophonePermission();
-    if (this.credentials.resolveApiKey(this.protocol.providerId)) {
-      void this.enterStandby();
-    }
+    this.restartAfterConfigChange();
     return this.configuration();
   }
 
@@ -176,11 +185,10 @@ export class VoiceRuntime {
   }
 
   configure(value: string): void {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+    this.assertOpen();
     this.suppressAutoStandbyPrompt = false;
     const next = this.credentials.setApiKey(this.protocol.providerId, value);
     this.publish({ wakeNeedsConfiguration: false });
-    // 现有连接仍持有旧 key；先断开，再按当前权限和服务商配置重新 standby。
     this.stop();
     this.refreshMicrophonePermission();
     this.options.tracer?.registerSecret(next);
@@ -188,7 +196,7 @@ export class VoiceRuntime {
   }
 
   clearCredentials(): void {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+    this.assertOpen();
     this.suppressAutoStandbyPrompt = false;
     this.credentials.clearApiKey(this.protocol.providerId);
     this.publish({ wakeNeedsConfiguration: false });
@@ -197,7 +205,7 @@ export class VoiceRuntime {
   }
 
   configureVoiceId(value: string): void {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+    this.assertOpen();
     this.credentials.setVoiceId(this.protocol.providerId, value);
     this.refreshMicrophonePermission();
     if (this.state.wakeNeedsConfiguration) {
@@ -207,17 +215,13 @@ export class VoiceRuntime {
   }
 
   configureEndpoint(value: string): void {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+    this.assertOpen();
     this.credentials.setEndpoint(this.protocol.providerId, value);
     // 端点变化只影响下一次握手；现有连接保持原地址，和切换密钥的处理一致。
     this.suppressAutoStandbyPrompt = false;
     this.publish({ wakeNeedsConfiguration: false });
     this.protocol = this.buildProtocol(this.protocol.providerId);
-    this.stop();
-    this.refreshMicrophonePermission();
-    if (this.credentials.resolveApiKey(this.protocol.providerId)) {
-      void this.enterStandby();
-    }
+    this.restartAfterConfigChange();
   }
 
   snapshot(): VoiceState {
@@ -562,7 +566,7 @@ export class VoiceRuntime {
   }
 
   async start(options: { fromWakeWord?: boolean; initialMuted?: boolean } = {}): Promise<void> {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+    this.assertOpen();
     this.clearBroadcastHoldTimer();
     this.suppressAutoStandbyPrompt = false;
     this.prePreviewTranscript = undefined;
@@ -728,7 +732,7 @@ export class VoiceRuntime {
   }
 
   async preview(options: { voiceId?: string; sampleText?: string } = {}): Promise<void> {
-    if (this.closed) throw new Error(formatMessage("runtimeVoiceClosed"));
+    this.assertOpen();
     const apiKey = this.credentials.resolveApiKey(this.protocol.providerId);
     if (!apiKey) throw new Error(formatMessage("configureVoiceKey"));
 
@@ -812,13 +816,7 @@ export class VoiceRuntime {
     this.session = undefined;
     if (active) {
       // 带 onResult 的通知属于等待中的调用方；无回调的平台通知才跨会话保留。
-      for (const pending of active.takePendingNotices()) {
-        if (pending.onResult) {
-          this.settleNotice(pending, "session_ended");
-        } else {
-          this.pendingNotices.enqueue(pending);
-        }
-      }
+      this.requeuePendingNotices(active, "session_ended");
       active.dispose(preserveError ? "immediate" : "graceful");
     } else {
       this.options.audio.clearPlayback();
@@ -894,13 +892,7 @@ export class VoiceRuntime {
     this.prePreviewTranscript = undefined;
     this.session = undefined;
     if (active) {
-      for (const pending of active.takePendingNotices()) {
-        if (pending.onResult) {
-          this.settleNotice(pending, "session_stopped");
-        } else {
-          this.pendingNotices.enqueue(pending);
-        }
-      }
+      this.requeuePendingNotices(active, "session_stopped");
       active.dispose("immediate");
     }
     this.options.audio.stop();
@@ -924,6 +916,17 @@ export class VoiceRuntime {
     this.closed = true;
     this.stop();
     this.pendingNotices.clear("runtime_closed");
+  }
+
+  private requeuePendingNotices(active: LiveVoiceSession, reason: string): void {
+    // 带 onResult 的通知属于等待中的调用方；无回调的平台通知才跨会话保留。
+    for (const pending of active.takePendingNotices()) {
+      if (pending.onResult) {
+        this.settleNotice(pending, reason);
+      } else {
+        this.pendingNotices.enqueue(pending);
+      }
+    }
   }
 
   private settleNotice(notice: VoiceProactiveNotice, reason: string): void {

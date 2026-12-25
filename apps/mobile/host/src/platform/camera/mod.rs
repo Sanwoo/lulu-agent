@@ -32,11 +32,20 @@ struct Consumers {
     preview: bool,
     captures: usize,
 }
+
+impl Consumers {
+    fn attach(&mut self, preview: bool) {
+        if preview {
+            self.preview = true;
+        } else {
+            self.captures += 1;
+        }
+    }
+}
 pub(super) struct Session {
     id: String,
     did: String,
     pub(super) decoder: media::Decoder,
-    pub(super) runtime: tokio::runtime::Handle,
     cancelled: AtomicBool,
     error: Mutex<Option<String>>,
     consumers: Mutex<Consumers>,
@@ -49,6 +58,10 @@ impl Drop for Session {
     }
 }
 impl Session {
+    fn is_live(&self) -> bool {
+        !self.cancelled.load(Ordering::Acquire) && self.error.lock().unwrap().is_none()
+    }
+
     fn close(&self) {
         self.cancelled.store(true, Ordering::Release);
         *self.command.lock().unwrap() = None;
@@ -64,7 +77,6 @@ impl Session {
             id,
             did,
             decoder,
-            runtime: tokio::runtime::Handle::current(),
             cancelled: AtomicBool::new(false),
             error: Mutex::new(None),
             consumers: Mutex::new(Consumers::default()),
@@ -301,13 +313,7 @@ impl Host {
         }
     }
     fn current(&self, token: (u64, u64)) -> Result<(), String> {
-        if !crate::app_epoch::is_active()
-            || token
-                != (
-                    self.epoch.load(Ordering::Acquire),
-                    crate::app_epoch::epoch(),
-                )
-        {
+        if !crate::app_epoch::is_active() || token != self.token() {
             return Err("camera_request_cancelled".into());
         }
         if !self.ready.load(Ordering::Acquire) {
@@ -369,11 +375,7 @@ impl Host {
             let owned = self.owned.lock().unwrap();
             owned
                 .values()
-                .find(|s| {
-                    s.did == did
-                        && !s.cancelled.load(Ordering::Acquire)
-                        && s.error.lock().unwrap().is_none()
-                })
+                .find(|s| s.did == did && s.is_live())
                 .cloned()
         };
 
@@ -426,10 +428,8 @@ impl Host {
         {
             let owned = self.owned.lock().unwrap();
             self.current(token)?;
-            if let Some(session) = owned.values().find(|s| s.did == did
-                && !s.cancelled.load(Ordering::Acquire) && s.error.lock().unwrap().is_none()) {
-                let mut consumers = session.consumers.lock().unwrap();
-                if preview { consumers.preview = true; } else { consumers.captures += 1; }
+            if let Some(session) = owned.values().find(|s| s.did == did && s.is_live()) {
+                session.consumers.lock().unwrap().attach(preview);
                 return Ok(session.clone());
             }
         }
@@ -474,13 +474,7 @@ impl Host {
                     }
                 }
             }));
-        let mut consumers = session.consumers.lock().unwrap();
-        if preview {
-            consumers.preview = true;
-        } else {
-            consumers.captures += 1;
-        }
-        drop(consumers);
+        session.consumers.lock().unwrap().attach(preview);
         Ok(session)
     }
     fn persist(&self, cloud: &cloud::Cloud) -> Result<(), String> {
@@ -636,11 +630,17 @@ impl XiaomiCameraHost {
             }),
         }
     }
-    /// Restore and verify the saved xiaomiio account.
-    pub fn initialize(&self) -> impl Future<Output = Result<String, String>> + Send + 'static + use<> {
+    fn account_current(
+        &self,
+        action: AccountAction,
+    ) -> impl Future<Output = Result<String, String>> + Send + 'static + use<> {
         let host = self.host.clone();
         let generation = host.account_generation.load(Ordering::Acquire);
-        async move { host.account(AccountAction::Restore, generation).await }
+        async move { host.account(action, generation).await }
+    }
+    /// Restore and verify the saved xiaomiio account.
+    pub fn initialize(&self) -> impl Future<Output = Result<String, String>> + Send + 'static + use<> {
+        self.account_current(AccountAction::Restore)
     }
     /// Start password login. Returns ready, CAPTCHA or SMS/email challenge.
     pub fn login(
@@ -663,39 +663,27 @@ impl XiaomiCameraHost {
     }
     /// Answer the current CAPTCHA or verification challenge.
     pub fn submit(&self, answer: String) -> impl Future<Output = Result<String, String>> + Send + 'static + use<> {
-        let host = self.host.clone();
-        let generation = host.account_generation.load(Ordering::Acquire);
-        async move {
-            host.account(AccountAction::Submit(answer), generation)
-                .await
-        }
+        self.account_current(AccountAction::Submit(answer))
     }
     /// Resume the pending redirect without resending the verification code.
     pub fn resume_login(&self) -> impl Future<Output = Result<String, String>> + Send + 'static + use<> {
-        let host = self.host.clone();
-        let generation = host.account_generation.load(Ordering::Acquire);
-        async move { host.account(AccountAction::Resume, generation).await }
+        self.account_current(AccountAction::Resume)
     }
     /// Fetch a new image for the current CAPTCHA challenge.
     pub fn refresh_captcha(&self) -> impl Future<Output = Result<String, String>> + Send + 'static + use<> {
-        let host = self.host.clone();
-        let generation = host.account_generation.load(Ordering::Acquire);
-        async move {
-            host.account(AccountAction::RefreshCaptcha, generation)
-                .await
-        }
+        self.account_current(AccountAction::RefreshCaptcha)
     }
     /// Send another real SMS or email ticket for the current identity challenge.
     pub fn resend_ticket(&self) -> impl Future<Output = Result<String, String>> + Send + 'static + use<> {
-        let host = self.host.clone();
-        let generation = host.account_generation.load(Ordering::Acquire);
-        async move { host.account(AccountAction::ResendTicket, generation).await }
+        self.account_current(AccountAction::ResendTicket)
     }
     /// Invalidate a pending sign-in before it can commit credentials.
     pub fn cancel_login(&self) {
         self.host.account_generation.fetch_add(1, Ordering::AcqRel);
-        if !self.host.ready.load(Ordering::Acquire) {
-            if let Ok(mut slot) = self.host.cloud.try_lock() { *slot = None; }
+        if !self.host.ready.load(Ordering::Acquire)
+            && let Ok(mut slot) = self.host.cloud.try_lock()
+        {
+            *slot = None;
         }
     }
     /// Delete video credentials and close all native video sessions.
@@ -860,7 +848,8 @@ impl XiaomiCameraHost {
     }
     /// Force-close a session, including a still-mounted view.
     pub fn close(&self, session_id: String) {
-        if let Some(session) = self.host.owned.lock().unwrap().remove(&session_id) {
+        let session = self.host.owned.lock().unwrap().remove(&session_id);
+        if let Some(session) = session {
             session.close();
         }
     }
@@ -875,10 +864,8 @@ impl Drop for XiaomiCameraHost {
     }
 }
 
-#[cfg(target_os = "ios")]
-#[unsafe(no_mangle)]
-pub extern "C" fn lulu_camera_background() {
-    crate::app_epoch::set_active(false);
+#[cfg(any(target_os = "ios", target_os = "android"))]
+pub(super) fn close_all_sessions() {
     let active: Vec<_> = sessions()
         .lock()
         .unwrap()
@@ -888,6 +875,13 @@ pub extern "C" fn lulu_camera_background() {
     for session in active {
         session.close();
     }
+}
+
+#[cfg(target_os = "ios")]
+#[unsafe(no_mangle)]
+pub extern "C" fn lulu_camera_background() {
+    crate::app_epoch::set_active(false);
+    close_all_sessions();
 }
 
 #[cfg(target_os = "ios")]

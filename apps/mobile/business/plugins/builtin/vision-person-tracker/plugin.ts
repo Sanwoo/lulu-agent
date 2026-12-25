@@ -1,4 +1,5 @@
 import { ignoreNativeCleanup } from "../../../capabilities/best-effort.js";
+import { uint8ArrayToBase64 } from "../../core/embodied-drivers.js";
 import type {
   DeviceCameraFrame,
   FaceLease,
@@ -107,14 +108,7 @@ function sanitizeFaces(rawFaces: readonly DetectedCameraFace[] | undefined): Det
  * `String.fromCharCode(...largeArray)` 在 QuickJS 的参数上限。
  */
 export function encodeJpegDataUri(jpegBytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < jpegBytes.length; i += 8192) {
-    binary += String.fromCharCode.apply(
-      null,
-      Array.from(jpegBytes.subarray(i, i + 8192)),
-    );
-  }
-  return `data:image/jpeg;base64,${btoa(binary)}`;
+  return `data:image/jpeg;base64,${uint8ArrayToBase64(jpegBytes)}`;
 }
 
 /**
@@ -253,10 +247,6 @@ function extractFailure(
     code: fallbackCode,
     reason: String(error),
   };
-}
-
-function formatFailureMessage(failure: PluginFailure): string {
-  return formatStageMessage(failure);
 }
 
 function createStructuredError(failure: PluginFailure, cause?: unknown): Error {
@@ -470,6 +460,15 @@ export function visionPersonTrackerDefinition(
         return ctx.vision;
       };
 
+      const assertNotStopped = (stage: string): void => {
+        if (!stopped) return;
+        throw createStructuredError({
+          stage,
+          code: "ERR_TRACKER_STOPPED",
+          reason: "vision-person-tracker plugin is stopped",
+        });
+      };
+
       const syncSnapshotState = (patch: Partial<VisionPersonTrackerState> = {}) => {
         const perm = ctx.vision ? ctx.vision.permissionStatus() : "unavailable";
         ctx.setState((prev) => ({
@@ -493,7 +492,7 @@ export function visionPersonTrackerDefinition(
         const failure = extractFailure(error, fallbackStage, fallbackCode);
         activeFailureSource = source;
         ctx.setLastError(failure);
-        syncSnapshotState({ lastError: formatFailureMessage(failure) });
+        syncSnapshotState({ lastError: formatStageMessage(failure) });
         return failure;
       };
 
@@ -805,13 +804,7 @@ export function visionPersonTrackerDefinition(
           listener: (frame: PersonTrackingFrame) => void,
           callerScope?: PersonTrackerScopeLike,
         ): Promise<PersonTrackingSubscription> {
-          if (stopped) {
-            throw createStructuredError({
-              stage: "vision.tracker.acquire",
-              code: "ERR_TRACKER_STOPPED",
-              reason: "vision-person-tracker plugin is stopped",
-            });
-          }
+          assertNotStopped("vision.tracker.acquire");
           if (callerScope && !callerScope.active) {
             throw createStructuredError({
               stage: "vision.tracker.acquire",
@@ -899,13 +892,7 @@ export function visionPersonTrackerDefinition(
         },
 
         async capturePortrait(portraitOptions) {
-          if (stopped) {
-            throw createStructuredError({
-              stage: "vision.tracker.portrait",
-              code: "ERR_TRACKER_STOPPED",
-              reason: "vision-person-tracker plugin is stopped",
-            });
-          }
+          assertNotStopped("vision.tracker.portrait");
           try {
             await ensurePermissionReady("vision.tracker.portrait");
             const vision = requireVision("vision.tracker.portrait");
@@ -989,6 +976,21 @@ export function visionPersonTrackerDefinition(
         }
       };
 
+      const teardownRuntime = () => {
+        // plugin scope 销毁后不可恢复；订阅、face lease 与原生流都必须在这里完成最终回收。
+        stopped = true;
+        calibrationOpen = false;
+        activeFailureSource = null;
+        for (const c of consumers.values()) {
+          c.released = true;
+          c.filter.reset();
+        }
+        consumers.clear();
+        companion.dispose();
+        closeActiveStreamSync();
+        syncSnapshotState({ lastPortrait: null });
+      };
+
       return {
         async start() {
           stopped = false;
@@ -1000,20 +1002,7 @@ export function visionPersonTrackerDefinition(
           latestFrameSnapshot = null;
           companion.init();
 
-          ctx.scope.onDispose(() => {
-            // plugin scope 销毁后不可恢复；订阅、face lease 与原生流都必须在这里完成最终回收。
-            stopped = true;
-            calibrationOpen = false;
-            activeFailureSource = null;
-            for (const c of consumers.values()) {
-              c.released = true;
-              c.filter.reset();
-            }
-            consumers.clear();
-            companion.dispose();
-            closeActiveStreamSync();
-            syncSnapshotState({ lastPortrait: null });
-          });
+          ctx.scope.onDispose(teardownRuntime);
 
           ctx.services.provide(PERSON_TRACKER_SERVICE_ID, service, ctx.scope);
           syncSnapshotState({
@@ -1045,17 +1034,7 @@ export function visionPersonTrackerDefinition(
         },
 
         async stop() {
-          stopped = true;
-          calibrationOpen = false;
-          activeFailureSource = null;
-          for (const c of consumers.values()) {
-            c.released = true;
-            c.filter.reset();
-          }
-          consumers.clear();
-          companion.dispose();
-          closeActiveStreamSync();
-          syncSnapshotState({ lastPortrait: null });
+          teardownRuntime();
         },
 
         async configure(values) {

@@ -331,7 +331,7 @@ int32_t lulu_schedule_sync_alarms(
         lulu_schedule_install();
 
         NSData *jsonData = alarms_json
-            ? [NSData dataWithBytes:alarms_json length:strlen(alarms_json)]
+            ? [NSData dataWithBytesNoCopy:(void *)alarms_json length:strlen(alarms_json) freeWhenDone:NO]
             : [NSData data];
         NSError *parseErr = nil;
         id parsed = [NSJSONSerialization JSONObjectWithData:jsonData options:0 error:&parseErr];
@@ -496,7 +496,7 @@ int32_t lulu_schedule_post_notification(const char *payload_json, char **id_out,
         }
 
         NSData *jsonData = payload_json
-            ? [NSData dataWithBytes:payload_json length:strlen(payload_json)]
+            ? [NSData dataWithBytesNoCopy:(void *)payload_json length:strlen(payload_json) freeWhenDone:NO]
             : [NSData data];
         NSError *parseErr = nil;
         id parsed = [NSJSONSerialization JSONObjectWithData:jsonData options:0 error:&parseErr];
@@ -689,8 +689,13 @@ char *lulu_schedule_drain_events(void) {
         if (!data || err) {
             return LuluScheduleDupCString(@"[]");
         }
-        NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-        return LuluScheduleDupCString(json ?: @"[]");
+        NSUInteger length = data.length;
+        char *copy = (char *)malloc(length + 1);
+        if (copy) {
+            if (length > 0) memcpy(copy, data.bytes, length);
+            copy[length] = '\0';
+        }
+        return copy;
     }
 }
 

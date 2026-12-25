@@ -6,7 +6,6 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { codexDefinition } from "../../business/plugins/builtin/codex/plugin.js";
-import { DualLoopAiBus } from "../../business/plugins/core/ai-bus.js";
 import { PluginHost } from "../../business/plugins/core/host.js";
 
 test("Codex plugin exposes codex_cloud_status in normal & check_only modes and enforces ERR_CODEX_CHECK_ONLY_DENIED", async (t) => {
@@ -205,7 +204,6 @@ test("Codex plugin exposes codex_cloud_status in normal & check_only modes and e
       assert.equal(denied?.stage, "codex.policy");
       assert.equal(denied?.code, "ERR_CODEX_CHECK_ONLY_DENIED");
     }
-    void DualLoopAiBus;
   } finally {
     await host.close();
     db.close();

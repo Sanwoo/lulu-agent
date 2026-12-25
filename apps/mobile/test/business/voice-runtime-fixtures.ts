@@ -1,13 +1,11 @@
 import type { AppLocale } from "../../shared/i18n/messages.js";
+import { check, wait } from "../helpers/async.js";
 import {
   VoiceRuntime,
   type VoiceAudioPort,
   type VoiceSocket,
 } from "../../business/voice/index.js";
-function check(value: unknown, message: string): void {
-  if (!value) throw new Error(message);
-}
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 25));
+const settle = () => wait(25);
 export async function verifyVoiceRuntime() {
   let state = "idle",
     permission = "granted",

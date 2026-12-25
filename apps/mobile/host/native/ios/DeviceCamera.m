@@ -22,6 +22,14 @@ static double LCMonotonicMs(void) {
     return [[NSProcessInfo processInfo] systemUptime] * 1000.0;
 }
 
+static int64_t LCRealtimeMs(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
+        return (int64_t)llround((double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6);
+    }
+    return (int64_t)llround(NSDate.date.timeIntervalSince1970 * 1000.0);
+}
+
 typedef struct {
     int32_t track_id;
     float offset_x;
@@ -37,6 +45,36 @@ static char *LCDupError(NSString *message) {
     char *copy = (char *)malloc(len + 1);
     if (copy) memcpy(copy, utf8, len + 1);
     return copy;
+}
+
+static uint8_t *LCEncodeCGImageJPEG(CGImageRef image, double quality, size_t targetMax,
+                                    size_t *length, int32_t *outWidth, int32_t *outHeight) {
+    NSMutableData *data = [NSMutableData data];
+    CGImageDestinationRef dest = CGImageDestinationCreateWithData(
+        (__bridge CFMutableDataRef)data, CFSTR("public.jpeg"), 1, NULL);
+    if (!dest) {
+        CGImageRelease(image);
+        return NULL;
+    }
+    CGImageDestinationAddImage(dest, image, (__bridge CFDictionaryRef)@{
+        (id)kCGImageDestinationLossyCompressionQuality : @(quality),
+        (id)kCGImageDestinationImageMaxPixelSize : @(targetMax),
+    });
+    BOOL ok = CGImageDestinationFinalize(dest);
+    CFRelease(dest);
+    CGImageRelease(image);
+    if (!ok || data.length == 0) return NULL;
+
+    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+    if (!source) return NULL;
+    NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    CFRelease(source);
+    *length = data.length;
+    *outWidth = [props[(id)kCGImagePropertyPixelWidth] intValue];
+    *outHeight = [props[(id)kCGImagePropertyPixelHeight] intValue];
+    uint8_t *out = (uint8_t *)malloc(*length);
+    if (out) memcpy(out, data.bytes, *length);
+    return out;
 }
 
 static void LCRunOnMainSync(dispatch_block_t block) {
@@ -447,11 +485,13 @@ static void LCApplyLandscapeConnection(AVCaptureConnection *connection,
         return;
     }
     BOOL dimChanged = (_maxDimension > 640) != (clampedDim > 640);
+    BOOL fpsChanged = (_maxFps != clampedFps);
     _maxDimension = clampedDim;
     _maxFps = clampedFps;
     int32_t facing = _facing;
     [_lock unlock];
 
+    if (!dimChanged && !fpsChanged) return;
     dispatch_async(_sessionQueue, ^{
         @autoreleasepool {
             [self->_lock lock];
@@ -496,7 +536,7 @@ didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
         CVImageBufferRef image = CMSampleBufferGetImageBuffer(sampleBuffer);
         if (!image) return;
 
-        int64_t nowMs = (int64_t)llround(NSDate.date.timeIntervalSince1970 * 1000.0);
+        int64_t nowMs = LCRealtimeMs();
         double monoMs = LCMonotonicMs();
         [_lock lock];
         if (_closed) {
@@ -584,7 +624,7 @@ didOutputMetadataObjects:(NSArray<__kindof AVMetadataObject *> *)metadataObjects
         int32_t frameH = _height;
         [_lock unlock];
 
-        int64_t nowMs = (int64_t)llround(NSDate.date.timeIntervalSince1970 * 1000.0);
+        int64_t nowMs = LCRealtimeMs();
         double monoMs = LCMonotonicMs();
         AVCaptureVideoDataOutput *videoOutput = _output;
         AVCaptureConnection *videoConn = videoOutput ? [videoOutput connectionWithMediaType:AVMediaTypeVideo] : nil;
@@ -923,33 +963,7 @@ uint8_t *lulu_device_camera_jpeg(void *handle, int32_t max_dimension, size_t *le
         int32_t reqDim = max_dimension > 0 ? max_dimension : fallbackMaxDim;
         size_t sourceMax = MAX(CGImageGetWidth(image), CGImageGetHeight(image));
         size_t targetMax = MIN((size_t)MAX(160, MIN(1920, reqDim)), sourceMax);
-
-        NSMutableData *data = [NSMutableData data];
-        CGImageDestinationRef dest = CGImageDestinationCreateWithData(
-            (__bridge CFMutableDataRef)data, CFSTR("public.jpeg"), 1, NULL);
-        if (!dest) {
-            CGImageRelease(image);
-            return NULL;
-        }
-        CGImageDestinationAddImage(dest, image, (__bridge CFDictionaryRef)@{
-            (id)kCGImageDestinationLossyCompressionQuality : @0.78,
-            (id)kCGImageDestinationImageMaxPixelSize : @(targetMax),
-        });
-        BOOL ok = CGImageDestinationFinalize(dest);
-        CFRelease(dest);
-        CGImageRelease(image);
-        if (!ok || data.length == 0) return NULL;
-
-        CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
-        if (!source) return NULL;
-        NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
-        CFRelease(source);
-        *length = data.length;
-        *width = [props[(id)kCGImagePropertyPixelWidth] intValue];
-        *height = [props[(id)kCGImagePropertyPixelHeight] intValue];
-        uint8_t *out = (uint8_t *)malloc(*length);
-        if (out) memcpy(out, data.bytes, *length);
-        return out;
+        return LCEncodeCGImageJPEG(image, 0.78, targetMax, length, width, height);
     }
 }
 
@@ -960,7 +974,7 @@ void lulu_device_camera_bytes_free(void *bytes) {
 int32_t lulu_device_camera_faces(void *handle, LCDetectedFace *out_faces, int32_t max_faces) {
     if (!handle || !out_faces || max_faces <= 0) return 0;
     @autoreleasepool {
-        int64_t nowMs = (int64_t)llround(NSDate.date.timeIntervalSince1970 * 1000.0);
+        int64_t nowMs = LCRealtimeMs();
         LCDeviceCameraSession *session = (__bridge LCDeviceCameraSession *)handle;
         [session->_lock lock];
         if (session->_closed || session->_faceCount <= 0 ||
@@ -1012,7 +1026,7 @@ int32_t lulu_device_camera_faces_snapshot(
     uint64_t *seq) {
     if (!handle) return 0;
     @autoreleasepool {
-        int64_t nowMs = (int64_t)llround(NSDate.date.timeIntervalSince1970 * 1000.0);
+        int64_t nowMs = LCRealtimeMs();
         LCDeviceCameraSession *session = (__bridge LCDeviceCameraSession *)handle;
         [session->_lock lock];
         if (session->_closed) {
@@ -1097,33 +1111,7 @@ uint8_t *lulu_device_camera_crop_jpeg(
         int32_t clampedDim = MAX(64, MIN(1024, max_dimension > 0 ? max_dimension : 320));
         size_t targetMax = MIN((size_t)clampedDim, cropMax);
         double quality = (double)MAX(40, MIN(95, jpeg_quality > 0 ? jpeg_quality : 84)) / 100.0;
-
-        NSMutableData *data = [NSMutableData data];
-        CGImageDestinationRef dest = CGImageDestinationCreateWithData(
-            (__bridge CFMutableDataRef)data, CFSTR("public.jpeg"), 1, NULL);
-        if (!dest) {
-            CGImageRelease(cropped);
-            return NULL;
-        }
-        CGImageDestinationAddImage(dest, cropped, (__bridge CFDictionaryRef)@{
-            (id)kCGImageDestinationLossyCompressionQuality : @(quality),
-            (id)kCGImageDestinationImageMaxPixelSize : @(targetMax),
-        });
-        BOOL ok = CGImageDestinationFinalize(dest);
-        CFRelease(dest);
-        CGImageRelease(cropped);
-        if (!ok || data.length == 0) return NULL;
-
-        CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
-        if (!source) return NULL;
-        NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
-        CFRelease(source);
-        *length = data.length;
-        *out_w = [props[(id)kCGImagePropertyPixelWidth] intValue];
-        *out_h = [props[(id)kCGImagePropertyPixelHeight] intValue];
-        uint8_t *out = (uint8_t *)malloc(*length);
-        if (out) memcpy(out, data.bytes, *length);
-        return out;
+        return LCEncodeCGImageJPEG(cropped, quality, targetMax, length, out_w, out_h);
     }
 }
 

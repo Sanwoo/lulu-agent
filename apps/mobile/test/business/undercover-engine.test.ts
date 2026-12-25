@@ -131,7 +131,7 @@ test("on-device dealing keeps words private, enforces order, and settles votes w
 });
 
 test("ties, parity wins, pause semantics and replay word rotation are enforced", () => {
-  const { engine, clock } = makeEngine({ playerCount: 4, undercoverCount: 1, blankCount: 0 });
+  const { engine } = makeEngine({ playerCount: 4, undercoverCount: 1, blankCount: 0 });
   engine.openLobby();
   engine.startMatch();
   confirmAllDeals(engine);

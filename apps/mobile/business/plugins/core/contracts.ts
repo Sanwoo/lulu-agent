@@ -1,51 +1,31 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { FaceExpression } from "@lulu/runtime/face";
-import type { NativeDeviceMotionSample } from "../../../shared/plugin-api/index.js";
+import type {
+  AiTurnDraft,
+  CliReceipt,
+  DetectedCameraFace,
+  LanHttpRequest,
+  LanHttpResponse,
+  LanRoomSession,
+  NativeDeviceMotionSample,
+  PluginAuthSnapshot,
+  PluginEvent,
+  PluginFailure,
+  PluginLifecycleState,
+  PluginManifest,
+  PluginServiceId,
+  PluginStagePresentation,
+  PluginVoiceTool,
+  ToolCallBailResult,
+  UserTurnBailResult,
+} from "../../../shared/plugin-api/index.js";
+
 export type {
   NativeCroppedPortrait,
   NativeDeviceCameraFacesFrame,
   NativeDeviceMotionPort,
   NativeDeviceMotionSample,
   MotionBrokerAttachOptions,
-} from "../../../shared/plugin-api/index.js";
-import {
-  HOST_PLUGIN_API_VERSION,
-  PLUGIN_CATEGORIES,
-  PLUGIN_PERMISSIONS,
-  type AiTurnDraft,
-  type CliReceipt,
-  type DetectedCameraFace,
-  type FaceStagePosture,
-  type LanHttpRequest,
-  type LanHttpResponse,
-  type LanRoomSession,
-  type LocalizedText,
-  type NativeLanHttpRequest,
-  type NativeLanRoomInfo,
-  type NativeLanRoomPort,
-  type PluginAuthSnapshot,
-  type PluginCategory,
-  type PluginDependencyStatus,
-  type PluginEvent,
-  type PluginFailure,
-  type PluginLifecycleState,
-  type PluginManifest,
-  type PluginPermission,
-  type PluginServiceDependency,
-  type PluginServiceDescriptor,
-  type PluginServiceId,
-  type PluginSnapshot,
-  type PluginStagePresentation,
-  type PluginStageCapsuleSurface,
-  type PluginStageDrawerSurface,
-  type PluginStageHostChrome,
-  type PluginStageSlot,
-  type PluginStageSurfaces,
-  type PluginVoiceTool,
-  type ResumableStageView,
-  type StageDrawerDetent,
-  type ToolCallBailResult,
-  type UserTurnBailResult,
 } from "../../../shared/plugin-api/index.js";
 
 export {
@@ -86,7 +66,7 @@ export {
   type StageDrawerDetent,
   type ToolCallBailResult,
   type UserTurnBailResult,
-};
+} from "../../../shared/plugin-api/index.js";
 
 export type Dispose = () => void | Promise<void>;
 

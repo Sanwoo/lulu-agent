@@ -2,6 +2,7 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chacha20::cipher::{KeyInit, KeyIvInit, StreamCipher};
 use sha2::{Digest, Sha256};
+use std::fmt::Write;
 
 pub fn random<const N: usize>() -> [u8; N] {
     let mut bytes = [0; N];
@@ -9,7 +10,13 @@ pub fn random<const N: usize>() -> [u8; N] {
     bytes
 }
 pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
 }
 pub fn unhex32(value: &str) -> Result<[u8; 32], String> {
     if value.len() != 64 {
@@ -36,17 +43,22 @@ pub fn shared(public: [u8; 32], private: [u8; 32]) -> Result<[u8; 32], String> {
     }
     Ok(salsa20::hsalsa::<salsa20::cipher::consts::U10>(&secret.into(), &[0; 16].into()).into())
 }
-pub fn media(key: &[u8; 32], nonce: &[u8], data: &[u8]) -> Vec<u8> {
-    let mut out = data.to_vec();
+fn apply_media(key: &[u8; 32], nonce: &[u8], data: &mut [u8]) {
     let mut iv = [0; 12];
     iv[4..].copy_from_slice(nonce);
-    chacha20::ChaCha20::new(key.into(), (&iv).into()).apply_keystream(&mut out);
+    chacha20::ChaCha20::new(key.into(), (&iv).into()).apply_keystream(data);
+}
+pub fn media(key: &[u8; 32], nonce: &[u8], data: &[u8]) -> Vec<u8> {
+    let mut out = data.to_vec();
+    apply_media(key, nonce, &mut out);
     out
 }
 pub fn encrypt_media(key: &[u8; 32], data: &[u8]) -> Vec<u8> {
     let nonce: [u8; 8] = random();
-    let mut out = nonce.to_vec();
-    out.extend(media(key, &nonce, data));
+    let mut out = Vec::with_capacity(8 + data.len());
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(data);
+    apply_media(key, &nonce, &mut out[8..]);
     out
 }
 pub fn decrypt_media(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
@@ -65,7 +77,7 @@ pub fn rc4(key: &[u8], data: &[u8]) -> Vec<u8> {
 fn signature(path: &str, data: &str, hash: Option<&str>, signed: &[u8]) -> String {
     let mut input = format!("POST&{path}&data={data}");
     if let Some(hash) = hash {
-        input.push_str(&format!("&rc4_hash__={hash}"));
+        let _ = write!(input, "&rc4_hash__={hash}");
     }
     input.push('&');
     input.push_str(&STANDARD.encode(signed));
@@ -75,14 +87,15 @@ pub fn cloud_request(
     security: &[u8],
     path: &str,
     data: &str,
-) -> (Vec<(&'static str, String)>, Vec<u8>) {
-    let mut nonce = random::<8>().to_vec();
+) -> (Vec<(&'static str, String)>, [u8; 32]) {
+    let mut nonce = [0u8; 12];
+    nonce[..8].copy_from_slice(&random::<8>());
     let minutes = (std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs()
         / 60) as u32;
-    nonce.extend(minutes.to_be_bytes());
+    nonce[8..].copy_from_slice(&minutes.to_be_bytes());
     cloud_with_nonce(security, path, data, &nonce)
 }
 fn cloud_with_nonce(
@@ -90,8 +103,11 @@ fn cloud_with_nonce(
     path: &str,
     data: &str,
     nonce: &[u8],
-) -> (Vec<(&'static str, String)>, Vec<u8>) {
-    let signed = Sha256::digest([security, nonce].concat()).to_vec();
+) -> (Vec<(&'static str, String)>, [u8; 32]) {
+    let mut digest = Sha256::new();
+    digest.update(security);
+    digest.update(nonce);
+    let signed: [u8; 32] = digest.finalize().into();
     let hash = signature(path, data, None, &signed);
     let data = STANDARD.encode(rc4(&signed, data.as_bytes()));
     let hash = STANDARD.encode(rc4(&signed, hash.as_bytes()));

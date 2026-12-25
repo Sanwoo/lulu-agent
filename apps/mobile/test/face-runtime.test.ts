@@ -74,7 +74,6 @@ describe("RN face runtime contract", () => {
       assert.equal(resolveFaceExpressionRecipe(id), recipe);
     }
 
-    console.log("RN face catalog: 63 canonical recipes validated");
   });
 
   it("replays a plugin recipe registered before the UI bridge attaches and removes it on dispose", () => {

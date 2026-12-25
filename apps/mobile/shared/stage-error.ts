@@ -22,14 +22,22 @@ export interface StageError extends Error {
   cause?: unknown;
 }
 
+function createStageFieldsError(
+  failure: StageFailure,
+  message: string,
+  options: { cause?: unknown; name?: string } & Record<string, unknown>,
+): StageError {
+  const { cause, name, ...extra } = options;
+  const error = new Error(message, cause === undefined ? undefined : { cause });
+  if (name) error.name = name;
+  return Object.assign(error, { stage: failure.stage, code: failure.code, reason: failure.reason }, extra);
+}
+
 export function createStageError(
   failure: StageFailure,
   options: { cause?: unknown; name?: string } & Record<string, unknown> = {},
 ): StageError {
-  const { cause, name, ...extra } = options;
-  const error = new Error(formatStageMessage(failure), cause === undefined ? undefined : { cause });
-  if (name) error.name = name;
-  return Object.assign(error, { stage: failure.stage, code: failure.code, reason: failure.reason }, extra);
+  return createStageFieldsError(failure, formatStageMessage(failure), options);
 }
 
 /**
@@ -42,10 +50,7 @@ export function createBareStageError(
   failure: StageFailure,
   options: { cause?: unknown; name?: string } & Record<string, unknown> = {},
 ): StageError {
-  const { cause, name, ...extra } = options;
-  const error = new Error(failure.reason, cause === undefined ? undefined : { cause });
-  if (name) error.name = name;
-  return Object.assign(error, { stage: failure.stage, code: failure.code, reason: failure.reason }, extra);
+  return createStageFieldsError(failure, failure.reason, options);
 }
 
 export interface ParsedStageMessage {

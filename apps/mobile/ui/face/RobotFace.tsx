@@ -27,7 +27,7 @@ interface Geometry {
 
 const shift = { dx: 0, dy: 0 };
 
-export function StageBackdrop({ width, height, insets, resolveToken, surfaceY }: Geometry & { surfaceY: number | null }) {
+export const StageBackdrop = memo(function StageBackdrop({ width, height, insets, resolveToken, surfaceY }: Geometry & { surfaceY: number | null }) {
   const picture = (() => {
     const size = { width, height };
     const recorder = Skia.PictureRecorder();
@@ -44,7 +44,7 @@ export function StageBackdrop({ width, height, insets, resolveToken, surfaceY }:
       <Picture picture={picture} />
     </Canvas>
   );
-}
+});
 
 interface FaceFrame {
   from: FaceVisualState;

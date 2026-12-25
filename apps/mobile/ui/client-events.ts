@@ -1,5 +1,4 @@
-import type { StartupSnapshot } from "../shared/protocol";
-import type { ClientEvent } from "../shared/protocol";
+import type { ClientEvent, StartupSnapshot } from "../shared/protocol";
 import { applyPluginOutput } from "../shared/plugin-output";
 
 /** 非副作用连接事件到启动快照的纯投影。 */

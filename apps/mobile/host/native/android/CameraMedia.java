@@ -42,7 +42,9 @@ public final class CameraMedia {
     private Surface output, previewSurface;
     private SurfaceTexture texture, previewTexture;
     private int oes, program;
+    private int locSampler, locMatrix, locPosition, locTexCoord;
     private int previewWidth, previewHeight;
+    private final MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
     private final float[] matrix=new float[16];
     private final Map<Long,Long> arrivals=new HashMap<>();
     private final FloatBuffer quad=ByteBuffer.allocateDirect(16*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -102,6 +104,8 @@ public final class CameraMedia {
         program=GLES20.glCreateProgram(); GLES20.glAttachShader(program,vertex); GLES20.glAttachShader(program,fragment); GLES20.glLinkProgram(program);
         GLES20.glDeleteShader(vertex); GLES20.glDeleteShader(fragment);
         int[] ok=new int[1]; GLES20.glGetProgramiv(program,GLES20.GL_LINK_STATUS,ok,0); if(ok[0]==0) throw new IllegalStateException("camera_shader_link");
+        locSampler=GLES20.glGetUniformLocation(program,"s"); locMatrix=GLES20.glGetUniformLocation(program,"m");
+        locPosition=GLES20.glGetAttribLocation(program,"p"); locTexCoord=GLES20.glGetAttribLocation(program,"uv");
     }
     private void current(EGLSurface surface) { if(!EGL14.eglMakeCurrent(display,surface,surface,egl)) throw new IllegalStateException("camera_egl_current"); }
     private void draw(int outWidth,int outHeight,boolean fit) {
@@ -111,8 +115,8 @@ public final class CameraMedia {
             int w=Math.round(width*scale),h=Math.round(height*scale); GLES20.glViewport((outWidth-w)/2,(outHeight-h)/2,w,h);
         }
         GLES20.glUseProgram(program); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES,oes);
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(program,"s"),0); GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program,"m"),1,false,matrix,0);
-        int p=GLES20.glGetAttribLocation(program,"p"),uv=GLES20.glGetAttribLocation(program,"uv");
+        GLES20.glUniform1i(locSampler,0); GLES20.glUniformMatrix4fv(locMatrix,1,false,matrix,0);
+        int p=locPosition,uv=locTexCoord;
         quad.position(0); GLES20.glEnableVertexAttribArray(p); GLES20.glVertexAttribPointer(p,2,GLES20.GL_FLOAT,false,16,quad);
         quad.position(2); GLES20.glEnableVertexAttribArray(uv); GLES20.glVertexAttribPointer(uv,2,GLES20.GL_FLOAT,false,16,quad);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4); GLES20.glDisableVertexAttribArray(p); GLES20.glDisableVertexAttribArray(uv);
@@ -137,9 +141,8 @@ public final class CameraMedia {
         });
     }
     private void drain() {
-        MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
         for(;;) {
-            int index=codec.dequeueOutputBuffer(info,0);
+            int index=codec.dequeueOutputBuffer(bufferInfo,0);
             if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 MediaFormat format=codec.getOutputFormat();
                 width=format.getInteger(MediaFormat.KEY_WIDTH); height=format.getInteger(MediaFormat.KEY_HEIGHT);

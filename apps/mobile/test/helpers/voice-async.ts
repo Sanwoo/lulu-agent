@@ -1,9 +1,6 @@
 import type { VoiceAudioPort, VoiceSocket } from "../../business/voice/index.js";
 
-
-export function check(condition: unknown, message: string): void {
-  if (!condition) throw new Error(message);
-}
+export { check } from "./async.js";
 
 export class MockVoiceSocket implements VoiceSocket {
   writes: Array<Record<string, any>> = [];
@@ -19,8 +16,8 @@ export class MockVoiceSocket implements VoiceSocket {
     });
   }
 
-  async write(value: string): Promise<void> {
-    this.writes.push(JSON.parse(value));
+  async write(value: string | Uint8Array): Promise<void> {
+    if (typeof value === "string") this.writes.push(JSON.parse(value));
   }
 
   async close(): Promise<void> {
@@ -38,6 +35,16 @@ export class MockVoiceSocket implements VoiceSocket {
       this.pending.push(raw);
     }
   }
+}
+
+export function createPassiveAudio(): VoiceAudioPort {
+  return {
+    beginWake: () => 0, startWake: async () => true, requestPermission: () => "granted",
+    start: () => {}, stop: () => {}, enqueue: () => {}, clearPlayback: () => {}, setMuted: () => {},
+    setCaptureMode: () => {}, playReadyCue: () => {}, drainCapture: () => [],
+    status: () => ({ state: "running", permission: "granted", error: "", queuedPlaybackMs: 0,
+      captureMode: "idle", wakeWord: "", kwsReady: true }),
+  };
 }
 
 export function readDoubaoToolOutput(writes: Array<Record<string, any>>, callId: string): Record<string, any> {

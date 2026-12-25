@@ -5,7 +5,7 @@ use md5::{Digest, Md5};
 use reqwest::{Client, Method, header};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::HashMap, error::Error as _, time::Duration};
+use std::{collections::HashMap, error::Error as _, fmt::Write, time::Duration};
 
 fn api_network_error(stage: &str, error: reqwest::Error) -> String {
     let code = if error.is_timeout() {
@@ -17,7 +17,7 @@ fn api_network_error(stage: &str, error: reqwest::Error) -> String {
     let mut detail = format!("[stage=camera.cloud.{stage} code={code}] {error}");
     let mut cause = error.source();
     while let Some(error) = cause {
-        detail.push_str(&format!(" | {error}"));
+        let _ = write!(detail, " | {error}");
         cause = error.source();
     }
     detail
@@ -82,19 +82,17 @@ impl Cloud {
         if !["cn", "de", "i2", "ru", "sg", "us"].contains(&region) {
             return Err("camera_region_unsupported".into());
         }
+        let client = || {
+            Client::builder()
+                .timeout(Duration::from_secs(20))
+                .user_agent("Go-http-client/1.1")
+        };
         Ok(Self {
-            login: Client::builder()
+            login: client()
                 .redirect(reqwest::redirect::Policy::none())
-                .timeout(Duration::from_secs(20))
-                .user_agent("Go-http-client/1.1")
                 .build()
                 .map_err(|_| "camera_http_init")?,
-            api: Client::builder()
-                .http1_only()
-                .timeout(Duration::from_secs(20))
-                .user_agent("Go-http-client/1.1")
-                .build()
-                .map_err(|_| "camera_http_init")?,
+            api: client().http1_only().build().map_err(|_| "camera_http_init")?,
             #[cfg(test)]
             test_base: None,
             credentials: Credentials {
@@ -300,12 +298,7 @@ impl Cloud {
                 ],
             )
             .await?;
-        if let Some(path) = result["captchaURL"].as_str().filter(|v| !v.is_empty()) {
-            let rejected = !self.attempt.captcha.is_empty();
-            self.captcha(path).await?;
-            if rejected {
-                self.state["error"] = "camera_captcha_rejected".into();
-            }
+        if self.handle_captcha(&result).await? {
             return Ok(());
         }
         if let Some(notification) = result["notificationUrl"].as_str().filter(|v| !v.is_empty()) {
@@ -338,6 +331,17 @@ impl Cloud {
             .ok_or("camera_password_rejected")?
             .into();
         self.finish().await
+    }
+    async fn handle_captcha(&mut self, result: &Value) -> Result<bool, String> {
+        let Some(path) = result["captchaURL"].as_str().filter(|v| !v.is_empty()) else {
+            return Ok(false);
+        };
+        let rejected = !self.attempt.captcha.is_empty();
+        self.captcha(path).await?;
+        if rejected {
+            self.state["error"] = "camera_captcha_rejected".into();
+        }
+        Ok(true)
     }
     async fn captcha(&mut self, path: &str) -> Result<(), String> {
         self.attempt.captcha_url = path.into();
@@ -389,12 +393,7 @@ impl Cloud {
                 &cookies,
             )
             .await?;
-        if let Some(path) = result["captchaURL"].as_str().filter(|v| !v.is_empty()) {
-            let rejected = !self.attempt.captcha.is_empty();
-            self.captcha(path).await?;
-            if rejected {
-                self.state["error"] = "camera_captcha_rejected".into();
-            }
+        if self.handle_captcha(&result).await? {
             return Ok(());
         }
         if result["code"] != 0 {
@@ -405,11 +404,11 @@ impl Cloud {
         Ok(())
     }
     pub async fn refresh_captcha(&mut self) -> Result<(), String> {
-        let path = self.attempt.captcha_url.clone();
-        if self.state["state"] != "captcha" || path.is_empty() {
+        if self.state["state"] != "captcha" || self.attempt.captcha_url.is_empty() {
             return Err("camera_challenge_missing".into());
         }
         self.attempt.captcha.clear();
+        let path = std::mem::take(&mut self.attempt.captcha_url);
         self.captcha(&path).await
     }
     pub async fn resend_ticket(&mut self) -> Result<(), String> {
@@ -434,7 +433,8 @@ impl Cloud {
         self.verify_ticket(answer).await
     }
     async fn verify_ticket(&mut self, answer: String) -> Result<(), String> {
-        self.attempt.step = LoginStep::Verify(answer.clone());
+        let ticket: String = answer.trim().into();
+        self.attempt.step = LoginStep::Verify(answer);
         let result = self
             .request(
                 Method::POST,
@@ -442,7 +442,7 @@ impl Cloud {
                 &[],
                 &[
                     ("_flag", self.attempt.flag.clone()),
-                    ("ticket", answer.trim().into()),
+                    ("ticket", ticket),
                     ("trust", "false".into()),
                     ("_json", "true".into()),
                 ],
@@ -546,16 +546,15 @@ impl Cloud {
             return Err("camera_account_expired".into());
         }
         let (form, signed) = crypto::cloud_request(&security, path, &data.to_string());
-        let prefix = if self.credentials.region == "cn" {
-            String::new()
-        } else {
-            format!("{}.", self.credentials.region)
-        };
         let cookie = format!(
             "userId={}; cUserId={}; serviceToken={}",
             self.credentials.user_id, self.credentials.c_user_id, self.credentials.service_token
         );
-        let api_url = format!("https://{prefix}api.io.mi.com/app{path}");
+        let api_url = if self.credentials.region == "cn" {
+            format!("https://api.io.mi.com/app{path}")
+        } else {
+            format!("https://{}.api.io.mi.com/app{path}", self.credentials.region)
+        };
         #[cfg(test)]
         let api_url = self.test_base.as_ref().map_or(api_url, |base| {
             base.join(&format!("/app{path}")).unwrap().to_string()
@@ -580,14 +579,15 @@ impl Cloud {
             .bytes()
             .await
             .map_err(|error| api_network_error("read", error))?;
-        let result: Value = if let Ok(bytes) = STANDARD.decode(&raw) {
+        let mut result: Value = if let Ok(bytes) = STANDARD.decode(&raw) {
             serde_json::from_slice(&crypto::rc4(&signed, &bytes))
                 .map_err(|_| "camera_cloud_response_invalid")?
         } else {
             serde_json::from_slice(&raw).map_err(|_| "camera_cloud_response_invalid")?
         };
-        match result["code"].as_i64() {
-            Some(0) => Ok(result["result"].clone()),
+        let code = result["code"].as_i64();
+        match code {
+            Some(0) => Ok(result["result"].take()),
             Some(-10001 | -10000 | -10004 | 3) => Err("camera_account_expired".into()),
             Some(code) => Err(format!("camera_cloud_rejected_{code}")),
             None => Err("camera_cloud_response_invalid".into()),

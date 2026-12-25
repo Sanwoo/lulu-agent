@@ -10,6 +10,24 @@ import type {
   UndercoverSurfaceMode,
 } from "../../../../shared/plugin-public/undercover.js";
 
+export function defaultAbortableSleep(
+  ms: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export type UndercoverFaceSlot =
   | "host_lobby"
   | "host_dealing"
@@ -138,24 +156,6 @@ export function resolveStagePresentation(input: {
     case "game_over":
       return { active: true, facePosture: { kind: "split_left", widthRatio: 0.3 }, surfaces, hostChrome };
   }
-}
-
-export function defaultAbortableSleep(
-  ms: number,
-  signal?: AbortSignal,
-): Promise<void> {
-  if (ms <= 0 || signal?.aborted) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 export interface UndercoverChoreographyOptions {

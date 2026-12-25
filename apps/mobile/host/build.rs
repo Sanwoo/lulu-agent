@@ -16,7 +16,8 @@ fn native_sources(directory: &str) -> Vec<PathBuf> {
 
 fn main() {
     build_audio::configure();
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
+    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os == "ios" {
         let mut native = cc::Build::new();
         for source in native_sources("native/ios").into_iter().chain(native_sources("native")) {
             println!("cargo:rerun-if-changed={}", source.display());
@@ -24,7 +25,7 @@ fn main() {
         }
         native.flag("-fobjc-arc").flag("-fblocks").compile("lulu_native_ports");
     }
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("ios")
+    if target_os != "ios"
         || env::var("CARGO_CFG_TARGET_ARCH").as_deref() != Ok("aarch64")
     {
         return;

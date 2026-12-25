@@ -80,7 +80,7 @@ public final class DeviceCameraBridge {
             this.facesMonotonicMs = facesMonotonicMs;
             this.hfovDeg = hfovDeg;
             this.seq = seq;
-            this.faces = faces != null ? faces : new float[0];
+            this.faces = faces != null ? faces : EMPTY_FACES;
         }
     }
 
@@ -110,7 +110,7 @@ public final class DeviceCameraBridge {
             this.facesMonotonicMs = facesMonotonicMs;
             this.hfovDeg = hfovDeg;
             this.seq = seq;
-            this.faces = faces != null ? faces : new float[0];
+            this.faces = faces != null ? faces : EMPTY_FACES;
         }
     }
 
@@ -147,6 +147,7 @@ public final class DeviceCameraBridge {
     private final int facing; // 0 = front, 1 = back
     private final HandlerThread thread;
     private final Handler handler;
+    private static final float[] EMPTY_FACES = new float[0];
     private final Object lock = new Object();
 
     private CameraDevice cameraDevice;
@@ -162,7 +163,13 @@ public final class DeviceCameraBridge {
     private volatile boolean closed;
 
     private byte[] latestNv21;
-    private float[] latestFaces = new float[0];
+    private byte[] yuvRowScratch;
+    private float[] latestFaces = EMPTY_FACES;
+    private final float[][] faceCandidates = new float[16][6];
+    private final Paint previewPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Matrix previewMatrix = new Matrix();
+    private final Rect previewRect = new Rect();
+    private final ByteArrayOutputStream previewJpegOut = new ByteArrayOutputStream();
     private long facesUpdatedAtMs;
     private long facesMonotonicMs;
     private int rawWidth;
@@ -393,11 +400,6 @@ public final class DeviceCameraBridge {
                                             }
                                             captureSession = session;
                                             try {
-                                                Range<Integer> currentRange =
-                                                        chooseFpsRange(availableFpsRanges, maxFps);
-                                                if (currentRange != null) {
-                                                    req.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, currentRange);
-                                                }
                                                 session.setRepeatingRequest(req.build(), captureCallback, handler);
                                                 openLatch.countDown();
                                             } catch (CameraAccessException | RuntimeException err) {
@@ -531,7 +533,7 @@ public final class DeviceCameraBridge {
         if (rawFaces == null || rawFaces.length == 0 || active == null || active.width() <= 0 || active.height() <= 0) {
             synchronized (lock) {
                 if (!closed) {
-                    latestFaces = new float[0];
+                    latestFaces = EMPTY_FACES;
                     facesUpdatedAtMs = now;
                     facesMonotonicMs = monoMs;
                 }
@@ -543,7 +545,7 @@ public final class DeviceCameraBridge {
         float activeW = (float) active.width();
         float activeH = (float) active.height();
 
-        float[][] candidates = new float[Math.min(16, rawFaces.length)][6];
+        float[][] candidates = faceCandidates;
         int count = 0;
         for (Face f : rawFaces) {
             if (f == null) continue;
@@ -681,7 +683,7 @@ public final class DeviceCameraBridge {
         }
     }
 
-    private static byte[] yuv420ToNv21(Image image) {
+    private byte[] yuv420ToNv21(Image image) {
         int width = image.getWidth();
         int height = image.getHeight();
         byte[] nv21 = new byte[width * height + (width * height) / 2];
@@ -696,7 +698,10 @@ public final class DeviceCameraBridge {
             yBuf.get(nv21, 0, width * height);
             pos = width * height;
         } else {
-            byte[] row = new byte[yRowStride];
+            if (yuvRowScratch == null || yuvRowScratch.length < yRowStride) {
+                yuvRowScratch = new byte[yRowStride];
+            }
+            byte[] row = yuvRowScratch;
             for (int r = 0; r < height; r++) {
                 int len = Math.min(yRowStride, yBuf.remaining());
                 yBuf.get(row, 0, len);
@@ -721,10 +726,12 @@ public final class DeviceCameraBridge {
     }
 
     private Bitmap decodeUprightBitmap(byte[] encoded, int targetMax) {
+        return decodeUprightBitmap(encoded, targetMax, computeUprightRotationDegrees(), facing == 0);
+    }
+
+    private Bitmap decodeUprightBitmap(byte[] encoded, int targetMax, int rotation, boolean mirrorHorizontal) {
         Bitmap src = BitmapFactory.decodeByteArray(encoded, 0, encoded.length);
         if (src == null) return null;
-        int rotation = computeUprightRotationDegrees();
-        boolean mirrorHorizontal = (facing == 0);
         int rotatedW = (rotation == 90 || rotation == 270) ? src.getHeight() : src.getWidth();
         int rotatedH = (rotation == 90 || rotation == 270) ? src.getWidth() : src.getHeight();
         int rotatedLongest = Math.max(rotatedW, rotatedH);
@@ -754,9 +761,10 @@ public final class DeviceCameraBridge {
     private void renderPreviewFrame(Preview view, byte[] nv21, int w, int h) {
         if (!view.surfaceAvailable) return;
         YuvImage yuv = new YuvImage(nv21, ImageFormat.NV21, w, h, null);
-        ByteArrayOutputStream jpegOut = new ByteArrayOutputStream();
-        if (!yuv.compressToJpeg(new Rect(0, 0, w, h), 72, jpegOut)) return;
-        byte[] jpegBytes = jpegOut.toByteArray();
+        previewRect.set(0, 0, w, h);
+        previewJpegOut.reset();
+        if (!yuv.compressToJpeg(previewRect, 72, previewJpegOut)) return;
+        byte[] jpegBytes = previewJpegOut.toByteArray();
         Bitmap bmp = decodeUprightBitmap(jpegBytes, 0);
         if (bmp == null) return;
 
@@ -775,10 +783,10 @@ public final class DeviceCameraBridge {
                         float scale = Math.max((float) cw / (float) bw, (float) ch / (float) bh);
                         float dx = (cw - bw * scale) * 0.5f;
                         float dy = (ch - bh * scale) * 0.5f;
-                        Matrix fit = new Matrix();
-                        fit.postScale(scale, scale);
-                        fit.postTranslate(dx, dy);
-                        canvas.drawBitmap(bmp, fit, new Paint(Paint.FILTER_BITMAP_FLAG));
+                        previewMatrix.reset();
+                        previewMatrix.postScale(scale, scale);
+                        previewMatrix.postTranslate(dx, dy);
+                        canvas.drawBitmap(bmp, previewMatrix, previewPaint);
                     }
                     synchronized (lock) {
                         previewDisplayed = true;
@@ -852,7 +860,7 @@ public final class DeviceCameraBridge {
             fallbackDim = maxDimension;
             facesSnapshot = (facesUpdatedAtMs > 0 && (now - facesUpdatedAtMs) <= 1500 && latestFaces != null)
                     ? latestFaces.clone()
-                    : new float[0];
+                    : EMPTY_FACES;
         }
         int targetMax = Math.max(160, Math.min(1920, reqMaxDimension > 0 ? reqMaxDimension : fallbackDim));
         YuvImage yuv = new YuvImage(nv21, ImageFormat.NV21, w, h, null);
@@ -867,7 +875,7 @@ public final class DeviceCameraBridge {
             return new Snapshot(encoded, w, h, ts, monoMs, facesMonoMs, fov, seq, facesSnapshot);
         }
 
-        Bitmap transformed = decodeUprightBitmap(encoded, targetMax);
+        Bitmap transformed = decodeUprightBitmap(encoded, targetMax, rotation, mirrorHorizontal);
         if (transformed == null) return null;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         boolean ok = transformed.compress(Bitmap.CompressFormat.JPEG, 78, out);
@@ -899,7 +907,7 @@ public final class DeviceCameraBridge {
             seq = frames;
             facesSnapshot = (facesUpdatedAtMs > 0 && (now - facesUpdatedAtMs) <= 1500 && latestFaces != null)
                     ? latestFaces.clone()
-                    : new float[0];
+                    : EMPTY_FACES;
         }
         return new FacesSnapshot(w, h, ts, monoMs, facesMonoMs, fov, seq, facesSnapshot);
     }
@@ -1021,7 +1029,7 @@ public final class DeviceCameraBridge {
             closed = true;
             boundPreview = null;
             latestNv21 = null;
-            latestFaces = new float[0];
+            latestFaces = EMPTY_FACES;
         }
         WeakReference<DeviceCameraBridge> currentRef = sessions.get(id);
         if (currentRef != null) {
@@ -1057,12 +1065,11 @@ public final class DeviceCameraBridge {
         private String wantedSessionId = "";
         private DeviceCameraBridge bridge;
         private DeviceCameraBridge lastClosedEmitted;
-        private boolean destroyed;
         private final Consumer<Map<String, Object>> publishState;
         private final Handler main = new Handler(Looper.getMainLooper());
         private final Runnable observer = new Runnable() {
             @Override public void run() {
-                if (destroyed || wantedSessionId.isEmpty()) return;
+                if (wantedSessionId.isEmpty()) return;
                 reconcileBinding();
                 DeviceCameraBridge current = bridge;
                 if (current != null) {
@@ -1126,7 +1133,6 @@ public final class DeviceCameraBridge {
         }
 
         public void bind(String sessionId) {
-            if (destroyed) return;
             main.removeCallbacks(observer);
             wantedSessionId = sessionId != null ? sessionId.trim() : "";
             if (!wantedSessionId.isEmpty() && isAttachedToWindow()) {
@@ -1135,13 +1141,6 @@ public final class DeviceCameraBridge {
             } else {
                 detachCurrentBridge();
             }
-        }
-
-        void destroy() {
-            destroyed = true;
-            wantedSessionId = "";
-            main.removeCallbacks(observer);
-            detachCurrentBridge();
         }
 
         @Override protected void onAttachedToWindow() {

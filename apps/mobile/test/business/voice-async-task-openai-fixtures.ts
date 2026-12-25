@@ -1,4 +1,3 @@
-import { Buffer } from "node:buffer";
 import {
   VoiceRuntime,
   VoiceTaskCoordinator,
@@ -27,7 +26,6 @@ export async function verifyOpenAiAsyncTasks() {
   let openAiRun:
     | {
         hooks: VoiceTaskRunHooks;
-        resolve: (value: { answer: string; taskId?: string }) => void;
         reject: (error: Error) => void;
       }
     | undefined;
@@ -37,8 +35,8 @@ export async function verifyOpenAiAsyncTasks() {
   const openAiCoordinator = new VoiceTaskCoordinator({
     defaultLanguage: () => "en-US",
     runTask: async (_prompt, hooks) =>
-      new Promise((resolve, reject) => {
-        openAiRun = { hooks, resolve, reject };
+      new Promise((_resolve, reject) => {
+        openAiRun = { hooks, reject };
       }),
     cancelRunningTask: async () => {
       openAiCancels++;

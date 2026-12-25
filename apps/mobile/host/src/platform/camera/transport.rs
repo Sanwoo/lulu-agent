@@ -3,7 +3,6 @@
 use super::{cloud::Provision, crypto, playback::StartFailure, video::VideoPacket};
 use serde_json::json;
 use std::{
-    collections::HashMap,
     net::{Ipv4Addr, SocketAddr},
     sync::{
         Arc,
@@ -22,9 +21,10 @@ pub(super) const LIMIT: usize = 8 * 1024 * 1024;
 pub(super) type Incoming = Result<(u8, Vec<u8>), String>;
 pub(super) type Outgoing = (Vec<u8>, Option<oneshot::Sender<Result<(), String>>>);
 pub(super) fn message(kind: u8, data: &[u8]) -> Vec<u8> {
-    let mut out = vec![0xf1, kind];
-    out.extend((data.len() as u16).to_be_bytes());
-    out.extend(data);
+    let mut out = Vec::with_capacity(data.len() + 4);
+    out.extend_from_slice(&[0xf1, kind]);
+    out.extend_from_slice(&(data.len() as u16).to_be_bytes());
+    out.extend_from_slice(data);
     out
 }
 async fn exchange(
@@ -92,15 +92,27 @@ pub struct CommandHandle {
     key: [u8; 32],
 }
 
+async fn send_command(
+    sender: &mpsc::Sender<Outgoing>,
+    sequence: &AtomicU16,
+    command: u32,
+    payload: &[u8],
+) -> Result<(), String> {
+    let seq = sequence.fetch_add(1, Ordering::Relaxed);
+    let mut frame = Vec::with_capacity(payload.len() + 16);
+    frame.extend_from_slice(&[0xf1, 0xd0]);
+    frame.extend_from_slice(&((payload.len() + 12) as u16).to_be_bytes());
+    frame.extend_from_slice(&[0xd1, 0]);
+    frame.extend_from_slice(&seq.to_be_bytes());
+    frame.extend_from_slice(&((payload.len() as u32 + 4).to_be_bytes()));
+    frame.extend_from_slice(&command.to_be_bytes());
+    frame.extend_from_slice(payload);
+    send_packet(sender, frame).await
+}
+
 impl CommandHandle {
     async fn send_raw(&self, command: u32, payload: &[u8]) -> Result<(), String> {
-        let seq = self.sequence.fetch_add(1, Ordering::Relaxed);
-        let mut data = vec![0xd1, 0];
-        data.extend(seq.to_be_bytes());
-        data.extend((payload.len() as u32 + 4).to_be_bytes());
-        data.extend(command.to_be_bytes());
-        data.extend(payload);
-        send_packet(&self.sender, message(0xd0, &data)).await
+        send_command(&self.sender, &self.sequence, command, payload).await
     }
 
     pub async fn pan_tilt(&self, direction: &str) -> Result<(), String> {
@@ -177,8 +189,9 @@ impl Connection {
         let (incoming, receiver) = mpsc::channel::<Incoming>(16);
         let replies = sender.clone();
         let reader = tokio::spawn(async move {
-            let mut channels: HashMap<u8, Vec<u8>> = HashMap::new();
             let result: Result<(), String> = async {
+                let mut channels = [Vec::new(), Vec::new()];
+                let mut packet = Vec::new();
                 loop {
                     let mut header = [0; 8];
                     timeout(Duration::from_secs(15), read.read_exact(&mut header))
@@ -189,7 +202,8 @@ impl Connection {
                     if header[2] != 0x68 || size < 4 {
                         return Err("camera_tcp_frame_invalid".into());
                     }
-                    let mut packet = vec![0; size];
+                    packet.clear();
+                    packet.resize(size, 0);
                     read.read_exact(&mut packet)
                         .await
                         .map_err(|error| format!("[stage=camera.lan.read_payload code=camera_connection_ended] {error}"))?;
@@ -207,7 +221,7 @@ impl Connection {
                             if channel != 0 && channel != 2 {
                                 continue;
                             }
-                            let buffer = channels.entry(channel).or_default();
+                            let buffer = &mut channels[usize::from(channel / 2)];
                             buffer.extend_from_slice(&packet[8..]);
                             if buffer.len() > LIMIT + 4 {
                                 return Err("camera_packet_too_large".into());
@@ -282,13 +296,7 @@ impl Connection {
         })
     }
     async fn command(&self, command: u32, payload: &[u8]) -> Result<(), String> {
-        let seq = self.sequence.fetch_add(1, Ordering::Relaxed);
-        let mut data = vec![0xd1, 0];
-        data.extend(seq.to_be_bytes());
-        data.extend((payload.len() as u32 + 4).to_be_bytes());
-        data.extend(command.to_be_bytes());
-        data.extend(payload);
-        send_packet(&self.sender, message(0xd0, &data)).await
+        send_command(&self.sender, &self.sequence, command, payload).await
     }
     async fn receive(&mut self) -> Result<(u8, Vec<u8>), String> {
         self.receiver

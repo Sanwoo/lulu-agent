@@ -28,6 +28,13 @@ interface AgentTaskHandle {
   readonly completion: Promise<AgentRunResult>;
 }
 
+function backgroundTaskError(pluginId: string, code: string, reason: string): Error {
+  return Object.assign(new Error(reason), {
+    stage: `plugin:${pluginId}:ai.runBackgroundTask`,
+    code,
+  });
+}
+
 /**
  * Starts one foreground-lane Worker without touching UI action checks. The
  * caller owns the single-worker lock; this function only assigns the stable
@@ -464,22 +471,18 @@ export class AgentRuntime {
       });
     }
     if (this.isClosed() || this.models.isOAuthActive) {
-      throw Object.assign(
-        new Error(formatMessage("runtimeATaskOrSigninIsActiveStopIt")),
-        {
-          stage: `plugin:${pluginId}:ai.runBackgroundTask`,
-          code: "ERR_PLUGIN_RUNTIME_BUSY",
-        },
+      throw backgroundTaskError(
+        pluginId,
+        "ERR_PLUGIN_RUNTIME_BUSY",
+        formatMessage("runtimeATaskOrSigninIsActiveStopIt"),
       );
     }
     if (this.activePluginTaskIds.size >= 1) {
       // 后台插件共用一个执行槽，避免多个无界面任务同时消耗模型和工具资源。
-      throw Object.assign(
-        new Error("Another plugin background task is already running"),
-        {
-          stage: `plugin:${pluginId}:ai.runBackgroundTask`,
-          code: "ERR_PLUGIN_BACKGROUND_TASK_BUSY",
-        },
+      throw backgroundTaskError(
+        pluginId,
+        "ERR_PLUGIN_BACKGROUND_TASK_BUSY",
+        "Another plugin background task is already running",
       );
     }
     const handled = await this.evaluatePluginUserTurn(text);
@@ -487,12 +490,10 @@ export class AgentRuntime {
       return handled;
     }
     if (!this.executor) {
-      throw Object.assign(
-        new Error(formatMessage("runtimeConfigureAChatModelInConnectionsFirst")),
-        {
-          stage: `plugin:${pluginId}:ai.runBackgroundTask`,
-          code: "ERR_PLUGIN_MODEL_UNCONFIGURED",
-        },
+      throw backgroundTaskError(
+        pluginId,
+        "ERR_PLUGIN_MODEL_UNCONFIGURED",
+        formatMessage("runtimeConfigureAChatModelInConnectionsFirst"),
       );
     }
     const bgTaskId = `task_plugin_${randomUUID()}`;

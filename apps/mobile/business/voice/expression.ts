@@ -39,6 +39,14 @@ const AUTONOMOUS_DEFAULT_MS = 2_500;
 const MIN_DURATION_MS = 1_000;
 const MAX_DURATION_MS = 15_000;
 
+function expressionArgumentError(reason: string): Error {
+  return createBareStageError({
+    code: "INVALID_ARGUMENT",
+    stage: "tool.set_lulu_expression.arguments",
+    reason,
+  });
+}
+
 /**
  * Holds the expression a voice turn requested on top of the existing face state.
  * Explicit requests replace each other; autonomous requests are refused while an
@@ -56,19 +64,11 @@ export class VoiceExpressionOverlay implements VoiceExpressionHost {
   set(request: VoiceExpressionRequest): VoiceExpressionResult {
     const expression = this.expressionFor(request.expression);
     if (request.intent !== "explicit" && request.intent !== "autonomous") {
-      throw createBareStageError({
-        code: "INVALID_ARGUMENT",
-        stage: "tool.set_lulu_expression.arguments",
-        reason: "intent must be explicit or autonomous",
-      });
+      throw expressionArgumentError("intent must be explicit or autonomous");
     }
     if (request.intent === "autonomous") {
       if (!AUTONOMOUS_EXPRESSIONS.has(expression)) {
-        throw createBareStageError({
-          code: "INVALID_ARGUMENT",
-          stage: "tool.set_lulu_expression.arguments",
-          reason: `${expression} is not an autonomous expression`,
-        });
+        throw expressionArgumentError(`${expression} is not an autonomous expression`);
       }
       if (this.active?.intent === "explicit") {
         return { applied: false, expression, intent: "autonomous", duration_ms: AUTONOMOUS_DEFAULT_MS, reason: "explicit_expression_active" };
@@ -92,11 +92,7 @@ export class VoiceExpressionOverlay implements VoiceExpressionHost {
 
   private expressionFor(value: unknown): CanonicalFaceExpression {
     if (typeof value !== "string" || !CANONICAL_EXPRESSIONS.has(value)) {
-      throw createBareStageError({
-        code: "INVALID_ARGUMENT",
-        stage: "tool.set_lulu_expression.arguments",
-        reason: `Unknown face expression ${JSON.stringify(value)}`,
-      });
+      throw expressionArgumentError(`Unknown face expression ${JSON.stringify(value)}`);
     }
     return value as CanonicalFaceExpression;
   }
@@ -104,11 +100,7 @@ export class VoiceExpressionOverlay implements VoiceExpressionHost {
   private explicitDuration(value: unknown): number {
     if (value === undefined) return EXPLICIT_DEFAULT_MS;
     if (typeof value !== "number" || !Number.isInteger(value) || value < MIN_DURATION_MS || value > MAX_DURATION_MS) {
-      throw createBareStageError({
-        code: "INVALID_ARGUMENT",
-        stage: "tool.set_lulu_expression.arguments",
-        reason: "duration_ms must be an integer from 1000 to 15000",
-      });
+      throw expressionArgumentError("duration_ms must be an integer from 1000 to 15000");
     }
     return value;
   }

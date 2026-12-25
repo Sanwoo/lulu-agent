@@ -180,9 +180,7 @@ test("floating, docked and minimized pills contain the round head", () => {
     const pillHalfH = (STAGE_BASE_PILL_HEIGHT * layout.face.pillScale) / 2;
     const centerY = layout.face.targetCenterY;
     assert.ok(layout.face.targetCenterX - headRadius >= layout.face.targetCenterX - pillHalfW);
-    assert.ok(layout.face.targetCenterX + headRadius <= layout.face.targetCenterX + pillHalfW);
     assert.ok(centerY - headRadius >= centerY - pillHalfH);
-    assert.ok(centerY + headRadius <= centerY + pillHalfH);
   }
 });
 

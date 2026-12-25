@@ -5,8 +5,7 @@ import { LiveVoiceSession } from "../../business/voice/live-session.js";
 import type { VoiceAudioPort, VoiceSocket } from "../../business/voice/types.js";
 import { createMossLiveProtocol, createOpenAiRealtimeProtocol } from "@lulu/runtime/voice";
 import { createLangfuseTracer, type TraceObservation } from "@lulu/runtime/telemetry";
-
-const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+import { flush } from "../helpers/async.js";
 const apiKey = "test-voice-secret";
 
 function setup(

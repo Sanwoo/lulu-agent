@@ -1,8 +1,7 @@
 //! iOS UNUserNotificationCenter + UIApplication background-grace FFI bindings for `ScheduleHost`.
 use super::{
-    ANDROID_DAILY_KEEPALIVE_CAP_MS, ANDROID_SESSION_KEEPALIVE_CAP_MS, PostNotificationInput,
-    QuietHoursSnapshotInput, ScheduleAlarmInput, ScheduleAlarmSyncResult, ScheduleExactAlarmStatus,
-    ScheduleKeepAliveState, ScheduleNativeEvent, format_backend_error,
+    PostNotificationInput, QuietHoursSnapshotInput, ScheduleAlarmInput, ScheduleAlarmSyncResult,
+    ScheduleExactAlarmStatus, ScheduleKeepAliveState, ScheduleNativeEvent, format_backend_error,
 };
 use std::ffi::{CStr, CString, c_char};
 
@@ -41,6 +40,16 @@ unsafe fn take_c_string(ptr: *mut c_char) -> Option<String> {
     Some(text)
 }
 
+unsafe fn ffi_error(
+    err_ptr: *mut c_char,
+    stage: &str,
+    code: &str,
+    default_detail: &str,
+) -> String {
+    let detail = unsafe { take_c_string(err_ptr) }.unwrap_or_else(|| default_detail.to_owned());
+    format_backend_error(stage, code, &detail)
+}
+
 fn map_permission(code: i32) -> &'static str {
     match code {
         1 => "granted",
@@ -62,13 +71,14 @@ pub fn request_permission_blocking() -> Result<String, String> {
     let mut err_ptr: *mut c_char = std::ptr::null_mut();
     let code = unsafe { lulu_schedule_request_permission(&mut err_ptr) };
     if code < 0 {
-        let detail = unsafe { take_c_string(err_ptr) }
-            .unwrap_or_else(|| "ERR_IOS_NOTIFICATION_PERMISSION: Authorization failed".into());
-        return Err(format_backend_error(
-            "schedule_native.ios.requestPermission",
-            "ERR_IOS_NOTIFICATION_PERMISSION",
-            &detail,
-        ));
+        return Err(unsafe {
+            ffi_error(
+                err_ptr,
+                "schedule_native.ios.requestPermission",
+                "ERR_IOS_NOTIFICATION_PERMISSION",
+                "ERR_IOS_NOTIFICATION_PERMISSION: Authorization failed",
+            )
+        });
     }
     let _ = unsafe { take_c_string(err_ptr) };
     Ok(map_permission(code).into())
@@ -101,13 +111,14 @@ pub fn sync_upcoming_alarms(alarms: &[ScheduleAlarmInput]) -> Result<ScheduleAla
         lulu_schedule_sync_alarms(c_json.as_ptr(), &mut synced, &mut cancelled, &mut err_ptr)
     };
     if ok == 0 {
-        let detail = unsafe { take_c_string(err_ptr) }
-            .unwrap_or_else(|| "ERR_IOS_NOTIFICATION_SCHEDULE_FAILED".into());
-        return Err(format_backend_error(
-            "schedule_native.ios.syncUpcomingAlarms",
-            "ERR_IOS_NOTIFICATION_SCHEDULE_FAILED",
-            &detail,
-        ));
+        return Err(unsafe {
+            ffi_error(
+                err_ptr,
+                "schedule_native.ios.syncUpcomingAlarms",
+                "ERR_IOS_NOTIFICATION_SCHEDULE_FAILED",
+                "ERR_IOS_NOTIFICATION_SCHEDULE_FAILED",
+            )
+        });
     }
     let _ = unsafe { take_c_string(err_ptr) };
     Ok(ScheduleAlarmSyncResult {
@@ -147,13 +158,14 @@ pub fn post_notification(payload: &PostNotificationInput) -> Result<String, Stri
     let ok = unsafe { lulu_schedule_post_notification(c_json.as_ptr(), &mut id_ptr, &mut err_ptr) };
     if ok == 0 {
         let _ = unsafe { take_c_string(id_ptr) };
-        let detail = unsafe { take_c_string(err_ptr) }
-            .unwrap_or_else(|| "ERR_IOS_NOTIFICATION_POST_FAILED".into());
-        return Err(format_backend_error(
-            "schedule_native.ios.postNotification",
-            "ERR_IOS_NOTIFICATION_POST_FAILED",
-            &detail,
-        ));
+        return Err(unsafe {
+            ffi_error(
+                err_ptr,
+                "schedule_native.ios.postNotification",
+                "ERR_IOS_NOTIFICATION_POST_FAILED",
+                "ERR_IOS_NOTIFICATION_POST_FAILED",
+            )
+        });
     }
     let _ = unsafe { take_c_string(err_ptr) };
     Ok(unsafe { take_c_string(id_ptr) }.unwrap_or_default())
@@ -164,16 +176,7 @@ pub fn set_android_keep_alive(
     _has_running_check: bool,
     _next_trigger_at_ms: Option<f64>,
 ) -> Result<ScheduleKeepAliveState, String> {
-    Ok(ScheduleKeepAliveState {
-        active: false,
-        has_running_check: false,
-        quota_exhausted: false,
-        daily_used_ms: 0.0,
-        daily_cap_ms: ANDROID_DAILY_KEEPALIVE_CAP_MS,
-        session_used_ms: 0.0,
-        session_cap_ms: ANDROID_SESSION_KEEPALIVE_CAP_MS,
-        reason: String::new(),
-    })
+    Ok(ScheduleKeepAliveState::inactive())
 }
 
 pub fn begin_ios_background_grace(label: &str) -> Result<String, String> {
@@ -189,13 +192,14 @@ pub fn begin_ios_background_grace(label: &str) -> Result<String, String> {
     };
     if ok == 0 {
         let _ = unsafe { take_c_string(handle_ptr) };
-        let detail = unsafe { take_c_string(err_ptr) }
-            .unwrap_or_else(|| "ERR_IOS_BACKGROUND_TASK_INVALID".into());
-        return Err(format_backend_error(
-            "schedule_native.ios.beginBackgroundGrace",
-            "ERR_IOS_BACKGROUND_TASK_INVALID",
-            &detail,
-        ));
+        return Err(unsafe {
+            ffi_error(
+                err_ptr,
+                "schedule_native.ios.beginBackgroundGrace",
+                "ERR_IOS_BACKGROUND_TASK_INVALID",
+                "ERR_IOS_BACKGROUND_TASK_INVALID",
+            )
+        });
     }
     let _ = unsafe { take_c_string(err_ptr) };
     Ok(unsafe { take_c_string(handle_ptr) }.unwrap_or_default())

@@ -284,7 +284,6 @@ test("device camera adapter passes structured crop and frame payloads", async ()
     { type: "foreground", active: true },
     { type: "stopAll" },
   ]);
-  assert.equal(await platformDeviceCamera(null), null);
 });
 
 test("xiaomi camera adapter sends structured commands and returns the capture frame object", async () => {

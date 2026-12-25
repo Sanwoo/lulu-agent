@@ -22,7 +22,7 @@ import type { FaceTokenKey } from "./face/face-drawing";
 
 import { describeHostError, readSystemLanguage } from "./client";
 import type { PluginFailure } from "../shared/plugin-api";
-import type { ClientEvent, StageSlot, StartupSnapshot } from "../shared/protocol";
+import type { StageSlot, StartupSnapshot } from "../shared/protocol";
 
 import { StageBackdrop, StageFace } from "./face/RobotFace";
 import { DOCK_HEIGHT } from "./stage/window-layout";

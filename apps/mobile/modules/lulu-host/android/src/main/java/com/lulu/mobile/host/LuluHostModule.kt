@@ -189,7 +189,7 @@ private object LuluHostBridge {
   fun copyLinuxArchive(destination: String) {
     val context = checkNotNull(application) { "Android application context is unavailable" }
     context.assets.open("lulu-alpine-rootfs.bin").use { input ->
-      File(destination).outputStream().use { output -> input.copyTo(output) }
+      File(destination).outputStream().use { output -> input.copyTo(output, 64 * 1024) }
     }
   }
 

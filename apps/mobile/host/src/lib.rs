@@ -91,10 +91,10 @@ impl HostError {
     }
 
     fn tagged(stage: &'static str, reason: String) -> Self {
-        if let Some((tag, _)) = reason.strip_prefix("[stage=").and_then(|text| text.split_once("] ")) {
-            if let Some((stage, code)) = tag.split_once(" code=") {
-                return Self { stage: stage.to_owned(), code: Some(code.to_owned()), reason, cause: None };
-            }
+        if let Some((tag, _)) = reason.strip_prefix("[stage=").and_then(|text| text.split_once("] "))
+            && let Some((stage, code)) = tag.split_once(" code=")
+        {
+            return Self { stage: stage.to_owned(), code: Some(code.to_owned()), reason, cause: None };
         }
         Self::new(stage, reason)
     }

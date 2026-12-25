@@ -45,6 +45,10 @@ export function createVoiceTools(host: VoiceToolHost, apiKey: string) {
     ...(host.schedule ? createVoiceScheduleTools(host.schedule, host.sessionId ?? "") : []),
   ];
 
+  const toolErrorFunction = (toolName: string) =>
+    (_context: unknown, error: unknown) =>
+      redactText(JSON.stringify({ error: toolFailure(`tool.${toolName}`, error) }));
+
   const builtinTools = definitions.map(({ schema, execute }) =>
     tool({
       name: schema.name,
@@ -52,12 +56,7 @@ export function createVoiceTools(host: VoiceToolHost, apiKey: string) {
       parameters: schema.parameters,
       // Preserve the provider/native failure in the model-visible receipt as well
       // as the socket observer's execution record.
-      errorFunction: (_context, error) =>
-        redactText(
-          JSON.stringify({
-            error: toolFailure(`tool.${schema.name}`, error),
-          }),
-        ),
+      errorFunction: toolErrorFunction(schema.name),
       execute: async (args, _context, details) => {
         const record = (args ?? {}) as Record<string, unknown>;
         await guardVoiceTool(schema.name, record);
@@ -82,12 +81,7 @@ export function createVoiceTools(host: VoiceToolHost, apiKey: string) {
       name: pluginTool.name,
       description: pluginTool.description,
       parameters,
-      errorFunction: (_context, error) =>
-        redactText(
-          JSON.stringify({
-            error: toolFailure(`tool.${pluginTool.name}`, error),
-          }),
-        ),
+      errorFunction: toolErrorFunction(pluginTool.name),
       execute: async (args) => {
         const record = (args ?? {}) as Record<string, unknown>;
         await guardVoiceTool(pluginTool.name, record);

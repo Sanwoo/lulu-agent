@@ -1,6 +1,7 @@
 import {
   ScheduleError,
   type QuietHoursWindow,
+  type ScheduleSettings,
 } from "@lulu/runtime/schedule";
 import {
   normalizeArgs,
@@ -25,6 +26,10 @@ export function executeManageQuietHours(
 ): Record<string, unknown> {
   const rawArgs = normalizeArgs(input);
   const action = strOpt(rawArgs.action) ?? "";
+  const result = (settings: ScheduleSettings) => ({
+    settings,
+    isQuietNow: engine.isQuietHoursNow(),
+  });
   if (!VALID_QUIET_ACTIONS.has(action)) {
     throw new ScheduleError({
       stage: "schedule.quiet_hours.validate",
@@ -34,10 +39,7 @@ export function executeManageQuietHours(
   }
 
   if (action === "list") {
-    return {
-      settings: engine.getSettings(),
-      isQuietNow: engine.isQuietHoursNow(),
-    };
+    return result(engine.getSettings());
   }
 
   if (action === "set_enabled") {
@@ -49,8 +51,7 @@ export function executeManageQuietHours(
         reason: "enabled (true/false) is required for set_enabled",
       });
     }
-    const settings = engine.setQuietHoursEnabled(enabled);
-    return { settings, isQuietNow: engine.isQuietHoursNow() };
+    return result(engine.setQuietHoursEnabled(enabled));
   }
 
   if (action === "add") {
@@ -98,7 +99,7 @@ export function executeManageQuietHours(
     if (enabled && !settings.quietHoursEnabled && enableGlobal !== false) {
       settings = engine.setQuietHoursEnabled(true);
     }
-    return { settings, isQuietNow: engine.isQuietHoursNow() };
+    return result(settings);
   }
 
   const windowId = strOpt(rawArgs.windowId ?? rawArgs.id);
@@ -111,8 +112,7 @@ export function executeManageQuietHours(
   }
 
   if (action === "remove") {
-    const settings = engine.removeQuietHoursWindow(windowId);
-    return { settings, isQuietNow: engine.isQuietHoursNow() };
+    return result(engine.removeQuietHoursWindow(windowId));
   }
 
   const startMinute = parseMinuteOfDay(
@@ -136,6 +136,5 @@ export function executeManageQuietHours(
     ...(daysOfWeek !== undefined ? { daysOfWeek } : {}),
     ...(enabled !== undefined ? { enabled } : {}),
   };
-  const settings = engine.updateQuietHoursWindow(windowId, patch);
-  return { settings, isQuietNow: engine.isQuietHoursNow() };
+  return result(engine.updateQuietHoursWindow(windowId, patch));
 }

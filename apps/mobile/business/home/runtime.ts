@@ -12,7 +12,6 @@ import {
   DirectMiotTransportAdapter,
   listHomeDevices,
   rankDocuments,
-  searchHomeEntities,
   HomeAssistantGateway,
   homeControlInstruction,
   HomeAssistantRestTransport,
@@ -68,8 +67,6 @@ import {
   validateSaved,
 } from "./runtime-config.js";
 import {
-  type HomeCapability,
-  type HomeCapabilityDevice,
   type HomeCapabilityListResult,
   cameraCaptureError,
   coerceControlValue,
@@ -84,7 +81,6 @@ import type {
   HomeSettings,
   HomeSourceStatus,
 } from "../../shared/protocol/home.js";
-import { createBareStageError } from "../../shared/stage-error.js";
 
 export type {
   HomeCapabilityDevice,
@@ -108,6 +104,15 @@ export interface HomeAction {
   connectionId: string;
   signal?: AbortSignal;
 }
+
+function initialSourceStatuses(): Record<HomeSourceId, HomeSourceStatus> {
+  return {
+    direct_miot: { enabled: false, configured: false, healthy: false, entityCount: 0, error: null },
+    external_ha: { enabled: false, configured: false, healthy: false, entityCount: 0, error: null },
+    simulation: { enabled: false, configured: true, healthy: false, entityCount: 0, error: null },
+  };
+}
+
 /** One appliance capability projected for the Pi and realtime voice tools. */
 export class HomeRuntime {
   private saved: SavedHome;
@@ -119,11 +124,7 @@ export class HomeRuntime {
   private oauth?: MiotOAuthClient;
   private lastError: string | null = null;
   private connectionError?: JsonObject;
-  private sourceStatuses: Record<HomeSourceId, HomeSourceStatus> = {
-    direct_miot: { enabled: false, configured: false, healthy: false, entityCount: 0, error: null },
-    external_ha: { enabled: false, configured: false, healthy: false, entityCount: 0, error: null },
-    simulation: { enabled: false, configured: true, healthy: false, entityCount: 0, error: null },
-  };
+  private sourceStatuses: Record<HomeSourceId, HomeSourceStatus> = initialSourceStatuses();
   private controllers = new Set<AbortController>();
   private sockets = new Set<HomeRegistrySocket>();
   private actions = new Set<string>();
@@ -327,11 +328,7 @@ export class HomeRuntime {
     this.actions.clear();
     this.lastError = null;
     this.connectionError = undefined;
-    this.sourceStatuses = {
-      direct_miot: { enabled: false, configured: false, healthy: false, entityCount: 0, error: null },
-      external_ha: { enabled: false, configured: false, healthy: false, entityCount: 0, error: null },
-      simulation: { enabled: false, configured: true, healthy: false, entityCount: 0, error: null },
-    };
+    this.sourceStatuses = initialSourceStatuses();
     // An old queue is allowed to settle as unknown, never to hold new commands.
     this.commandQueue = Promise.resolve();
   }
@@ -706,6 +703,21 @@ export class HomeRuntime {
       removeEventListener: socket.removeEventListener.bind(socket),
     } as HomeRegistrySocket;
   }
+  private directTransport(
+    auth: MiotOAuthClient,
+    region: MiotRegion,
+    generation: number,
+  ): DirectMiotTransportAdapter {
+    return new DirectMiotTransportAdapter({
+      client: new MiotHttpClient({
+        region,
+        fetch: this.network(generation),
+        getAccessToken: () => auth.tokens.getAccessToken(),
+      }),
+      specs: this.specResolver(generation),
+      allowedEntities: ["*"],
+    });
+  }
   private guardTransport(
     transport: HaTransportAdapter,
     generation: number,
@@ -759,14 +771,10 @@ export class HomeRuntime {
     const generation = this.generation;
     const promise = this.openConnection(generation);
     this.connecting = promise;
-    void promise.then(
-      () => {
-        if (this.connecting === promise) this.connecting = undefined;
-      },
-      () => {
-        if (this.connecting === promise) this.connecting = undefined;
-      },
-    );
+    const clear = () => {
+      if (this.connecting === promise) this.connecting = undefined;
+    };
+    void promise.then(clear, clear);
     return promise;
   }
   private async openConnection(generation: number): Promise<HomeConnection> {
@@ -865,15 +873,7 @@ export class HomeRuntime {
           const auth = this.auth(true);
           await auth.tokens.getAccessToken();
           this.assertCurrent(generation);
-          const direct = new DirectMiotTransportAdapter({
-            client: new MiotHttpClient({
-              region,
-              fetch: this.network(generation),
-              getAccessToken: () => auth.tokens.getAccessToken(),
-            }),
-            specs: this.specResolver(generation),
-            allowedEntities: ["*"],
-          });
+          const direct = this.directTransport(auth, region, generation);
           definitions = await direct.discover();
           dashboardEntities = definitions.map((d) => ({ ...d, source: "direct_miot" as const }));
           transport = direct;
@@ -976,15 +976,7 @@ export class HomeRuntime {
             const auth = this.auth(true);
             await auth.tokens.getAccessToken();
             this.assertCurrent(generation);
-            const direct = new DirectMiotTransportAdapter({
-              client: new MiotHttpClient({
-                region,
-                fetch: this.network(generation),
-                getAccessToken: () => auth.tokens.getAccessToken(),
-              }),
-              specs: this.specResolver(generation),
-              allowedEntities: ["*"],
-            });
+            const direct = this.directTransport(auth, region, generation);
             const defs = await direct.discover();
             subTransports.set("direct_miot", direct);
             for (const d of defs) {
@@ -1255,8 +1247,9 @@ export class HomeRuntime {
       ].filter(Boolean).join(" "),
       appliance,
     }));
+    const documentsById = new Map(documents.map(doc => [doc.id, doc]));
     const ranked = query.trim()
-      ? rankDocuments(query, documents).map(match => documents.find(doc => doc.id === match.id)!)
+      ? rankDocuments(query, documents).map(match => documentsById.get(match.id)!)
       : documents;
     const devices = ranked.slice(page, page + 30).map(({ appliance }) => ({
       applianceId: appliance.id,

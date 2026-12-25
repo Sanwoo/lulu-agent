@@ -3,47 +3,29 @@ import { HomeRuntime } from "../../business/home/runtime.js";
 import { VoiceRuntime, type VoiceAudioPort, type VoiceSocket } from "../../business/voice/index.js";
 import { createOpenAiRealtimeProtocol } from "@lulu/runtime/voice";
 import { createLangfuseTracer } from "@lulu/runtime/telemetry";
-import { wait } from "../helpers/async.js";
-
-function check(condition: unknown, message: string): void {
-  if (!condition) throw new Error(message);
-}
-class Socket implements VoiceSocket {
-  writes: any[] = [];
-  private reader?: (value: string | null) => void;
-  private pending: Array<string | null> = [];
-  read(): Promise<string | null> {
-    if (this.pending.length) return Promise.resolve(this.pending.shift()!);
-    return new Promise((resolve) => { this.reader = resolve; });
-  }
-  async write(value: string) { this.writes.push(JSON.parse(value)); }
-  async close() { this.push(null); }
-  push(value: unknown) {
-    const raw = value === null ? null : JSON.stringify(value);
-    if (this.reader) { const read = this.reader; this.reader = undefined; read(raw); }
-    else this.pending.push(raw);
-  }
-}
+import { check, wait } from "../helpers/async.js";
+import { createMemoryVault } from "../helpers/factories.js";
+import { MockVoiceSocket } from "../helpers/voice-async.js";
 
 export async function verifyOpenAiVoiceRuntime() {
-  const slots = new Map<string, string>([["voice", JSON.stringify({ apiKey: "doubao-old" })]]);
-  const vault = { get: (key: string) => slots.get(key) ?? "", set: (key: string, value: string) => { slots.set(key, value); }, remove: (key: string) => { slots.delete(key); } };
-  let queuedPlaybackMs = 0, playbackClears = 0, starts = 0, mode = "idle";
+  const vault = createMemoryVault({ voice: JSON.stringify({ apiKey: "doubao-old" }) });
+  const slots = vault.slots;
+  let queuedPlaybackMs = 0, playbackClears = 0, mode = "idle";
   const audio: VoiceAudioPort = {
     beginWake: () => 0, startWake: async () => { audio.setCaptureMode("kws"); return true; },
-    requestPermission: () => "granted", start: () => { starts++; }, stop: () => { mode = "idle"; },
+    requestPermission: () => "granted", start: () => {}, stop: () => { mode = "idle"; },
     enqueue: (pcm) => { queuedPlaybackMs += pcm.length / 48; }, clearPlayback: () => { queuedPlaybackMs = 0; playbackClears++; },
     setMuted: () => {}, setCaptureMode: (next) => { mode = next; }, playReadyCue: () => {}, drainCapture: () => [],
     status: () => ({ state: "running", permission: "granted", error: "", queuedPlaybackMs, captureMode: mode, wakeWord: "", kwsReady: true }),
   };
-  const sockets: Socket[] = [], headers: Array<Record<string, string>> = [];
+  const sockets: MockVoiceSocket[] = [], headers: Array<Record<string, string>> = [];
   let audioStarted = 0;
   const home = new HomeRuntime({ vault });
   await home.configure({ mode: "simulation" });
   const voice = new VoiceRuntime({
     vault, audio, protocol: createOpenAiRealtimeProtocol({ model: "gpt-realtime" }),
     canAutoStandby: () => false,
-    connect: async (url, options) => { check(url.endsWith("?model=gpt-realtime"), "OpenAI model missing from URL"); headers.push(options.headers); const socket = new Socket(); sockets.push(socket); return socket; },
+    connect: async (url, options) => { check(url.endsWith("?model=gpt-realtime"), "OpenAI model missing from URL"); headers.push(options.headers); const socket = new MockVoiceSocket(); sockets.push(socket); return socket; },
     onState: (state) => { if (state.phase === "speaking") audioStarted++; },
     requestTask: async () => "任务完成", cancelTask: () => {},
     home: () => home,
@@ -81,7 +63,7 @@ export async function verifyOpenAiVoiceRuntime() {
   check(truncate?.item_id === "item-1" && truncate.audio_end_ms === 8, "truncate did not use heard audio duration");
   const cancel = socket.writes.find((item) => item.type === "response.cancel");
   check(typeof cancel?.event_id === "string" && playbackClears > 0, "manual interrupt missed cancel or local clear");
-  socket.push({ type: "error", error: { event_id: cancel.event_id, message: "no active response" } });
+  socket.push({ type: "error", error: { event_id: cancel!.event_id, message: "no active response" } });
   socket.push({ type: "response.done", response: { id: "r1", status: "cancelled" } });
   socket.push({ type: "response.output_audio.delta", response_id: "r2", item_id: "item-2", content_index: 0, delta: Buffer.alloc(960).toString("base64") });
   await wait(45);

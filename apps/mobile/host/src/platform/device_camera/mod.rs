@@ -87,7 +87,6 @@ mod platform {
 }
 
 static SESSIONS: OnceLock<Mutex<HashMap<String, Weak<Session>>>> = OnceLock::new();
-static TOKIO_HANDLE: OnceLock<tokio::runtime::Handle> = OnceLock::new();
 
 use crate::error::format_backend_error;
 
@@ -102,18 +101,6 @@ pub(super) fn lookup_session(session_id: &str) -> Option<Arc<Session>> {
         .unwrap()
         .get(session_id)
         .and_then(Weak::upgrade)
-}
-
-#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
-pub(super) fn tokio_handle() -> Option<tokio::runtime::Handle> {
-    TOKIO_HANDLE
-        .get()
-        .cloned()
-        .or_else(|| tokio::runtime::Handle::try_current().ok())
-}
-
-fn remember_tokio_handle(handle: &tokio::runtime::Handle) {
-    let _ = TOKIO_HANDLE.set(handle.clone());
 }
 
 
@@ -189,6 +176,26 @@ pub struct DetectedCameraNativeFace {
     pub height: f64,
     /// Normalized detector confidence in `[0.0, 1.0]`.
     pub confidence: f64,
+}
+
+impl DetectedCameraNativeFace {
+    pub(super) fn normalized(
+        track_id: u32,
+        offset_x: f64,
+        offset_y: f64,
+        width: f64,
+        height: f64,
+        confidence: f64,
+    ) -> Self {
+        Self {
+            track_id,
+            offset_x: offset_x.clamp(-1.0, 1.0),
+            offset_y: offset_y.clamp(-1.0, 1.0),
+            width: width.clamp(0.0, 1.0),
+            height: height.clamp(0.0, 1.0),
+            confidence: confidence.clamp(0.0, 1.0),
+        }
+    }
 }
 
 /// One downscaled JPEG frame captured from the device front or back camera.
@@ -287,8 +294,6 @@ pub(super) struct Session {
     pub id: String,
     pub facing: String,
     pub backend: SessionBackend,
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
-    pub runtime: tokio::runtime::Handle,
     pub closed: AtomicBool,
 }
 
@@ -320,28 +325,41 @@ fn normalize_facing(facing: &str) -> Result<&'static str, String> {
     }
 }
 
+fn session_open_params(
+    requested_id: Option<&str>,
+    facing: &str,
+    max_dimension: i32,
+    max_fps: i32,
+) -> Result<(String, &'static str, i32, i32), String> {
+    let normalized_facing = normalize_facing(facing)?;
+    let clamped_dim = max_dimension.clamp(160, 1920);
+    let clamped_fps = max_fps.clamp(1, 30);
+    let id = requested_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    Ok((id, normalized_facing, clamped_dim, clamped_fps))
+}
+
+pub(super) fn facing_code(facing: &str) -> i32 {
+    if facing == "back" { 1 } else { 0 }
+}
+
 impl Session {
     fn open_platform(
-        runtime: tokio::runtime::Handle,
         requested_id: Option<&str>,
         facing: &str,
         max_dimension: i32,
         max_fps: i32,
     ) -> Result<Arc<Self>, String> {
-        let normalized_facing = normalize_facing(facing)?;
-        let clamped_dim = max_dimension.clamp(160, 1920);
-        let clamped_fps = max_fps.clamp(1, 30);
-        let id = requested_id
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(ToOwned::to_owned)
-            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let (id, normalized_facing, clamped_dim, clamped_fps) =
+            session_open_params(requested_id, facing, max_dimension, max_fps)?;
         let backend = platform::PlatformSession::open(&id, normalized_facing, clamped_dim, clamped_fps)?;
         let session = Arc::new(Self {
             id: id.clone(),
             facing: normalized_facing.into(),
             backend: SessionBackend::Platform(backend),
-            runtime,
             closed: AtomicBool::new(false),
         });
         sessions()
@@ -357,14 +375,8 @@ impl Session {
         max_dimension: i32,
         max_fps: i32,
     ) -> Result<Arc<Self>, String> {
-        let normalized_facing = normalize_facing(facing)?;
-        let clamped_dim = max_dimension.clamp(160, 1920);
-        let clamped_fps = max_fps.clamp(1, 30);
-        let id = requested_id
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(ToOwned::to_owned)
-            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let (id, normalized_facing, clamped_dim, clamped_fps) =
+            session_open_params(requested_id, facing, max_dimension, max_fps)?;
 
         let state = SampleStreamState {
             max_dimension: AtomicI32::new(clamped_dim),
@@ -377,7 +389,6 @@ impl Session {
             id: id.clone(),
             facing: normalized_facing.into(),
             backend: SessionBackend::Sample(state),
-            runtime: tokio::runtime::Handle::current(),
             closed: AtomicBool::new(false),
         });
         let weak = Arc::downgrade(&session);
@@ -477,7 +488,7 @@ impl Session {
             return None;
         }
         let seq = st.frames.load(Ordering::Acquire);
-        let facing_code = if self.facing == "back" { 1 } else { 0 };
+        let facing_code = facing_code(&self.facing);
         let face = build_sample_faces(&self.facing, seq).into_iter().next();
         Some((facing_code, seq, face))
     }
@@ -496,6 +507,29 @@ impl Session {
         }
     }
 
+    async fn wait_for_frame(&self, stage: &'static str, after_seq: u64) -> Result<(), String> {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            if self.closed.load(Ordering::Acquire) {
+                return Err(format!("[stage={stage} code=ERR_DEVICE_CAMERA_CLOSED] Camera session closed"));
+            }
+            if !crate::app_epoch::is_active() {
+                return Err(format!("[stage={stage} code=ERR_DEVICE_CAMERA_BACKGROUNDED] Camera paused while app is in background"));
+            }
+            let status = self.native_status();
+            if let Some(failure) = status.failure {
+                return Err(format_backend_error(stage, "ERR_DEVICE_CAMERA_RUNTIME", &failure));
+            }
+            if status.frames > after_seq {
+                return Ok(());
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return Err(format!("[stage={stage} code=ERR_DEVICE_CAMERA_FRAME_TIMEOUT] Timed out waiting for next camera frame"));
+            }
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+    }
+
     async fn capture_frame(
         self: Arc<Self>,
         max_dimension: i32,
@@ -506,134 +540,90 @@ impl Session {
         } else {
             640
         };
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-        loop {
-            if self.closed.load(Ordering::Acquire) {
-                return Err("[stage=device_camera.capture code=ERR_DEVICE_CAMERA_CLOSED] Camera session closed".into());
-            }
-            if !crate::app_epoch::is_active() {
-                return Err("[stage=device_camera.capture code=ERR_DEVICE_CAMERA_BACKGROUNDED] Camera paused while app is in background".into());
-            }
-            let status = self.native_status();
-            if let Some(failure) = status.failure {
-                return Err(format_backend_error(
-                    "device_camera.capture",
-                    "ERR_DEVICE_CAMERA_RUNTIME",
-                    &failure,
-                ));
-            }
-            if status.frames > after_seq {
-                let s = self.clone();
-                let facing = self.facing.clone();
-                let encoded = tokio::task::spawn_blocking(move || match &s.backend {
-                    SessionBackend::Platform(p) => p.jpeg(clamped_dim),
-                    SessionBackend::Sample(st) => {
-                        let seq = st.frames.load(Ordering::Acquire);
-                        let ts = st.captured_at_ms.load(Ordering::Acquire) as i64;
-                        let mono_ms = crate::host_monotonic_ms();
-                        let effective_dim = clamped_dim.min(st.max_dimension.load(Ordering::Acquire));
-                        let (jpeg, width, height) =
-                            sample_jpeg::encode_sample_jpeg(&s.facing, effective_dim, seq);
-                        let faces = build_sample_faces(&s.facing, seq);
-                        Ok(EncodedFrame {
-                            jpeg,
-                            width,
-                            height,
-                            captured_at_ms: ts,
-                            captured_monotonic_ms: mono_ms,
-                            faces_monotonic_ms: if faces.is_empty() { 0.0 } else { mono_ms },
-                            hfov_deg: 68.0,
-                            seq,
-                            faces,
-                        })
-                    }
+        self.wait_for_frame("device_camera.capture", after_seq).await?;
+        let s = self.clone();
+        let facing = self.facing.clone();
+        let encoded = tokio::task::spawn_blocking(move || match &s.backend {
+            SessionBackend::Platform(p) => p.jpeg(clamped_dim),
+            SessionBackend::Sample(st) => {
+                let seq = st.frames.load(Ordering::Acquire);
+                let ts = st.captured_at_ms.load(Ordering::Acquire) as i64;
+                let mono_ms = crate::host_monotonic_ms();
+                let effective_dim = clamped_dim.min(st.max_dimension.load(Ordering::Acquire));
+                let (jpeg, width, height) =
+                    sample_jpeg::encode_sample_jpeg(&s.facing, effective_dim, seq);
+                let faces = build_sample_faces(&s.facing, seq);
+                Ok(EncodedFrame {
+                    jpeg,
+                    width,
+                    height,
+                    captured_at_ms: ts,
+                    captured_monotonic_ms: mono_ms,
+                    faces_monotonic_ms: if faces.is_empty() { 0.0 } else { mono_ms },
+                    hfov_deg: 68.0,
+                    seq,
+                    faces,
                 })
-                .await
-                .map_err(|err| format!("[stage=device_camera.capture code=ERR_DEVICE_CAMERA_TASK_JOIN] {err}"))??;
+            }
+        })
+        .await
+        .map_err(|err| format!("[stage=device_camera.capture code=ERR_DEVICE_CAMERA_TASK_JOIN] {err}"))??;
 
-                return Ok(DeviceCameraNativeFrame {
-                    jpeg: encoded.jpeg,
-                    width: encoded.width,
-                    height: encoded.height,
-                    facing,
-                    captured_at_ms: encoded.captured_at_ms as f64,
-                    captured_monotonic_ms: encoded.captured_monotonic_ms,
-                    faces_monotonic_ms: encoded.faces_monotonic_ms,
-                    hfov_deg: encoded.hfov_deg,
-                    seq: encoded.seq as f64,
-                    faces: encoded.faces,
-                });
-            }
-            if tokio::time::Instant::now() >= deadline {
-                return Err("[stage=device_camera.capture code=ERR_DEVICE_CAMERA_FRAME_TIMEOUT] Timed out waiting for next camera frame".into());
-            }
-            tokio::time::sleep(Duration::from_millis(15)).await;
-        }
+        Ok(DeviceCameraNativeFrame {
+            jpeg: encoded.jpeg,
+            width: encoded.width,
+            height: encoded.height,
+            facing,
+            captured_at_ms: encoded.captured_at_ms as f64,
+            captured_monotonic_ms: encoded.captured_monotonic_ms,
+            faces_monotonic_ms: encoded.faces_monotonic_ms,
+            hfov_deg: encoded.hfov_deg,
+            seq: encoded.seq as f64,
+            faces: encoded.faces,
+        })
     }
 
     async fn capture_faces(
         self: Arc<Self>,
         after_seq: u64,
     ) -> Result<DeviceCameraNativeFacesFrame, String> {
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-        loop {
-            if self.closed.load(Ordering::Acquire) {
-                return Err("[stage=device_camera.captureFaces code=ERR_DEVICE_CAMERA_CLOSED] Camera session closed".into());
-            }
-            if !crate::app_epoch::is_active() {
-                return Err("[stage=device_camera.captureFaces code=ERR_DEVICE_CAMERA_BACKGROUNDED] Camera paused while app is in background".into());
-            }
-            let status = self.native_status();
-            if let Some(failure) = status.failure {
-                return Err(format_backend_error(
-                    "device_camera.captureFaces",
-                    "ERR_DEVICE_CAMERA_RUNTIME",
-                    &failure,
-                ));
-            }
-            if status.frames > after_seq {
-                let s = self.clone();
-                let facing = self.facing.clone();
-                let faces_frame = tokio::task::spawn_blocking(move || match &s.backend {
-                    SessionBackend::Platform(p) => p.faces_only(),
-                    SessionBackend::Sample(st) => {
-                        let seq = st.frames.load(Ordering::Acquire);
-                        let ts = st.captured_at_ms.load(Ordering::Acquire) as i64;
-                        let mono_ms = crate::host_monotonic_ms();
-                        let (w, h) = sample_jpeg::sample_dimensions(st.max_dimension.load(Ordering::Acquire));
-                        let faces = build_sample_faces(&s.facing, seq);
-                        Ok(FacesOnlyFrame {
-                            width: w,
-                            height: h,
-                            captured_at_ms: ts,
-                            captured_monotonic_ms: mono_ms,
-                            faces_monotonic_ms: if faces.is_empty() { 0.0 } else { mono_ms },
-                            hfov_deg: 68.0,
-                            seq,
-                            faces,
-                        })
-                    }
+        self.wait_for_frame("device_camera.captureFaces", after_seq).await?;
+        let s = self.clone();
+        let facing = self.facing.clone();
+        let faces_frame = tokio::task::spawn_blocking(move || match &s.backend {
+            SessionBackend::Platform(p) => p.faces_only(),
+            SessionBackend::Sample(st) => {
+                let seq = st.frames.load(Ordering::Acquire);
+                let ts = st.captured_at_ms.load(Ordering::Acquire) as i64;
+                let mono_ms = crate::host_monotonic_ms();
+                let (w, h) = sample_jpeg::sample_dimensions(st.max_dimension.load(Ordering::Acquire));
+                let faces = build_sample_faces(&s.facing, seq);
+                Ok(FacesOnlyFrame {
+                    width: w,
+                    height: h,
+                    captured_at_ms: ts,
+                    captured_monotonic_ms: mono_ms,
+                    faces_monotonic_ms: if faces.is_empty() { 0.0 } else { mono_ms },
+                    hfov_deg: 68.0,
+                    seq,
+                    faces,
                 })
-                .await
-                .map_err(|err| format!("[stage=device_camera.captureFaces code=ERR_DEVICE_CAMERA_TASK_JOIN] {err}"))??;
+            }
+        })
+        .await
+        .map_err(|err| format!("[stage=device_camera.captureFaces code=ERR_DEVICE_CAMERA_TASK_JOIN] {err}"))??;
 
-                return Ok(DeviceCameraNativeFacesFrame {
-                    width: faces_frame.width,
-                    height: faces_frame.height,
-                    facing,
-                    captured_at_ms: faces_frame.captured_at_ms as f64,
-                    captured_monotonic_ms: faces_frame.captured_monotonic_ms,
-                    faces_monotonic_ms: faces_frame.faces_monotonic_ms,
-                    hfov_deg: faces_frame.hfov_deg,
-                    seq: faces_frame.seq as f64,
-                    faces: faces_frame.faces,
-                });
-            }
-            if tokio::time::Instant::now() >= deadline {
-                return Err("[stage=device_camera.captureFaces code=ERR_DEVICE_CAMERA_FRAME_TIMEOUT] Timed out waiting for next camera frame".into());
-            }
-            tokio::time::sleep(Duration::from_millis(15)).await;
-        }
+        Ok(DeviceCameraNativeFacesFrame {
+            width: faces_frame.width,
+            height: faces_frame.height,
+            facing,
+            captured_at_ms: faces_frame.captured_at_ms as f64,
+            captured_monotonic_ms: faces_frame.captured_monotonic_ms,
+            faces_monotonic_ms: faces_frame.faces_monotonic_ms,
+            hfov_deg: faces_frame.hfov_deg,
+            seq: faces_frame.seq as f64,
+            faces: faces_frame.faces,
+        })
     }
 
     async fn capture_cropped_portrait(
@@ -685,17 +675,17 @@ impl Session {
 
         static NEXT_PORTRAIT_TMP_SEQ: AtomicU64 = AtomicU64::new(1);
         let tmp_seq = NEXT_PORTRAIT_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let final_dir = portraits_dir.clone();
-        let pid = portrait_id.clone();
+        let pid = portrait_id;
         let tmp_name = format!("{pid}.{tmp_seq}.jpg.tmp");
         let final_name = format!("{pid}.jpg");
-        let tmp_path = final_dir.join(&tmp_name);
-        let final_path = final_dir.join(&final_name);
+        let tmp_path = portraits_dir.join(&tmp_name);
+        let final_path = portraits_dir.join(&final_name);
+        let final_uri = format!("file://{}", portraits_dir.join(&final_name).display());
         let byte_len = cropped.jpeg.len() as u32;
         let jpeg_bytes = cropped.jpeg;
 
         tokio::task::spawn_blocking(move || -> Result<(), String> {
-            fs::create_dir_all(&final_dir).map_err(|err| {
+            fs::create_dir_all(&portraits_dir).map_err(|err| {
                 format!("[stage=device_camera.captureCroppedPortrait code=ERR_PORTRAIT_IO_FAILED] Failed to create portraits dir: {err}")
             })?;
             fs::write(&tmp_path, &jpeg_bytes).map_err(|err| {
@@ -710,7 +700,6 @@ impl Session {
         .await
         .map_err(|err| format!("[stage=device_camera.captureCroppedPortrait code=ERR_DEVICE_CAMERA_TASK_JOIN] {err}"))??;
 
-        let final_uri = format!("file://{}", portraits_dir.join(final_name).display());
         Ok(DeviceCameraNativePortrait {
             uri: final_uri,
             portrait_id: pid,
@@ -722,6 +711,14 @@ impl Session {
     }
 }
 
+fn is_valid_portrait_key(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 fn validate_portrait_id(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -729,11 +726,7 @@ fn validate_portrait_id(raw: &str) -> Result<String, String> {
         let n = NEXT_PORTRAIT_ID.fetch_add(1, Ordering::Relaxed);
         return Ok(format!("portrait-{}-{}", crate::host_monotonic_ms() as u64, n));
     }
-    if trimmed.len() > 64
-        || !trimmed
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-    {
+    if !is_valid_portrait_key(trimmed) {
         return Err(format!(
             "[stage=device_camera.portrait code=ERR_PORTRAIT_INVALID_ID] Invalid portraitId \"{trimmed}\""
         ));
@@ -765,24 +758,14 @@ fn resolve_portrait_path(portraits_dir: &Path, id_or_uri: &str) -> Result<PathBu
                 "[stage=device_camera.deletePortrait code=ERR_PORTRAIT_INVALID_ID] Portrait URI must end with .jpg: \"{trimmed}\""
             ));
         };
-        if stem.is_empty()
-            || stem.len() > 64
-            || !stem
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-        {
+        if !is_valid_portrait_key(stem) {
             return Err(format!(
                 "[stage=device_camera.deletePortrait code=ERR_PORTRAIT_INVALID_ID] Invalid portrait stem \"{stem}\""
             ));
         }
         return Ok(portraits_dir.join(file_name));
     }
-    if trimmed.is_empty()
-        || trimmed.len() > 64
-        || !trimmed
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-    {
+    if !is_valid_portrait_key(trimmed) {
         return Err(format!(
             "[stage=device_camera.deletePortrait code=ERR_PORTRAIT_INVALID_ID] Invalid portraitId \"{trimmed}\""
         ));
@@ -821,9 +804,6 @@ pub struct DeviceCameraHost {
 impl DeviceCameraHost {
     #[cfg(test)]
     fn new_with_portraits_dir(portraits_dir: PathBuf) -> Self {
-        if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            remember_tokio_handle(&handle);
-        }
         Self {
             inner: Arc::new(HostInner {
                 owned: Mutex::new(HashMap::new()),
@@ -838,9 +818,6 @@ impl DeviceCameraHost {
 impl DeviceCameraHost {
     /// Construct an idle host without opening hardware or prompting for camera permission.
     pub fn new(app_data: Option<PathBuf>) -> Self {
-        if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            remember_tokio_handle(&handle);
-        }
         Self {
             inner: Arc::new(HostInner {
                 owned: Mutex::new(HashMap::new()),
@@ -858,7 +835,6 @@ impl DeviceCameraHost {
 
     /// Explicitly request OS camera authorization off the JS engine thread.
     pub async fn request_permission() -> Result<String, String> {
-        remember_tokio_handle(&tokio::runtime::Handle::current());
         tokio::task::spawn_blocking(platform::request_permission_blocking)
             .await
             .map_err(|err| format!("[stage=device_camera.requestPermission code=ERR_CAMERA_PERMISSION_JOIN] {err}"))
@@ -882,11 +858,9 @@ impl DeviceCameraHost {
             if !crate::app_epoch::is_active() {
                 return Err("[stage=device_camera.open code=ERR_DEVICE_CAMERA_BACKGROUNDED] Cannot open phone camera while app is in background".into());
             }
-            let runtime = tokio::runtime::Handle::current();
-            remember_tokio_handle(&runtime);
             let requested = (!session_id.trim().is_empty()).then_some(session_id);
             let session = tokio::task::spawn_blocking(move || {
-                Session::open_platform(runtime, requested.as_deref(), &facing, max_dimension, max_fps)
+                Session::open_platform(requested.as_deref(), &facing, max_dimension, max_fps)
             })
             .await
             .map_err(|err| format!("[stage=device_camera.open code=ERR_DEVICE_CAMERA_OPEN_JOIN] {err}"))??;
@@ -930,11 +904,11 @@ impl DeviceCameraHost {
             if !crate::app_epoch::is_active() {
                 return Err("[stage=device_camera.openSample code=ERR_DEVICE_CAMERA_BACKGROUNDED] Cannot open camera sample in background".into());
             }
-            remember_tokio_handle(&tokio::runtime::Handle::current());
             let requested = (!session_id.trim().is_empty()).then_some(session_id);
             let session = Session::open_sample(requested.as_deref(), &facing, max_dimension, max_fps)?;
             let id = session.id.clone();
-            if let Some(prev) = inner.owned.lock().unwrap().insert(id.clone(), session) {
+            let prev = inner.owned.lock().unwrap().insert(id.clone(), session);
+            if let Some(prev) = prev {
                 prev.close();
             }
             Ok(id)
@@ -961,13 +935,11 @@ impl DeviceCameraHost {
 
     /// Read current JSON status for a session (`frames`, `width`, `height`, `displayed`, `closed`, `failure`).
     pub fn status(&self, session_id: String) -> Result<String, String> {
-        self.inner
-            .owned
-            .lock()
-            .unwrap()
-            .get(&session_id)
-            .map(|s| s.status_json().to_string())
-            .ok_or_else(|| format!("[stage=device_camera.status code=ERR_DEVICE_CAMERA_SESSION_MISSING] Unknown session \"{session_id}\""))
+        let session = self.inner.owned.lock().unwrap().get(&session_id).cloned();
+        match session {
+            Some(session) => Ok(session.status_json().to_string()),
+            None => Err(format!("[stage=device_camera.status code=ERR_DEVICE_CAMERA_SESSION_MISSING] Unknown session \"{session_id}\"")),
+        }
     }
 
     /// Capture the latest (or next after `after_seq`) downscaled JPEG frame as a JS `Uint8Array`.
@@ -1066,7 +1038,8 @@ impl DeviceCameraHost {
 
     /// Close a specific camera session immediately.
     pub fn close_session(&self, session_id: String) {
-        if let Some(session) = self.inner.owned.lock().unwrap().remove(&session_id) {
+        let session = self.inner.owned.lock().unwrap().remove(&session_id);
+        if let Some(session) = session {
             session.close();
         }
     }
@@ -1258,9 +1231,9 @@ mod tests {
             .unwrap();
         assert!(bad_del.contains("ERR_PORTRAIT_INVALID_ID"));
 
-        assert_eq!(host.delete_portrait(portrait.uri.clone()).unwrap(), true);
+        assert!(host.delete_portrait(portrait.uri.clone()).unwrap());
         assert!(!expected_path.exists());
-        assert_eq!(host.delete_portrait("seat_1".to_string()).unwrap(), false);
+        assert!(!host.delete_portrait("seat_1".to_string()).unwrap());
 
         host.stop_all();
         let _ = fs::remove_dir_all(&temp_root);

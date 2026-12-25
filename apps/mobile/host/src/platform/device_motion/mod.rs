@@ -200,7 +200,7 @@ pub struct DeviceMotionNativeSample {
     pub qy: f64,
     pub qz: f64,
     pub monotonic_ms: f64,
-    pub sensor_kind: String,
+    pub sensor_kind: &'static str,
     pub accuracy: i32,
 }
 
@@ -218,7 +218,7 @@ impl Default for DeviceMotionNativeSample {
             qy: 0.0,
             qz: 0.0,
             monotonic_ms: 0.0,
-            sensor_kind: String::new(),
+            sensor_kind: "",
             accuracy: 0,
         }
     }
@@ -238,8 +238,6 @@ pub struct MotionSessionSink {
 }
 
 struct SessionInner {
-    #[allow(dead_code)]
-    id: String,
     state: Mutex<SessionState>,
     notify: Notify,
     backend: Mutex<Option<platform::PlatformSession>>,
@@ -250,7 +248,7 @@ impl MotionSessionSink {
         &self,
         raw_q: [f64; 4],
         monotonic_ms: f64,
-        sensor_kind: &str,
+        sensor_kind: &'static str,
         accuracy: i32,
     ) -> Option<DeviceMotionNativeSample> {
         let mut st = self.inner.state.lock().unwrap();
@@ -259,7 +257,9 @@ impl MotionSessionSink {
         }
         let (heading_deg, delta_deg, q, pitch_deg, roll_deg) = st.acc.update(raw_q)?;
         st.seq += 1;
-        st.status = "streaming".to_string();
+        if st.status != "streaming" {
+            st.status = "streaming".to_string();
+        }
         let sample = DeviceMotionNativeSample {
             seq: st.seq as f64,
             heading_deg,
@@ -272,7 +272,7 @@ impl MotionSessionSink {
             qy: q[2],
             qz: q[3],
             monotonic_ms,
-            sensor_kind: sensor_kind.to_string(),
+            sensor_kind,
             accuracy,
         };
         st.latest = Some(sample.clone());
@@ -288,7 +288,7 @@ impl MotionSessionSink {
         gravity_up: [f64; 3],
         dt_sec: f64,
         monotonic_ms: f64,
-        sensor_kind: &str,
+        sensor_kind: &'static str,
         accuracy: i32,
     ) -> Option<DeviceMotionNativeSample> {
         let (delta_deg, pitch_deg, roll_deg) =
@@ -300,7 +300,9 @@ impl MotionSessionSink {
         let next_heading = st.acc.heading_deg() + delta_deg;
         st.acc.reset(next_heading);
         st.seq += 1;
-        st.status = "streaming".to_string();
+        if st.status != "streaming" {
+            st.status = "streaming".to_string();
+        }
         let half_rad = (-next_heading.to_radians()) * 0.5;
         let sample = DeviceMotionNativeSample {
             seq: st.seq as f64,
@@ -314,7 +316,7 @@ impl MotionSessionSink {
             qy: 0.0,
             qz: half_rad.sin(),
             monotonic_ms,
-            sensor_kind: sensor_kind.to_string(),
+            sensor_kind,
             accuracy,
         };
         st.latest = Some(sample.clone());
@@ -334,9 +336,8 @@ impl MotionSessionSink {
 }
 
 impl SessionInner {
-    fn new(id: String, initial_status: &str) -> Arc<Self> {
+    fn new(initial_status: &str) -> Arc<Self> {
         Arc::new(Self {
-            id,
             state: Mutex::new(SessionState {
                 status: initial_status.to_string(),
                 acc: HeadingAccumulator::new(),
@@ -428,7 +429,7 @@ impl DeviceMotionHost {
         } else {
             session_id
         };
-        let session = SessionInner::new(id.clone(), "starting");
+        let session = SessionInner::new("starting");
         let sink = MotionSessionSink {
             inner: session.clone(),
         };
@@ -479,12 +480,13 @@ impl DeviceMotionHost {
         } else {
             session_id
         };
-        let session = SessionInner::new(id.clone(), "streaming");
+        let session = SessionInner::new("streaming");
         let sink = MotionSessionSink {
             inner: session.clone(),
         };
         sink.push_quaternion([1.0, 0.0, 0.0, 0.0], host_monotonic_ms(), "sample", 3);
-        if let Some(prev) = inner.owned.lock().unwrap().insert(id.clone(), session) {
+        let prev = inner.owned.lock().unwrap().insert(id.clone(), session);
+        if let Some(prev) = prev {
             prev.close_with_status("stopped");
         }
         Ok(id)
@@ -492,8 +494,8 @@ impl DeviceMotionHost {
 
     /// Read current IMU session lifecycle state (`"idle" | "starting" | "streaming" | "paused_background" | "stopped" | "error"`).
     pub fn status(&self, session_id: String) -> Result<String, String> {
-        let guard = self.inner.owned.lock().unwrap();
-        let Some(session) = guard.get(&session_id) else {
+        let session = self.inner.owned.lock().unwrap().get(&session_id).cloned();
+        let Some(session) = session else {
             return Ok("idle".to_string());
         };
         Ok(session.state.lock().unwrap().status.clone())
@@ -535,6 +537,9 @@ impl DeviceMotionHost {
                 if !crate::app_epoch::is_active() {
                     return Err("[stage=device_motion.read code=ERR_DEVICE_MOTION_BACKGROUNDED] IMU paused while app is in background".into());
                 }
+                let notified = session.notify.notified();
+                tokio::pin!(notified);
+                notified.as_mut().enable();
                 {
                     let st = session.state.lock().unwrap();
                     if let Some(err) = &st.failure {
@@ -554,7 +559,7 @@ impl DeviceMotionHost {
                     return Err("[stage=device_motion.read code=ERR_DEVICE_MOTION_TIMEOUT] Timed out waiting for next IMU sample".into());
                 }
                 let remaining = (deadline - now).min(Duration::from_millis(100));
-                let _ = tokio::time::timeout(remaining, session.notify.notified()).await;
+                let _ = tokio::time::timeout(remaining, notified).await;
             }
         }
     }
@@ -623,7 +628,8 @@ impl DeviceMotionHost {
 
     /// Stop and release a specific IMU session immediately.
     pub fn stop_session(&self, session_id: String) {
-        if let Some(session) = self.inner.owned.lock().unwrap().remove(&session_id) {
+        let session = self.inner.owned.lock().unwrap().remove(&session_id);
+        if let Some(session) = session {
             session.close_with_status("stopped");
         }
     }
@@ -747,7 +753,7 @@ mod tests {
 
     #[test]
     fn session_sink_streams_resets_and_tears_down_cleanly() {
-        let session = SessionInner::new("test-imu".to_string(), "streaming");
+        let session = SessionInner::new("streaming");
         let sink = MotionSessionSink {
             inner: session.clone(),
         };

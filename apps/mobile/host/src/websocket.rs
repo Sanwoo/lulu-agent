@@ -15,7 +15,11 @@ use tokio_tungstenite::{
         self, Message,
         client::IntoClientRequest,
         http::{HeaderName, HeaderValue, header::SEC_WEBSOCKET_PROTOCOL},
-        protocol::{CloseFrame, WebSocketConfig, frame::coding::CloseCode},
+        Bytes,
+        protocol::{
+            CloseFrame, WebSocketConfig,
+            frame::{Utf8Bytes, coding::CloseCode},
+        },
     },
 };
 
@@ -46,8 +50,8 @@ struct Received {
 }
 
 enum Packet {
-    Text(String),
-    Binary(Vec<u8>),
+    Text(Utf8Bytes),
+    Binary(Bytes),
 }
 
 impl Packet {
@@ -201,11 +205,11 @@ fn socket_object<'js>(
                     match data {
                         Packet::Text(text) => {
                             event.set("kind", "text")?;
-                            event.set("data", text)?;
+                            event.set("data", text.as_str())?;
                         }
                         Packet::Binary(bytes) => {
                             event.set("kind", "binary")?;
-                            event.set("data", TypedArray::<u8>::new(ctx.clone(), bytes)?)?;
+                            event.set("data", TypedArray::<u8>::new(ctx.clone(), Vec::from(bytes))?)?;
                         }
                     }
                     Ok::<_, rquickjs::Error>(event)
@@ -536,8 +540,8 @@ async fn run_exchange<S>(
             }
             incoming = stream.next(), if pending.is_none() => {
                 match incoming {
-                    Some(Ok(Message::Text(text))) if close_deadline.is_none() => pending = Some(Packet::Text(text.to_string())),
-                    Some(Ok(Message::Binary(bytes))) if close_deadline.is_none() => pending = Some(Packet::Binary(bytes.to_vec())),
+                    Some(Ok(Message::Text(text))) if close_deadline.is_none() => pending = Some(Packet::Text(text)),
+                    Some(Ok(Message::Binary(bytes))) if close_deadline.is_none() => pending = Some(Packet::Binary(bytes)),
                     Some(Ok(Message::Close(frame))) => {
                         let flushed = timeout(IO_WAIT, stream.flush()).await
                             .map_err(|_| timed_out("network.websocket.close", "WebSocket close acknowledgement was not written within 30 seconds"));
@@ -560,19 +564,21 @@ async fn run_exchange<S>(
     drop(slot);
     commands.close();
     while let Ok(command) = commands.try_recv() {
-        let _ = command
-            .receipt
-            .send(Err(result.clone().err().unwrap_or_else(closed)));
+        let error = match &result {
+            Err(error) => error.clone(),
+            Ok(_) => closed(),
+        };
+        let _ = command.receipt.send(Err(error));
     }
     terminal.send_replace(Some(result));
     // The socket slot belongs to the transport. Buffered messages remain readable before the terminal receipt.
-    if let Some(packet) = pending {
-        if let Some((space, bytes)) = reserve_packet(&packets, &budget, packet.len()).await {
-            space.send(Received {
-                data: packet,
-                _bytes: bytes,
-            });
-        }
+    if let Some(packet) = pending
+        && let Some((space, bytes)) = reserve_packet(&packets, &budget, packet.len()).await
+    {
+        space.send(Received {
+            data: packet,
+            _bytes: bytes,
+        });
     }
 }
 
@@ -621,12 +627,11 @@ fn socket_error(stage: &'static str, error: tungstenite::Error) -> HostError {
             let status = response.status();
             // 服务商会在被拒时回一段 JSON（例如豆包 401 的 45000010 Invalid X-Api-Key、
             // 403 的未开通项目）。原样带进 reason，否则界面只剩一个 HTTP 状态码，无法定位。
-            let body = response
-                .body()
-                .as_deref()
-                .map(|bytes| String::from_utf8_lossy(bytes).trim().to_owned())
-                .filter(|text| !text.is_empty())
-                .map(|text| text.chars().take(400).collect::<String>());
+            let body = response.body().as_deref().and_then(|bytes| {
+                let text = String::from_utf8_lossy(bytes);
+                let trimmed = text.trim();
+                (!trimmed.is_empty()).then(|| trimmed.chars().take(400).collect::<String>())
+            });
             // X-Tt-Logid 是火山工单定位请求的唯一凭据，被拒时随回执一起带出。
             let logid = response
                 .headers()
@@ -717,7 +722,7 @@ mod tests {
         let text = exchange.incoming.lock().await.recv().await.unwrap();
         assert!(matches!(text.data, Packet::Text(value) if value == "first"));
         let binary = exchange.incoming.lock().await.recv().await.unwrap();
-        assert!(matches!(binary.data, Packet::Binary(value) if value == [0, 128, 255]));
+        assert!(matches!(binary.data, Packet::Binary(value) if &value[..] == [0, 128, 255]));
         let closed = exchange.close(1000, "complete".into()).await.unwrap();
         assert_eq!((closed.code, closed.reason.as_str()), (1000, "complete"));
         server.await.unwrap();
@@ -739,7 +744,7 @@ mod tests {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let address = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
-            let (mut tcp, _) = listener.accept().await.unwrap();
+            let (tcp, _) = listener.accept().await.unwrap();
             let mut buffer = [0_u8; 1024];
             let _ = tcp.readable().await;
             let _ = tcp.try_read(&mut buffer);
@@ -831,7 +836,7 @@ mod tests {
                 );
             }
             let frame = exchange.incoming.lock().await.recv().await.unwrap();
-            assert!(matches!(frame.data, Packet::Binary(bytes) if bytes == [0, 128, 255]));
+            assert!(matches!(frame.data, Packet::Binary(bytes) if &bytes[..] == [0, 128, 255]));
             let closed = exchange.close(1000, "done".to_owned()).await.unwrap();
             assert_eq!((closed.code, closed.reason.as_str()), (1000, "done"));
             assert_eq!(slots.available_permits(), 1);

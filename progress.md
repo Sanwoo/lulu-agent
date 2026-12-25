@@ -1,3 +1,171 @@
+# apps/ 逐文件代码精简与性能优化
+
+目标与覆盖范围见 `docs/plans/2026-12-25-apps-code-slimming.md`。
+
+## 批次 1：入口、scripts、shared
+
+- [x] 审阅：根 `index.ts`、`acceptance/stage-crash.tsx`、`expo-plugins/`、`scripts/` 全部 ts/mts/mjs/json、`shared/` 全部代码与 i18n 目录（目录键做中英一致、全仓引用、重复键扫描）
+- [x] 改动：
+  - `PluginCategory` 从 `PLUGIN_CATEGORIES` 常量派生，删除重复联合声明
+  - `createStageError` / `createBareStageError` 共用字段挂载逻辑，保持 `cause`/`name`/`extra` 行为不变
+  - 删除 `shared/protocol/index.ts` 未使用 `RuntimeFailure` 导入
+  - 删除全仓无引用的 5 个 i18n 键（`say`/`modelChannel`/`viewDetails`/`backToTaskList`/`scheduleShowAllRules`，中英共 10 行）
+  - `createUiTranslator` 提升占位符正则到模块常量，避免每次翻译分配正则
+  - `expo-plugins/android-host.cjs` 两次 `withAppBuildGradle` 合并为一次，保留 signing → ABI 的原始执行/报错优先级；已配置 signing 时仍继续处理 ABI
+- [x] 独立子 agent 验收发现并修复：`shellCommand*`/`toolReturned`/`approvalNeeded`/`agentAwaitingAnswer` 被 `packages/lulu-runtime` 以 `@lulu:` 引用，已恢复中英 16 条；待复核修复后 diff
+- [x] 验证：`typecheck`、`test:business` 248、`test:ui` 24、`test:plugins` 16、`check:boundaries` 通过
+
+## 批次 2：agent、home、github、memory、schedule、通用业务模块
+
+- [x] 审阅：`business/agent/*`、`business/home/*`、`business/github/pr-status.ts`、`business/memory/personal-facts.ts`、`business/schedule/*`、`tool-result.ts`、`vault.ts`、`bootstrap.ts`、`capabilities/best-effort.ts`、`prompts/device-control.ts`
+- [x] 改动：
+  - `agent/types.ts` 删除重复/未使用类型导入；`agent/models.ts` 抽取 HTTPS URL 校验、自定义模型登记，协议列表提升为常量，排序 rank 函数移出 comparator；`agent/runtime.ts` 抽取后台任务错误构造
+  - `home/runtime.ts` 删除未使用导入，抽取初始 source 状态与 direct MIoT 传输构造，`connect()` 单飞清理去重，`listCapabilities` 排名回查由 O(n²) 改为 Map O(n)；`runtime-projection.ts` 删除未使用导入；`home/tools.ts` 抽取登录态检查
+  - `github/pr-status.ts` 复用 `piFailure`，合并 fetch 与 body 读取的重复 catch
+  - `memory/personal-facts.ts` 简化补齐查询上限表达式，抽取 `fact_not_found` 构造
+  - `schedule/tools.ts` 删除未使用导入；`execute-quiet-hours.ts` 抽取结果构造；`execute-schedule.ts` 抽取 executionPolicy 校验；`native-adapter.ts` 复用协议层 `NativeScheduleExactAlarmStatus` 并合并时间戳展开；`runtime.ts` 抽取 `assertOpen` 与活动广播去重
+- [x] 验证：`typecheck`、`test:business` 248、`test:ui` 24、`test:plugins` 16、`check:boundaries`、`git diff --check` 通过
+
+## 批次 3：plugins/core、builtin/codex
+
+- [x] 审阅：`core/contracts.ts`、`controller.ts`、`effect-scope.ts`、`manifest-validation.ts`、`semver.ts`、`stage-manager.ts`、`service-registry.ts`、`host.ts`、`ai-bus.ts`、`package-loader.ts`、`embodied-drivers.ts`；`builtin/index.ts`、`codex/{manifest,cloud-directory,cli-update,process,plugin}.ts`
+- [x] 改动：
+  - `contracts.ts` 合并重复类型导入/再导出，删除未在本地使用的 type import 约 30 行
+  - `ai-bus.ts` 抽取 `registerScoped`，5 处 Set 注册/幂等释放统一；`host.ts` 迁移 prepared statement 提到循环外、`buildSnapshot` 只 clone 一次舞台 presentation、抽取 `activatePendingIfNeeded`；`semver.ts` 删除未使用解构
+  - `embodied-drivers.ts` 抽取 pLUGIN scope 校验与 vision/motion 错误包装，`encodeBase64` 逻辑保持
+  - `codex/plugin.ts` 抽取 `clearCloudEnvironments` 删除重复 setState
+- [x] 验证：`typecheck`、`test:business` 248、`test:plugins` 16、`git diff --check` 通过
+
+## 批次 4：builtin/undercover、vision-person-tracker
+
+- [x] 审阅：`undercover/{manifest,words,setup,choreography,speech-coordinator,engine,lan-companion,plugin}.ts`、`vision-person-tracker/{manifest,plugin}.ts`
+- [x] 改动：
+  - `setup.ts` 抽取规则错误构造与存储数值回退；`choreography.ts` 复用 `shared/abortable-sleep`
+  - `lan-companion.ts` 5 个认证端点统一 `authenticateRequest`，`phaseLabel` 复用公开标签表；修复内嵌副屏 JS 中未定义的 `ignoreNativeCleanup`（catch 中改为 `void error`）；嵌入脚本可解析
+  - `plugin.ts` 复用 `extractPluginFailure`，抽取 `enterStageAndLan` / `applyDealTransition` / `releaseStageScope` / `syncPublicState` 精简重复分支
+  - `engine.ts` 删除多余 `votesCastChanged` 包装，tally 计算 O(n²) 改 Map
+  - `vision-person-tracker/plugin.ts` 复用 `uint8ArrayToBase64`、抽取 `assertNotStopped` 与 `teardownRuntime`
+- [x] 验证：`typecheck`、`test:business` 248、`test:plugins` 16、嵌入脚本 `new Function` 解析通过、`git diff --check` 通过
+
+## 批次 5：business/voice
+
+- [x] 审阅：`index`、`types`、`contracts`、`protocol`、`conversation-store`、`conversation-window`、`failure`、`notice-queue`、`prompts`、`session-instructions`、`expression`、`credentials`、`tools/*`、`audio-pipeline`、`task-coordinator`、`turn-controller`、`sdk-transport`、`runtime`、`live-session`
+- [x] 改动：
+  - 新增 `shared/bounded-set.ts`，统一 `turn-controller`（settled cancel / cancelled responses）与 `sdk-transport`（suppressed responses）有界去重集合的“插入并淘汰最旧”逻辑；保持原有 toolCallResponseIds 预淘汰语义不动
+  - `expression.ts` 抽取参数错误构造；`tools/index.ts` 抽取 `toolErrorFunction`；`audio-pipeline.step` 复用一次 `audio.status()` 结果计算 drained，减少高频轮询中的原生查询
+  - `credentials.ts` 模型 vault key 解析改为单次解析 + 复用，避免 configuration 里最多 3 次 JSON.parse
+  - `runtime.ts` 抽取 `assertOpen` / `restartAfterConfigChange` / `requeuePendingNotices`；`live-session.ts` 抽取 `VoiceStatePatch` 别名、内联 `previewSample`、复用音频 chunk identity
+  - `turn-controller.ts` 删除 `handleResponseDone` 未使用参数；`tools/types.ts` 删除未使用 import；`sdk-transport.ts` 抽取 `emitToolUpdate`
+- [x] 验证：`typecheck`、`test:business` 248、`test:plugins` 16、`test:ui` 24、`git diff --check` 通过
+- [x] 独立子 agent 验收：见批次 2 复核（`schedule.update` 校验顺序已修复待复核）与批次 5 新验收
+
+## 批次 6：business/capabilities、application
+
+- [x] 审阅：`best-effort.ts`、`camera.ts`、`device-camera-frame.ts`、`device-camera.ts`、`device-motion.ts`、`lan-room.ts`、`native-port-lifecycle.ts`、`application.ts`（`bootstrap.ts` 已在批次 2 审阅）
+- [x] 改动：
+  - `device-motion.ts` 删除只写不读的 `lastSample` 字段与 4 处写入
+  - `lan-room.ts` 抽取 `lanKernelError` 统一 3 处 PluginKernelError 包装，抽取 `updateRoomAddress` 统一 3 处地址/端口更新
+  - `device-camera.ts` 抽取 `withOneshot` 统一 captureFrame/captureFaces/captureCroppedPortrait 的 holder 占用与 finally 清理
+- [x] 验证：`typecheck`、`test:business` 248、`test:plugins` 16、`git diff --check` 通过
+- [x] 独立子 agent 验收：见批次 3/4 复核（undercover 端口复用/错误 helper/choreography 已修复待复核）与批次 6 新验收
+
+## 批次 3/4 验收修复记录
+
+- [x] 独立验收发现 2 处行为变化并修复：
+  - `undercover/plugin.ts` `enterStageAndLan(keepExistingPort = true)`：仅新开大厅（非 lobby 分支）传 `false`，恢复原 `ensureLanRoomOpen()` 不复用旧 preferredPort 语义；其余分支保持 `keepExistingTokens: true`
+  - 恢复 `toPluginFailure` 原始字段读取语义（不解析消息前缀、不拼接 cause），不再复用会改变诊断字段的 `extractPluginFailure`；`rethrowWithStage` 恢复原默认 code 行为
+  - `choreography.ts` 恢复原 `defaultAbortableSleep` 实现（不复用带 `unref` 的 shared 版本，保持定时器存活行为一致）
+- [x] 验证：`typecheck`、`test:business` 248、`test:plugins` 16、`git diff --check` 通过
+
+## 批次 7：quickjs-host
+
+- [x] 审阅：`adapters/*`（fetch、form-data、oauth-callback、plugin-ports、preferences、schedule-native、websocket、xiaomi-camera）、`client/*`（commands、handlers、session）、`controllers/*`（models、plugins、schedule、tasks、home、voice）、`entry.ts`、`native-ports.ts`
+- [x] 改动：
+  - `client/commands.ts` 删除未使用 `UserActionRef` / `ModelCredentialsInput` import
+  - `controllers/home.ts` `setForeground(false)` / `setVisible(false)` 共用 `deactivateHome()` 递减重复清理；`miot.logout` 未使用参数改名
+  - 其余文件评估为已收敛（事件合并/长轮询单消费者/某类状态去重/有界写入队列等保持），无额外改写
+- [x] 验证：`typecheck`、`test:business` 248、`test:ports` 6、`git diff --check`、`tsc --noUnusedLocals --noUnusedParameters`（quickjs-host）通过
+
+## 批次 8/9：ui 核心、首页、舞台、人脸、管理界面
+
+- [x] 审阅：`ui/App.tsx`、`ui/client/*`、`client-events`、`use-startup-connection`、`voice-level`、`voice-status`、`motion`、`orientation`、`perf-probe`、`radius`、`font`；`ui/home/*`；`ui/stage/*`（含 `posture-geometry`、`PluginStageShell`）；`ui/face/*`（`RobotFace`、`SkiaFaceCanvas`、`skia-path`、`face-style`、`face-recipes`、`face-drawing`）；`ui/management/*` 全部（含 seven spaces 与子组件、`qr-matrix`、`schedule-form`、`task-trace-model`、`voice-permission`）
+- [x] 改动：
+  - `App.tsx` 删除未使用 `ClientEvent` 导入；`ui/client-events.ts` 合并同路径类型导入
+  - `HomeConversation.tsx` / `task-interaction.tsx` 用 `useMemo` 缓存 `createTranslator(translate)`
+  - `RobotFace.tsx` 给静态 `StageBackdrop` 加 `memo`，避免 App 快照事件重绘时反复录制环境层 Skia picture
+  - `face-drawing.ts` `parseCssRgba` 增加 128 条有限缓存（drawHead/背景每帧颜色解析）、删除 `ringLevelFor` 未使用 `glow` 参数
+  - `management/plugins/qr-matrix.ts` mask 评估移除无用的 `isFunction` 深拷贝；Rule 3 模式数组提升为模块常量，避免每个窗口重复分配
+  - 其余文件逐项评估（`useVoiceLevel` 独立订阅、memo 管理页、Workbench 滚动恢复、drawer/手势/face lease 等保持），未做无收益改写
+- [x] 验证：`typecheck`、`test:ui` 24、`test:face` 9、`test:business` 248、`git diff --check`、`tsc --noUnusedLocals --noUnusedParameters`（app tsconfig）通过
+
+## 批次 5/6 验收修复记录
+
+- [x] 批次 5 验收 PASS WITH CAVEATS；`credentials.ts` 的 vault 解析进一步加条件下限（全量自有 key 已配置时不解析 model vault），消除额外解析 caveat
+- [x] 批次 6 验收 PASS WITH CAVEATS；`lan-room.ts` 的 `rebindRecord` 通过 `updateRoomAddress(record, info, true)` 恢复原 `record.port = info.port` 无条件赋值语义，消除 0 端口边界差异
+
+- [x] 批次 1/2 验收均通过（FAIL 项已修复并复核 PASS）
+- [x] 批次 3/4 验收 FAIL 项已修复并复核 PASS（undercover 端口复用/诊断字段/choreography）
+- [x] 批次 5 验收 PASS WITH CAVEATS（audio status 快照与 credentials 多解析）；credentials 条件下限修复已提交
+- [x] 批次 6 验收 PASS WITH CAVEATS（lan-room 0 端口边界）；`rebindRecord` forcePort 修复已提交
+- [x] 批次 7 验收 PASS WITH CAVEATS（home deactivate 异常顺序）；`deactivateHome(refreshAfterCancel)` 精确顺序修复已提交
+- [x] 批次 8/9 验收 PASS（独立子 agent，typecheck/test:ui/test:face/test:business 全部通过）
+- [x] `host` 验证：`test:host`（49 Rust 单测 + 5 business_thread + network probe 构建）通过（2026-12-25 最终复测见批次 10–12）
+
+## 批次 10：host Rust 源码（`host/src/**`、`host/build*.rs`）
+
+- [x] 审阅：`host/build.rs`、`build_audio.rs`、`src/lib.rs`、`android.rs`、`apple.rs`、`native.rs`、`engine.rs`、`fetch.rs`、`fetch/*`、`timers.rs`、`websocket.rs`、`ports/*`、`platform/error.rs`、`app_epoch.rs`、`application_lifecycle.rs`、`sensor_clock.rs`、`credentials_*`、`login_browser*`、`linux_shell*`、`audio*`、`camera/*`、`device_camera/*`、`device_motion/*`、`lan_room.rs`、`schedule_native/*`；并按 audio/camera、device_camera/motion、schedule/lan/websocket/tests 四路由独立只读子 agent 逐行复核（报告中的 cfg 平台代码均保留，未按桌面 dead_code 误删）
+- [x] 改动：
+  - `build.rs` / `build_audio.rs`：缓存 target OS/arch 环境读取，避免重复 `env::var`，合并 iOS 架构映射
+  - `device_camera/mod.rs`：删除整个未使用的 `TOKIO_HANDLE` / `tokio_handle` / `Session.runtime` 链；抽取 `session_open_params`、`wait_for_frame`（消除 capture_frame/capture_faces 两段等待循环）、`is_valid_portrait_key`、`facing_code` 与 `DetectedCameraNativeFace::normalized`；portrait 路径去掉 String/PathBuf clone 和二次 join；`status/close_session/insert` 先释放 owned 锁再执行 FFI/close；sample preview 使用 `facing_code`
+  - `device_camera/sample_jpeg.rs`：删除未使用的 `ZIGZAG`，DQT 直接写 64 字节 8；DC Huffman LUT 改 `const fn` 常量；`device_camera/android.rs` faces 解析改栈上 `[f32; 48]` + `read_faces` helper；`android/ios.rs` 复用归一化/`sanitize_positive`/`facing_code` 并合并 permission JNI 字符串读取
+  - `device_motion/mod.rs`：删除只写不读的 `SessionInner.id`（每次 open 少一次 String clone）；`sensor_kind` 改 `&'static str` 消除每帧采样 String 分配；status 字符串稳态不再每帧重建；`read_next_sample` 先 `enable()` Notify 避免丢唤醒的 100ms 延迟；`status/stop_session/start_sample` 释放 owned 锁后再锁 state/关闭；`device_motion/android.rs` looper 指针改 `AtomicUsize`；`android/ios.rs` 复用标准 sink 路径
+  - `audio/kws.rs`：`KeywordSpotter` 复用 `Vec<f32>` 采样缓冲；`audio/android.rs` `retire_played` 空队列提前返回、采集线程复用 PCM bytes、缓存原生采样率、权限只查询一次、合并 focus tick 判断、抽取静态无参 JNI helper/interruption 文案；`audio/ios.rs` 单声道 tap 回调跳过整段 mono Vec 分配并只查询一次 permission
+  - `camera/cloud.rs`：`api()` 成功结果用 `Value::take()` 替代整棵 JSON clone；抽取 `handle_captcha`；`refresh_captcha` 用 `mem::take` 省 String clone；`verify_ticket` 只分配一次 trimmed ticket；非 cn 区域 URL 合并为单次 format；`cloud_request` 改栈上 `[u8;12]` nonce、`cloud_with_nonce` 用增量 SHA256 与 `[u8;32]`；`hex` 查表；`encrypt_media` 单次 Vec 分配 + `apply_media` 统一 ChaCha20 初始化；`Client::builder` 公共配置收敛；`debug`/`error` 文案用 `write!` 避免临时 String
+  - `camera/mod.rs`：`Consumers::attach`、`Session::is_live`、`account_current` 收敛 5 个账号动作、`current()` 复用 `token()`、Android/iOS 共用 `close_all_sessions()`、`cancel_login` let-chain、close 锁外释放
+  - `camera/transport.rs`：`message()` 预留精确容量；`send_command` 一次构造完整 CS2 命令帧（去掉中间 Vec/realloc/整包拷贝）；LAN reader 复用 packet Vec、channel 改 `[Vec<u8>;2]` 去 HashMap 查找
+  - `websocket.rs`：入站 `Packet::Text/Binary` 直接保存 `Utf8Bytes`/`Bytes` 消除文本帧 String 复制与二进制帧复制；HTTP 拒绝体不再整段 `to_owned` 后二次截断；排队 command 关闭错误不再 clone 整个成功结果；按 `close_deadline` 逻辑保持不变
+  - `schedule_native/mod.rs`：新增 `trim_owned` 复用已干净 String；alarm 去重改 `entry` 一次查找、quiet days 改 `u16` 位掩码去重；notification id 用 `take`；移除 Desktop 模拟的死 `grace_handles` 状态；`push_event` 仅 test 编译；permission 测试改真实 `permission_request` 且同步 `#[test]`；`device_camera/android+ios` 等平台重复构造抽 `ScheduleExactAlarmStatus::unavailable` / `ScheduleKeepAliveState::inactive`，删除冗余 `jdouble` cast、抽取 iOS FFI error helper
+  - `lan_room.rs`：`header_text` 改 `Cow<str>`、新增 `lossy_string` 复用合法 UTF-8 Vec、`percent_decode` 无转换 fast path、`sanitize_header_value` 接收 owned String 避免干净头两次分配、`contains_ascii_ignore_case` 替代临时 lowercase、`close()` 用 `mem::take` 移出三容器一次释放、抽取 `closed_response`/`wait_response`/`close_all`、`next_request` 改 `&self` 并合并 background atomic 读取、删除 bind 不可达 closed 分支、`HostInner::open_room` 仅 test 编译、`open_room_with_port` 去掉重复 id/port 过滤与锁内 close、`close_room` 锁外 close
+  - 其余逐项评估：`engine.rs`/`fetch.rs`/`timers.rs`/`native.rs`/`ports/*`/`login_browser*`/`linux_shell*`/`error.rs` 等保持原有错误顺序与并发语义，仅落实等价清理；未做会改变错误诊断文案的 `format_motion_error` 统一、云 API 状态详情改写、原地解密等
+- [x] 验证：`cargo test --locked`（49 lib + 5 business_thread + doc）通过；`cargo check --locked --all-targets` 通过；`cargo check --locked --target aarch64-apple-ios` 与 `--target aarch64-linux-android` 通过（使用本地 caches/NDK）；`git diff --check` 通过
+- [x] 行数变化：`host/src` + `build*.rs` 27 文件 +789/−845（净 −56 行）
+
+## 批次 11：原生 Java/ObjC/C/Kotlin/Swift 与 host tests
+
+- [x] 审阅：`host/native/**`（FetchSession.m、android/*.java、ios/*.m、linux/ish_host.m 与 tests）、`modules/lulu-host/**`（Kotlin/Swift/h/Android/iOS 代码，排除 generated/build/licenses）；独立只读子 agent 逐文件报告后由主 agent 复核落地
+- [x] 改动：
+  - `CameraMedia.java`：缓存 GL program 的 4 个 uniform/attribute location；复用 `MediaCodec.BufferInfo`
+  - `DeviceCameraBridge.java`：删除 `onConfigured` 重复 FPS range 重算/设置；空 faces 用静态常量；复用 `faceCandidates` scratch；复用 YUV 行缓冲；`decodeUprightBitmap` 接受已算出的 rotation/mirror；预览帧复用 Paint/Matrix/Rect/ByteArrayOutputStream；删除未调用 `Preview.destroy()`/`destroyed` 死代码
+  - `LuluAudioBridge.java`：不可变 `AudioAttributes` 提为静态常量
+  - `ScheduleBridge.java` / `ScheduleKeepAliveService.java`：删除 Alarm Intent 未被读取的 `silent` extra 及参数、删除 Service Intent 死 extras/常量；`getRolling24hUsedMs` 只序列化一次；规则集合未变化时跳过 JSON 持久化；抽取 `resetStateLocked` / `stopServiceQuietly` 收敛重复状态重置
+  - `CameraMedia.m`：静态缓存 codec parameter types 数组；`_payload` NSMutableData 跨帧复用；`LCRealtimeMs` 用 `clock_gettime` 替代每帧 NSDate 分配
+  - `DeviceCamera.m`：新增 `LCRealtimeMs` 替换 4 处高频 NSDate；抽取 `LCEncodeCGImageJPEG` 合并 jpeg/crop 重复编码流程；`reconfigure` 无变化时跳过 session queue/帧率锁
+  - `DeviceMotion.m`：提取 `LDMDeviceMotionUnavailableReason` 复用可用性检查
+  - `ScheduleNative.m`：drain events 直接把 NSData 字节复制为 C 字符串，避免 NSString 编解码往返；JSON 输入用 `dataWithBytesNoCopy` 零拷贝包装
+  - `ish_host.m` 缓存 `prefix.UTF8String` 指针；`LuluHostModule.kt` rootfs copyTo 缓冲提升到 64 KiB；`DeviceCameraPreviewView.swift` 轮询响应直接 `Data(bytes:count:)`
+  - `host/tests/business_thread.rs`：抽取 `desktop_ports()`、`start` 改 `impl Into<String>`、去掉调用点冗余 `.into()`；`network-probe.ts` 抽取 `AUTHORIZATION` 常量
+- [x] 验证：`swiftc -parse` 通过（LooiAcceptance.swift、DeviceCameraPreviewView.swift）；`xcrun clang -fsyntax-only -fobjc-arc -fblocks` 通过（CameraMedia.m、DeviceCamera.m、DeviceMotion.m、ScheduleNative.m）；Java 环境无 JDK 无法本地 javac，已逐行复核 diff；`cargo test --locked` 通过（同上）
+- [x] 行数变化：`host/native` + `host/tests` + `modules` 14 文件 +203/−211（净 −8 行）
+
+## 批次 12：`acceptance/`、`test/`
+
+- [x] 审阅：`acceptance/ios/LooiAcceptance/LooiAcceptance.swift`、`acceptance/stage-crash.tsx`、Android smoke yaml/README、`test/**` 全部 TS（含 helpers、fixtures、business tests）；独立子 agent 分 4 路逐行审计后由主 agent 复核落地；经 `git grep` 确认 `test/business/fixtures/voice-recall-16k.pcm` 全仓无引用后删除
+- [x] 改动：
+  - `LooiAcceptance.swift`：抽取 `launchLandscapeApp`（保留 compact <600 断言与超时）、`attachScreenshot`、`stageCrashText`、`exitUndercoverStage`、`relaunchIntoPluginCatalog` 合并重复启动/截图/退出/重启流程；删除仅在默认 true 下的 `revealItem` `scroll` 分支、`waitFor*` 未用 `app` 参数与 `reveal` 逐次滚动 print；保留所有原等待/断言/文案
+  - `test/helpers/async.ts`：承接公共 `check` 与 `flush`，`voice-async.ts`/`voice-sdk.ts` 复用导出；`voice-async.ts` 新增 `createPassiveAudio` synced stub；`helpers/factories.ts` 新增 `createVoiceVault`
+  - 测试 helper/去重：删除 4 个 fixture 重复本地 `check`、多个本地 vault/audio/Socket 改用共享 `createMemoryVault`/`createPassiveAudio`/`MockVoiceSocket`（`schedule-voice-tools`、`schedule-voice`、`voice-notice-queue`、`voice-expression`、`voice-endpoint`、`voice-openai-fixtures`、`voice-wake-fixtures` 等）；`plugin-lifecycle` 去除动态重复 import；`schedule-*` 删除死 import/空断言/死 gate 变量/未用返回值字段；`plugin-ecosystem-dag/vision` 删除与 `t.after` 重复的清理；`plugin-host-v2` / `plugin-embodied-ai-voice` 删除纯别名与合并坏 SemVer 数组循环；`semver-differential` 合并重复比较循环并减少重复 `semver.satisfies` 求值；`helpers/schedule.ts`/`helpers/native-ports.ts` 删除只写不读的 dead 字段并复用 stacks；`voice-expression` 显式过期测试改用 mock timers 去掉 1.05s 真实等待
+  - 测试覆盖契约：`undercover` 重复 fake LAN port 收敛到 `helpers/undercover.ts`（支持 preferredPort）并抽取 `readUndercoverState`/`sendUndercoverCommand` 供 3 个测试复用；删除确认无引用 fixture；未删除/弱化任何有效行为断言（smoke/yaml、snapshot 等保留；未合并不同 fake 的特殊钩子）
+- [x] 验证：`pnpm --filter @lulu/mobile typecheck`、`test:business` 248、`test:ui` 24、`test:face` 9、`test:plugins` 16、`test:ports` 6、`check:boundaries`、`git diff --check` 全部通过；`cargo test --locked` 通过（49 lib + 5 integration）
+- [x] 行数变化：`acceptance` + `test` 40 文件 +318/−773（净 −455 行；含删除 142 KiB fixture）
+- [x] 批次 10–12 独立子 agent 验收：初检 FAIL（1 项：Android `device_motion` 将 `looper_ptr` 改 `AtomicUsize` 后 `ALooper_wake` 存在与 worker 退出竞态）；已恢复原 `Arc<Mutex<Option<usize>>>` 持锁 wake 方案并采纳 3 处可选清理，复核 **PASS**（`ses_d5688b881ffeXLag41IxeSJ23W`）
+- [x] 验收修复后复测：`git diff --check`、`cargo test --locked`（49+5）、`cargo check --locked --target aarch64-linux-android`、`cargo check --locked --target aarch64-apple-ios`、`typecheck`、`test:business` 248、`test:ui` 24、`test:face` 9、`test:plugins` 16、`test:ports` 6、`check:boundaries`、`test:host` 全部通过
+
+### 累计统计（截至批次 12，未提交工作区）
+
+- 总改动 135 文件，+2228/−2904（净减少 676 行，含本文档记录）；另新增 `shared/bounded-set.ts`、`docs/plans/2026-12-25-apps-code-slimming.md`
+- 批次 10：27 文件 +789/−845（净 −56）；批次 11：14 文件 +203/−211（净 −8）；批次 12：40 文件 +318/−773（净 −455）
+- 全部受版本控制源码范围已逐文件审阅/评估：批次 1–12 覆盖 `apps/mobile` 需审阅目录；排除 generated/ios/android/host target/node_modules/assets/第三方 license
+
 # 全链路体验优化（继续）
 
 - [x] 首页错误与回复：错误胶囊只显示可理解原因，完整诊断保留在回复弹窗的“查看诊断”；正常回答在回复弹窗使用 `MarkdownReply` 渲染 Markdown（并 `useMemo` 缓存解析结果）

@@ -82,28 +82,24 @@ function generatedRanges(seed: number, count: number): string[] {
   return [...ranges];
 }
 
-test("matches npm semver for the supported fixed range set", () => {
-  for (const range of fixedRanges) {
-    assert.ok(semver.validRange(range), `fixture range is invalid for npm semver: ${range}`);
+function assertMatchesNpm(ranges: string[], label: string) {
+  for (const range of ranges) {
+    assert.ok(semver.validRange(range), `${label} range is invalid for npm semver: ${range}`);
     for (const version of versions) {
+      const expected = semver.satisfies(version, range);
       assert.equal(
         satisfiesSemVerRange(version, range),
-        semver.satisfies(version, range),
-        `${version} should ${semver.satisfies(version, range) ? "" : "not "}satisfy ${range}`,
+        expected,
+        `${version} should ${expected ? "" : "not "}satisfy ${range}`,
       );
     }
   }
+}
+
+test("matches npm semver for the supported fixed range set", () => {
+  assertMatchesNpm(fixedRanges, "fixture");
 });
 
 test("matches npm semver for deterministic generated ranges", () => {
-  for (const range of generatedRanges(0x5eed, 400)) {
-    assert.ok(semver.validRange(range), `generated range is invalid for npm semver: ${range}`);
-    for (const version of versions) {
-      assert.equal(
-        satisfiesSemVerRange(version, range),
-        semver.satisfies(version, range),
-        `${version} should ${semver.satisfies(version, range) ? "" : "not "}satisfy ${range}`,
-      );
-    }
-  }
+  assertMatchesNpm(generatedRanges(0x5eed, 400), "generated");
 });

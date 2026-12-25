@@ -7,11 +7,7 @@ import {
 import { piFailure, piSuccess, readToolError } from "../tool-result.js";
 import { executeManageQuietHours } from "./execute-quiet-hours.js";
 import { executeManageSchedule } from "./execute-schedule.js";
-import type {
-  ScheduleExecutionContext,
-  ScheduleToolEngine,
-  ScheduleToolsHost,
-} from "./tool-types.js";
+import type { ScheduleToolsHost } from "./tool-types.js";
 
 export type {
   ScheduleExecutionContext,

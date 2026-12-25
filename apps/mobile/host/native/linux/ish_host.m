@@ -175,8 +175,9 @@ static void *kernel_thread(void *opaque) {
 #endif
         if ([prefix hasPrefix:@"/private/"]) prefix = [prefix substringFromIndex:8];
         int error = prefix ? 0 : -errno;
-        if (!error && strlen(prefix.UTF8String) + 12 >= sizeof(((struct sockaddr_un *)0)->sun_path)) error = -ENAMETOOLONG;
-        if (!error) sock_tmp_prefix = strdup(prefix.UTF8String);
+        const char *prefixUtf8 = prefix.UTF8String;
+        if (!error && strlen(prefixUtf8) + 12 >= sizeof(((struct sockaddr_un *)0)->sun_path)) error = -ENAMETOOLONG;
+        if (!error) sock_tmp_prefix = strdup(prefixUtf8);
         if (!error) {
             install_jit_crash_handler();
             boot->stage = "linux.memory";

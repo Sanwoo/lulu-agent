@@ -137,7 +137,7 @@ export class UndercoverPluginRuntime
 
   constructor(
     private readonly ctx: PluginContext<UndercoverPublicState>,
-    private readonly options: UndercoverPluginOptions = {},
+    options: UndercoverPluginOptions = {},
   ) {
     this.sleep = options.sleep ?? defaultAbortableSleep;
     this.now = options.now ?? (() => Date.now());
@@ -292,17 +292,30 @@ export class UndercoverPluginRuntime
   // Command Dispatch
   // ===========================================================================
 
+  private async enterStageAndLan(keepExistingPort = true): Promise<void> {
+    await this.ensureMatchStageMounted();
+    if (this.engine.getRules().surfaceMode === "lan_companion") {
+      await this.ensureLanRoomOpen({ keepExistingTokens: keepExistingPort });
+    }
+    await this.applyTransition();
+  }
+
+  private async applyDealTransition(action: () => void): Promise<void> {
+    const previousPhase = this.engine.getPhase();
+    action();
+    const announcement = previousPhase === "dealing" && this.engine.getPhase() === "round_intro"
+      ? this.roundIntroAnnouncement()
+      : undefined;
+    await this.applyTransition(announcement);
+  }
+
   private async dispatchCommand(command: UndercoverCommand): Promise<void> {
     switch (command.type) {
       case "open_lobby": {
         if (this.engine.getPhase() === "lobby") {
           // 大厅内重复打开是幂等的：UI 的“进入大厅”按钮可能被连点。
           this.lanCompanion.pruneOutOfRangeClaims(this.engine.getPlayerCount());
-          await this.ensureMatchStageMounted();
-          if (this.engine.getRules().surfaceMode === "lan_companion") {
-            await this.ensureLanRoomOpen({ keepExistingTokens: true });
-          }
-          await this.applyTransition();
+          await this.enterStageAndLan();
           return;
         }
         ++this.stageInputEpoch;
@@ -313,11 +326,7 @@ export class UndercoverPluginRuntime
         this.persistRules();
         this.lanCompanion.pruneOutOfRangeClaims(this.engine.getPlayerCount());
         this.syncResumableSession();
-        await this.ensureMatchStageMounted();
-        if (this.engine.getRules().surfaceMode === "lan_companion") {
-          await this.ensureLanRoomOpen();
-        }
-        await this.applyTransition();
+        await this.enterStageAndLan(false);
         return;
       }
 
@@ -355,22 +364,12 @@ export class UndercoverPluginRuntime
       }
 
       case "confirm_deal": {
-        const previousPhase = this.engine.getPhase();
-        this.engine.confirmDeal(command.seat);
-        const announcement = previousPhase === "dealing" && this.engine.getPhase() === "round_intro"
-          ? this.roundIntroAnnouncement()
-          : undefined;
-        await this.applyTransition(announcement);
+        await this.applyDealTransition(() => this.engine.confirmDeal(command.seat));
         return;
       }
 
       case "finish_dealing": {
-        const previousPhase = this.engine.getPhase();
-        this.engine.finishDealing();
-        const announcement = previousPhase === "dealing" && this.engine.getPhase() === "round_intro"
-          ? this.roundIntroAnnouncement()
-          : undefined;
-        await this.applyTransition(announcement);
+        await this.applyDealTransition(() => this.engine.finishDealing());
         return;
       }
 
@@ -423,11 +422,7 @@ export class UndercoverPluginRuntime
       case "play_again": {
         this.engine.playAgain();
         this.speechCoordinator.bumpEpoch();
-        await this.ensureMatchStageMounted();
-        if (this.engine.getRules().surfaceMode === "lan_companion") {
-          await this.ensureLanRoomOpen({ keepExistingTokens: true });
-        }
-        await this.applyTransition();
+        await this.enterStageAndLan();
         return;
       }
 
@@ -438,11 +433,7 @@ export class UndercoverPluginRuntime
         this.engine.abortToLobby();
         this.lanCompanion.pruneOutOfRangeClaims(this.engine.getPlayerCount());
         this.syncResumableSession();
-        await this.ensureMatchStageMounted();
-        if (this.engine.getRules().surfaceMode === "lan_companion") {
-          await this.ensureLanRoomOpen({ keepExistingTokens: true });
-        }
-        await this.applyTransition();
+        await this.enterStageAndLan();
         return;
       }
 
@@ -463,11 +454,7 @@ export class UndercoverPluginRuntime
         this.syncResumableSession();
         if (this.engine.getPhase() === "idle") {
           this.engine.openLobby();
-          await this.ensureMatchStageMounted();
-          if (this.engine.getRules().surfaceMode === "lan_companion") {
-            await this.ensureLanRoomOpen({ keepExistingTokens: true });
-          }
-          await this.applyTransition();
+          await this.enterStageAndLan();
           return;
         }
         await this.ensureMatchStageMounted();
@@ -512,12 +499,7 @@ export class UndercoverPluginRuntime
   ): Promise<void> {
     switch (payload.action) {
       case "ready": {
-        const previousPhase = this.engine.getPhase();
-        this.engine.confirmDeal(seat);
-        const announcement = previousPhase === "dealing" && this.engine.getPhase() === "round_intro"
-          ? this.roundIntroAnnouncement()
-          : undefined;
-        await this.applyTransition(announcement);
+        await this.applyDealTransition(() => this.engine.confirmDeal(seat));
         return;
       }
       case "vote": {
@@ -736,11 +718,7 @@ export class UndercoverPluginRuntime
   // Host Exit, Speaker Clock & Voice
   // ===========================================================================
 
-  private async handleHostStageExited(): Promise<void> {
-    this.setHostPaused(true);
-    this.engine.concealPrivateControls();
-    this.speechCoordinator.bumpEpoch();
-    this.stopSpeakerClock();
+  private async releaseStageScope(): Promise<void> {
     if (this.stagePresentationDispose) {
       await this.stagePresentationDispose();
       this.stagePresentationDispose = null;
@@ -752,6 +730,14 @@ export class UndercoverPluginRuntime
       this.matchStageScope = null;
       await ms.dispose();
     }
+  }
+
+  private async handleHostStageExited(): Promise<void> {
+    this.setHostPaused(true);
+    this.engine.concealPrivateControls();
+    this.speechCoordinator.bumpEpoch();
+    this.stopSpeakerClock();
+    await this.releaseStageScope();
     this.syncPublicState();
   }
 
@@ -828,14 +814,11 @@ export class UndercoverPluginRuntime
 
   private syncPublicState(): void {
     if (this.lanSession) this.lastLanPort = this.lanSession.port;
-    const lanAddr = this.lanSession
-      ? { baseUrl: this.lanSession.baseUrl, lanIpv4: this.lanSession.lanIpv4, port: this.lanSession.port }
-      : { baseUrl: null, lanIpv4: null, port: null };
     const lanStatus: UndercoverLanStatus = {
       active: this.lanSession !== null,
-      baseUrl: lanAddr.baseUrl,
-      lanIpv4: lanAddr.lanIpv4,
-      port: lanAddr.port,
+      baseUrl: this.lanSession?.baseUrl ?? null,
+      lanIpv4: this.lanSession?.lanIpv4 ?? null,
+      port: this.lanSession?.port ?? null,
       claimedSeats: this.lanCompanion.claimedSeats(),
       readySeats: this.lanCompanion.readySeats(),
       error: this.lanError,
@@ -875,17 +858,7 @@ export class UndercoverPluginRuntime
     this.stopSpeakerClock();
     this.speechCoordinator.bumpEpoch();
     await this.closeLanRoom({ clearTokens: options?.clearLanTokens ?? true });
-    if (this.stagePresentationDispose) {
-      await this.stagePresentationDispose();
-      this.stagePresentationDispose = null;
-    }
-    this.lastPresentationJson = "";
-    await this.choreographer.releaseMatchLeases();
-    if (this.matchStageScope) {
-      const ms = this.matchStageScope;
-      this.matchStageScope = null;
-      await ms.dispose();
-    }
+    await this.releaseStageScope();
   }
 }
 

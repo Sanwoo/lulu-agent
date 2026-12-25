@@ -7,13 +7,9 @@ import type {
   NativeQuietHoursSnapshot,
   NativeScheduleNotification,
 } from "@lulu/runtime/schedule";
+import type { NativeScheduleExactAlarmStatus } from "../../shared/protocol/schedule.js";
 
-export interface NativeScheduleExactAlarmStatus {
-  mode: string;
-  degraded: boolean;
-  canOpenSettings: boolean;
-  reason: string;
-}
+export type { NativeScheduleExactAlarmStatus };
 
 export interface NativeScheduleAlarmSyncResult {
   syncedCount: number;
@@ -108,6 +104,8 @@ export function mapRawNativeEvent(raw: RawScheduleNativeEvent): NativeScheduleEv
       ? raw.occurredAtMs
       : undefined;
 
+  const timestampFields = timestampMs !== undefined ? { timestampMs } : {};
+
   switch (raw.kind) {
     case "notification_tapped":
       return {
@@ -115,25 +113,25 @@ export function mapRawNativeEvent(raw: RawScheduleNativeEvent): NativeScheduleEv
         ruleId: raw.ruleId,
         ...(raw.handle ? { runId: raw.handle } : {}),
         ...(sessionId ? { sessionId } : {}),
-        ...(timestampMs !== undefined ? { timestampMs } : {}),
+        ...timestampFields,
       };
     case "alarm_fired":
       return {
         kind: "alarm_fired",
         ruleId: raw.ruleId,
-        ...(timestampMs !== undefined ? { timestampMs } : {}),
+        ...timestampFields,
         ...(notificationFailure ? { notificationFailure } : {}),
       };
     case "ios_grace_expiring":
       return {
         kind: "ios_grace_expiring",
         ...(raw.handle ? { handle: raw.handle } : {}),
-        ...(timestampMs !== undefined ? { timestampMs } : {}),
+        ...timestampFields,
       };
     case "keepalive_timeout":
       return {
         kind: "keepalive_timeout",
-        ...(timestampMs !== undefined ? { timestampMs } : {}),
+        ...timestampFields,
       };
     default:
       return undefined;

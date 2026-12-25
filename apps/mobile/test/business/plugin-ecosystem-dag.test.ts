@@ -40,7 +40,7 @@ test("Cross-plugin DAG ecosystem (vision-person-tracker -> games-tabletop-refere
   t.after(() => {
     visionBroker.close();
     faceController.dispose();
-    try { db.close(); } catch {}
+    db.close();
   });
 
   const spokenAnnouncements: string[] = [];
@@ -292,7 +292,4 @@ test("Cross-plugin DAG ecosystem (vision-person-tracker -> games-tabletop-refere
   assert.equal(nativeCamera.activeSessions.size, 1);
 
   await host.close();
-  visionBroker.close();
-  faceController.dispose();
-  db.close();
 });

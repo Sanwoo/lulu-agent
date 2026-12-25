@@ -7,6 +7,7 @@ import type {
   GitHubTokenVerificationResult,
 } from "../../shared/protocol/schedule.js";
 import { formatMessage } from "../../shared/i18n/messages";
+import { piFailure } from "../tool-result.js";
 
 export type {
   GitHubCredentialStatus,
@@ -185,6 +186,7 @@ async function fetchGitHubJson<T>(input: {
   }
 
   let response: Response;
+  let bodyText = "";
   try {
     response = await input.fetcher(`${GITHUB_API_BASE}${input.pathname}`, {
       method: "GET",
@@ -192,21 +194,6 @@ async function fetchGitHubJson<T>(input: {
       redirect: "error",
       signal: buildRequestSignal(input.timeoutMs, input.signal),
     });
-  } catch (error) {
-    return {
-      ok: false,
-      failure: extractNetworkFailure(
-        input.stage,
-        error,
-        input.token,
-        input.signal,
-        input.timeoutMs,
-      ),
-    };
-  }
-
-  let bodyText = "";
-  try {
     bodyText = await response.text();
   } catch (error) {
     return {
@@ -363,15 +350,6 @@ function validateRepoSegment(value: unknown, field: "owner" | "repo"): string | 
   return trimmed;
 }
 
-function failureResult(failure: GitHubFailure) {
-  const payload = { failure };
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
-    details: payload,
-    isError: true,
-  };
-}
-
 interface GitHubPullResponse {
   number: number;
   title?: string;
@@ -444,13 +422,13 @@ export function createGitHubPrStatusTool(
     executionMode: "sequential",
     execute: async (_callId, params, signal) => {
       const owner = validateRepoSegment(params.owner, "owner");
-      if (typeof owner !== "string") return failureResult(owner);
+      if (typeof owner !== "string") return piFailure(owner);
 
       const repo = validateRepoSegment(params.repo, "repo");
-      if (typeof repo !== "string") return failureResult(repo);
+      if (typeof repo !== "string") return piFailure(repo);
 
       if (!Number.isSafeInteger(params.pullNumber) || params.pullNumber < 1) {
-        return failureResult({
+        return piFailure({
           stage: "github.pr_status.validate",
           code: "ERR_INVALID_ARGUMENT",
           reason: `pullNumber must be a positive integer, got ${String(params.pullNumber)}`,
@@ -459,7 +437,7 @@ export function createGitHubPrStatusTool(
       const pullNumber = params.pullNumber;
       const resolvedFetcher = resolveFetcher("github.pr_status.fetch", options.fetcher);
       if (!resolvedFetcher.ok) {
-        return failureResult(resolvedFetcher.failure);
+        return piFailure(resolvedFetcher.failure);
       }
       const fetcher = resolvedFetcher.fetcher;
       const token = readGitHubToken(options.vault);
@@ -476,13 +454,13 @@ export function createGitHubPrStatusTool(
           : undefined,
       });
       if (!prRes.ok) {
-        return failureResult(prRes.failure);
+        return piFailure(prRes.failure);
       }
 
       const pr = prRes.data;
       const headSha = pr.head?.sha?.trim() ?? "";
       if (!headSha || !GITHUB_SEGMENT_RE.test(headSha)) {
-        return failureResult({
+        return piFailure({
           stage: "github.pr_status.pr",
           code: "ERR_GITHUB_MISSING_HEAD_SHA",
           reason: "Pull request response did not include a valid head.sha",
@@ -517,9 +495,9 @@ export function createGitHubPrStatusTool(
         }),
       ]);
 
-      if (!checksRes.ok) return failureResult(checksRes.failure);
-      if (!statusesRes.ok) return failureResult(statusesRes.failure);
-      if (!reviewsRes.ok) return failureResult(reviewsRes.failure);
+      if (!checksRes.ok) return piFailure(checksRes.failure);
+      if (!statusesRes.ok) return piFailure(statusesRes.failure);
+      if (!reviewsRes.ok) return piFailure(reviewsRes.failure);
 
       const checkRuns = Array.isArray(checksRes.data?.check_runs)
         ? checksRes.data.check_runs

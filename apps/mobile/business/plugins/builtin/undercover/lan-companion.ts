@@ -1,6 +1,6 @@
-import { ignoreNativeCleanup } from "../../../capabilities/best-effort.js";
 import type { LanHttpRequest, LanHttpResponse } from "../../core/contracts.js";
 import {
+  UNDERCOVER_PHASE_LABELS,
   UNDERCOVER_ROLE_LABELS,
   type UndercoverPrivateSeatView,
   type UndercoverPublicState,
@@ -185,24 +185,18 @@ export class UndercoverLanCompanion {
 
       if (req.method === "POST" && req.path === "/api/state") {
         // 座位 token 放在 POST body，避免出现在 URL/查询串与任何请求行日志。
-        const body = parseJsonObject(req.bodyText, "lan_state");
-        const seat = Number(body.seat);
-        const token = typeof body.token === "string" ? body.token : "";
-        const authCheck = this.verifySeatToken(seat, token, "lan_state");
-        if (authCheck) return authCheck;
-        return jsonResponse(200, { ok: true, view: this.seatPayload(seat) });
+        const auth = this.authenticateRequest(req.bodyText, "lan_state");
+        if (!("seat" in auth)) return auth;
+        return jsonResponse(200, { ok: true, view: this.seatPayload(auth.seat) });
       }
 
       if (req.method === "POST" && req.path === "/api/word") {
-        const body = parseJsonObject(req.bodyText, "lan_word");
-        const seat = Number(body.seat);
-        const token = typeof body.token === "string" ? body.token : "";
-        const authCheck = this.verifySeatToken(seat, token, "lan_word");
-        if (authCheck) return authCheck;
-        const view = this.seatPayload(seat);
+        const auth = this.authenticateRequest(req.bodyText, "lan_word");
+        if (!("seat" in auth)) return auth;
+        const view = this.seatPayload(auth.seat);
         return jsonResponse(200, {
           ok: true,
-          seat,
+          seat: auth.seat,
           word: view.word,
           blank: view.blank,
           phase: view.phase,
@@ -210,35 +204,26 @@ export class UndercoverLanCompanion {
       }
 
       if (req.method === "POST" && req.path === "/api/ready") {
-        const body = parseJsonObject(req.bodyText, "lan_ready");
-        const seat = Number(body.seat);
-        const token = typeof body.token === "string" ? body.token : "";
-        const authCheck = this.verifySeatToken(seat, token, "lan_ready");
-        if (authCheck) return authCheck;
+        const auth = this.authenticateRequest(req.bodyText, "lan_ready");
+        if (!("seat" in auth)) return auth;
         // 路由层只完成格式解析；幂等、暂停与阶段合法性统一交给引擎，避免两套语义。
-        await this.options.onAuthenticatedAction(seat, { action: "ready" });
-        return jsonResponse(200, { ok: true, view: this.seatPayload(seat) });
+        await this.options.onAuthenticatedAction(auth.seat, { action: "ready" });
+        return jsonResponse(200, { ok: true, view: this.seatPayload(auth.seat) });
       }
 
       if (req.method === "POST" && req.path === "/api/vote") {
-        const body = parseJsonObject(req.bodyText, "lan_vote");
-        const seat = Number(body.seat);
-        const token = typeof body.token === "string" ? body.token : "";
-        const authCheck = this.verifySeatToken(seat, token, "lan_vote");
-        if (authCheck) return authCheck;
-        const targetSeat = toNullableSeat(body.targetSeat);
-        await this.options.onAuthenticatedAction(seat, { action: "vote", targetSeat });
-        return jsonResponse(200, { ok: true, view: this.seatPayload(seat) });
+        const auth = this.authenticateRequest(req.bodyText, "lan_vote");
+        if (!("seat" in auth)) return auth;
+        const targetSeat = toNullableSeat(auth.body.targetSeat);
+        await this.options.onAuthenticatedAction(auth.seat, { action: "vote", targetSeat });
+        return jsonResponse(200, { ok: true, view: this.seatPayload(auth.seat) });
       }
 
       if (req.method === "POST" && req.path === "/api/wait") {
-        const body = parseJsonObject(req.bodyText, "lan_wait");
-        const seat = Number(body.seat);
-        const token = typeof body.token === "string" ? body.token : "";
-        const authCheck = this.verifySeatToken(seat, token, "lan_wait");
-        if (authCheck) return authCheck;
-        const since = Number(body.sinceRev);
-        const timeoutRaw = Number(body.timeoutMs);
+        const auth = this.authenticateRequest(req.bodyText, "lan_wait");
+        if (!("seat" in auth)) return auth;
+        const since = Number(auth.body.sinceRev);
+        const timeoutRaw = Number(auth.body.timeoutMs);
         // 玩家页走原生长轮询；这个 JS 兜底必须小于宿主 10s 桥接超时，避免空转周期返回 504。
         const timeoutMs = Number.isFinite(timeoutRaw) ? Math.max(0, Math.min(8_000, timeoutRaw)) : 8_000;
         const revision = await this.waitForRevision(Number.isInteger(since) ? since : 0, timeoutMs);
@@ -293,7 +278,7 @@ export class UndercoverLanCompanion {
       revision: publicState.revision,
       round: publicState.round,
       hostPaused: publicState.hostPaused,
-      phaseLabel: phaseLabel(publicState.phase),
+      phaseLabel: UNDERCOVER_PHASE_LABELS[publicState.phase]["zh-CN"],
       seats: publicState.seats,
       currentSpeakerSeat: publicState.currentSpeakerSeat,
       voteSubmitted: voteTarget !== undefined,
@@ -319,6 +304,16 @@ export class UndercoverLanCompanion {
       const timer = setTimeout(() => finish(this.revision), timeoutMs);
       this.waiters.push(finish);
     });
+  }
+
+  private authenticateRequest(
+    rawBody: string,
+    stage: string,
+  ): { seat: number; body: Record<string, unknown> } | LanHttpResponse {
+    const body = parseJsonObject(rawBody, stage);
+    const seat = Number(body.seat);
+    const token = typeof body.token === "string" ? body.token : "";
+    return this.verifySeatToken(seat, token, stage) ?? { seat, body };
   }
 
   private verifySeatToken(
@@ -347,20 +342,6 @@ export class UndercoverLanCompanion {
     }
     return null;
   }
-}
-
-function phaseLabel(phase: UndercoverPublicState["phase"]): string {
-  const labels: Record<UndercoverPublicState["phase"], string> = {
-    idle: "待机",
-    lobby: "大厅",
-    dealing: "发词",
-    round_intro: "轮次开始",
-    speaking: "发言",
-    voting: "投票",
-    vote_reveal: "揭晓",
-    game_over: "终局",
-  };
-  return labels[phase];
 }
 
 function parseJsonObject(rawText: string, stage: string): Record<string, unknown> {
@@ -451,7 +432,7 @@ export function renderCompanionMobileHtml(): string {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
     if (saved && saved.seat && saved.token) session = saved;
-  } catch (error) { ignoreNativeCleanup("undercover-lan", error); }
+  } catch (error) { void error; }
 
   function esc(val) {
     return String(val == null ? "" : val)
@@ -462,7 +443,7 @@ export function renderCompanionMobileHtml(): string {
   async function api(path, opts) {
     const res = await fetch(path, opts);
     let data = null;
-    try { data = await res.json(); } catch (error) { ignoreNativeCleanup("undercover-lan", error); }
+    try { data = await res.json(); } catch (error) { void error; }
     if (!res.ok || !data || !data.ok) {
       const err = new Error((data && data.reason) || ("HTTP " + res.status));
       err.status = res.status;
@@ -497,9 +478,9 @@ export function renderCompanionMobileHtml(): string {
         session = null;
         view = null;
         privateOpen = false;
-        try { localStorage.removeItem(STORE_KEY); } catch (error) { ignoreNativeCleanup("undercover-lan", error); }
+        try { localStorage.removeItem(STORE_KEY); } catch (error) { void error; }
         errorMsg = err.message || "座位凭证已失效，请重新认领";
-        try { lobby = await api("/api/lobby"); rev = lobby.revision; } catch (error) { ignoreNativeCleanup("undercover-lan", error); }
+        try { lobby = await api("/api/lobby"); rev = lobby.revision; } catch (error) { void error; }
       } else {
         errorMsg = "正在重连主持人设备…" + (err && err.message ? " (" + err.message + ")" : "");
       }
@@ -518,7 +499,7 @@ export function renderCompanionMobileHtml(): string {
         body: JSON.stringify({ seat: Number(seat), nickname })
       });
       session = { seat: res.seat, token: res.seatToken };
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(session)); } catch (error) { ignoreNativeCleanup("undercover-lan", error); }
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(session)); } catch (error) { void error; }
       view = res.view;
       rev = view.revision;
       privateOpen = false;

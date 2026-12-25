@@ -22,6 +22,7 @@ import type {
 import type { VoiceSocket } from "./types.js";
 import { createBareStageError } from "../../shared/stage-error.js";
 import { formatMessage } from "../../shared/i18n/messages.js";
+import { addBoundedSet } from "../../shared/bounded-set.js";
 
 interface NativeTransportOptions {
   protocol: RealtimeProtocolAdapter;
@@ -272,11 +273,7 @@ export class NativeRealtimeTransport
       this.pendingContinuationWritten &&
       this.pendingContinuationResponseId === id;
     const turnId = this.responseTurns.get(id);
-    this.suppressedResponseIds.add(id);
-    if (this.suppressedResponseIds.size > 128) {
-      const oldest = this.suppressedResponseIds.values().next().value;
-      if (oldest !== undefined) this.suppressedResponseIds.delete(oldest);
-    }
+    addBoundedSet(this.suppressedResponseIds, id);
     this.outstandingCalls.delete(id);
     this.continuationCalls.delete(id);
     this.responseTurns.delete(id);
@@ -301,13 +298,7 @@ export class NativeRealtimeTransport
     this.submittedCalls.add(call.callId);
     const responseId = call.responseId || this.responseId;
     if (this.suppressedResponseIds.has(responseId)) {
-      const item = this.toolItems.get(call.callId);
-      if (item)
-        this.emit("item_update", {
-          ...item,
-          status: "incomplete",
-          output,
-        });
+      this.emitToolUpdate(call.callId, "incomplete", output);
       return;
     }
     const trace = this.socket?.recordToolOutput(call.callId, output);
@@ -324,22 +315,22 @@ export class NativeRealtimeTransport
     ).then((sent) => {
       if (!sent || this.closed) return;
       if (this.suppressedResponseIds.has(responseId)) {
-        const item = this.toolItems.get(call.callId);
-        if (item)
-          this.emit("item_update", {
-            ...item,
-            status: "incomplete",
-            output,
-          });
+        this.emitToolUpdate(call.callId, "incomplete", output);
         return;
       }
       if (tools.continuation !== "after-acknowledgement" || !startResponse) {
         this.completeToolCall(call.responseId, call.callId, startResponse);
       }
-      const item = this.toolItems.get(call.callId);
-      if (item)
-        this.emit("item_update", { ...item, status: "completed", output });
+      this.emitToolUpdate(call.callId, "completed", output);
     });
+  }
+  private emitToolUpdate(
+    callId: string,
+    status: "incomplete" | "completed",
+    output: string,
+  ): void {
+    const item = this.toolItems.get(callId);
+    if (item) this.emit("item_update", { ...item, status, output });
   }
   resetHistory(_old: RealtimeItem[], _next: RealtimeItem[]): void {
     throw new Error(

@@ -35,6 +35,17 @@ const VALID_RULE_STATES = new Set<ScheduleRuleState>([
   "unconfirmed",
 ]);
 
+function parseExecutionPolicy(value: string | undefined, stage: string): ScheduleExecutionPolicy | undefined {
+  if (value === undefined || value === "check_only" || value === "authorized_action") {
+    return value;
+  }
+  throw new ScheduleError({
+    stage,
+    code: "ERR_INVALID_ARGUMENT",
+    reason: `Unsupported executionPolicy "${value}"`,
+  });
+}
+
 export async function executeManageSchedule(
   engine: ScheduleToolEngine,
   input: Record<string, unknown>,
@@ -97,14 +108,7 @@ export async function executeManageSchedule(
     const originRaw = strOpt(rawArgs.origin);
     const origin: ScheduleOrigin =
       originRaw === "agent_inferred" ? "agent_inferred" : "user";
-    const policyRaw = strOpt(rawArgs.executionPolicy);
-    if (policyRaw && policyRaw !== "check_only" && policyRaw !== "authorized_action") {
-      throw new ScheduleError({
-        stage: "schedule.create",
-        code: "ERR_INVALID_ARGUMENT",
-        reason: `Unsupported executionPolicy "${policyRaw}"`,
-      });
-    }
+    const policyRaw = parseExecutionPolicy(strOpt(rawArgs.executionPolicy), "schedule.create");
     const executionPolicy: ScheduleExecutionPolicy =
       policyRaw === "authorized_action" ? "authorized_action" : "check_only";
     const trigger = parseTriggerFromArgs(rawArgs, now, true)!;
@@ -171,14 +175,7 @@ export async function executeManageSchedule(
     if (prompt !== undefined) patch.prompt = prompt;
     if (trigger !== undefined) patch.trigger = trigger;
     if (policyRaw !== undefined) {
-      if (policyRaw !== "check_only" && policyRaw !== "authorized_action") {
-        throw new ScheduleError({
-          stage: "schedule.update",
-          code: "ERR_INVALID_ARGUMENT",
-          reason: `Unsupported executionPolicy "${policyRaw}"`,
-        });
-      }
-      patch.executionPolicy = policyRaw;
+      patch.executionPolicy = parseExecutionPolicy(policyRaw, "schedule.update")!;
     }
     if (enabled !== undefined) patch.enabled = enabled;
     if (dedupeKeyRaw === null) patch.dedupeKey = null;

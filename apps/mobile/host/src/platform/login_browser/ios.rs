@@ -101,10 +101,13 @@ pub(super) fn open(shared: &Shared, auth: &str, english: bool) -> Result<(), Str
     let shared = shared.clone();
     let auth = auth.to_owned();
     let show_browser = || {
-        let id = shared.lock().unwrap().id;
-        if shared.lock().unwrap().status != "loading" {
-            return Err("miot_login_cancelled".into());
-        }
+        let id = {
+            let state = shared.lock().unwrap();
+            if state.status != "loading" {
+                return Err("miot_login_cancelled".into());
+            }
+            state.id
+        };
         let result = show(shared.clone(), auth, english);
         if result.is_err() {
             cancel(&shared, true);

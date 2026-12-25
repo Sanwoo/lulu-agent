@@ -10,22 +10,11 @@ import type {
   VoiceSocket,
 } from "../../business/voice/types.js";
 import { wait, waitFor as waitForPredicate } from "../helpers/async.js";
+import { createMemoryVault } from "../helpers/factories.js";
+import { MockVoiceSocket } from "../helpers/voice-async.js";
 
 const waitFor = (condition: () => boolean, message: string): Promise<void> =>
   waitForPredicate(condition, 2_000, { message });
-
-function memoryVault(entries: Record<string, string> = {}) {
-  const slots = new Map(Object.entries(entries));
-  return {
-    get: (key: string) => slots.get(key) ?? "",
-    set: (key: string, value: string) => {
-      slots.set(key, value);
-    },
-    remove: (key: string) => {
-      slots.delete(key);
-    },
-  };
-}
 
 function createAudio(): VoiceAudioPort {
   let state = "idle";
@@ -59,41 +48,6 @@ function createAudio(): VoiceAudioPort {
   };
 }
 
-class MockSocket implements VoiceSocket {
-  readonly writes: Array<Record<string, unknown>> = [];
-  private reader?: (value: string | null) => void;
-  private readonly queue: Array<string | null> = [];
-  private closed = false;
-
-  read(): Promise<string | null> {
-    if (this.queue.length) return Promise.resolve(this.queue.shift()!);
-    if (this.closed) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      this.reader = resolve;
-    });
-  }
-
-  async write(value: string | Uint8Array): Promise<void> {
-    if (typeof value === "string") this.writes.push(JSON.parse(value));
-  }
-
-  async close(): Promise<void> {
-    this.closed = true;
-    this.push(null);
-  }
-
-  push(value: unknown): void {
-    const raw = value === null ? null : JSON.stringify(value);
-    if (this.reader) {
-      const resolve = this.reader;
-      this.reader = undefined;
-      resolve(raw);
-      return;
-    }
-    this.queue.push(raw);
-  }
-}
-
 function settlementLog() {
   const settled: Array<{ id: string; reason: string }> = [];
   const record =
@@ -114,8 +68,8 @@ function notice(
 
 async function openRuntimeSession(
   runtime: VoiceRuntime,
-  sockets: MockSocket[],
-): Promise<MockSocket> {
+  sockets: MockVoiceSocket[],
+): Promise<MockVoiceSocket> {
   await runtime.start();
   await waitFor(() => sockets.length > 0, "runtime did not open a socket");
   const socket = sockets.at(-1)!;
@@ -125,15 +79,15 @@ async function openRuntimeSession(
 }
 
 function createRuntimeHarness(quiet?: { value: boolean }) {
-  const sockets: MockSocket[] = [];
+  const sockets: MockVoiceSocket[] = [];
   const runtime = new VoiceRuntime({
-    vault: memoryVault({
+    vault: createMemoryVault({
       voice: JSON.stringify({ apiKey: "test-voice-key" }),
     }),
     audio: createAudio(),
     canAutoStandby: () => false,
     connect: async () => {
-      const socket = new MockSocket();
+      const socket = new MockVoiceSocket();
       sockets.push(socket);
       return socket;
     },

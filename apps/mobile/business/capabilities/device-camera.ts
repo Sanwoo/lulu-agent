@@ -263,25 +263,34 @@ export class VisionBroker {
     return "unavailable";
   }
 
+  private async withOneshot<T>(
+    slot: FacingSlot,
+    stage: string,
+    maxDimension: DeviceCameraDimension,
+    operation: (sessionId: string, port: NativeDeviceCameraPort) => Promise<T>,
+  ): Promise<T> {
+    const holderId = randomUUID();
+    // one-shot 也在 finally 前占住硬件需求，避免拍摄期间最后一个订阅者退出导致会话被提前关闭。
+    slot.oneshotHolders.set(holderId, { maxDimension });
+    try {
+      const sessionId = await this.ensureSlotSession(slot, stage);
+      return await operation(sessionId, this.requirePort(stage));
+    } finally {
+      slot.oneshotHolders.delete(holderId);
+      this.reconcileOrCloseSlot(slot);
+    }
+  }
+
   async captureFrame(options: {
     facing: DeviceCameraFacing;
     maxDimension?: DeviceCameraDimension;
   }): Promise<DeviceCameraFrame> {
     const slot = this.resolveAndValidateSlot(options.facing, "vision.captureFrame");
     const maxDimension = normalizeDimension(options.maxDimension);
-    const holderId = randomUUID();
-    // one-shot 也在 finally 前占住硬件需求，避免拍摄期间最后一个订阅者退出导致会话被提前关闭。
-    slot.oneshotHolders.set(holderId, { maxDimension });
-
-    try {
-      const sessionId = await this.ensureSlotSession(slot, "vision.captureFrame");
-      const port = this.requirePort("vision.captureFrame");
+    return this.withOneshot(slot, "vision.captureFrame", maxDimension, async (sessionId, port) => {
       const raw = await port.captureFrame(sessionId, maxDimension, 0);
       return toDeviceCameraFrame(raw, slot.facing);
-    } finally {
-      slot.oneshotHolders.delete(holderId);
-      this.reconcileOrCloseSlot(slot);
-    }
+    });
   }
 
   async captureFaces(options: {
@@ -290,32 +299,19 @@ export class VisionBroker {
   }): Promise<DeviceCameraFacesFrame> {
     const slot = this.resolveAndValidateSlot(options.facing, "vision.captureFaces");
     const maxDimension = normalizeDimension(options.maxDimension);
-    const holderId = randomUUID();
-    slot.oneshotHolders.set(holderId, { maxDimension });
-
-    try {
-      const sessionId = await this.ensureSlotSession(slot, "vision.captureFaces");
-      const port = this.requirePort("vision.captureFaces");
+    return this.withOneshot(slot, "vision.captureFaces", maxDimension, async (sessionId, port) => {
       if (port.captureFaces) {
         const raw = await port.captureFaces(sessionId, 0);
         return toDeviceCameraFacesFrame(raw, slot.facing);
       }
       const raw = await port.captureFrame(sessionId, maxDimension, 0);
       return toDeviceCameraFacesFrame(raw, slot.facing);
-    } finally {
-      slot.oneshotHolders.delete(holderId);
-      this.reconcileOrCloseSlot(slot);
-    }
+    });
   }
 
   async captureCroppedPortrait(options: CroppedPortraitOptions): Promise<CroppedPortraitResult> {
     const slot = this.resolveAndValidateSlot(options.facing, "vision.captureCroppedPortrait");
-    const holderId = randomUUID();
-    slot.oneshotHolders.set(holderId, { maxDimension: 640 });
-
-    try {
-      const sessionId = await this.ensureSlotSession(slot, "vision.captureCroppedPortrait");
-      const port = this.requirePort("vision.captureCroppedPortrait");
+    return this.withOneshot(slot, "vision.captureCroppedPortrait", 640, async (sessionId, port) => {
       if (!port.captureCroppedPortrait) {
         throw createCameraError(
           "vision.captureCroppedPortrait",
@@ -343,10 +339,7 @@ export class VisionBroker {
           ? { capturedMonotonicMs: res.capturedMonotonicMs }
           : {}),
       };
-    } finally {
-      slot.oneshotHolders.delete(holderId);
-      this.reconcileOrCloseSlot(slot);
-    }
+    });
   }
 
   deletePortrait(portraitIdOrUri: string): boolean {
